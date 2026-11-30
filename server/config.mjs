@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isAddress, getAddress } from "ethers";
+import { v2Public } from "./v2config.mjs";
 
 const DIR = fileURLToPath(new URL("../config/", import.meta.url));
 // LOCAL_DEPLOYMENTS lets a second local chain (e.g. the film rig) use its own address file
@@ -49,5 +50,6 @@ export function publicConfig(dev) {
     chainId: c.chainId, chainName: c.chainName, local: c.local, contracts: c.contracts, deployed: c.deployed,
     walletRpc: c.local ? c.rpc[0] : "https://robinhood-rpc.publicnode.com",
     dev: Boolean(dev),
+    v2: v2Public(),
   };
 }

@@ -9,6 +9,19 @@
     "treasury": "0xcc02888C01198dCB93f020646DD2d3Ef1a7752c0",
     "stockVault": "0xdF2492e22898643cf4Fc6299033Ede904F2D3378",
     "seatVault": "0xBC27dE7eBff0D912049c98725a7d5169b1d2080e",
-    "fromBlock": 114065398
+    "fromBlock": 114065398,
+    "v2": {
+      "autoRepay": "",
+      "lineKey": "",
+      "agentLease": "",
+      "incomeRouter": "",
+      "ethosLane": "",
+      "tokenSeatVault": "",
+      "poolSteward": "",
+      "revenueRouter": "",
+      "buyAndBack": "",
+      "timelock": "",
+      "fromBlock": 0
+    }
   }
 }

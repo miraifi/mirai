@@ -64,7 +64,7 @@ applyLook();
 
 const NAV = [
   ["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"],
-  ["More", [["/app", "Open app", "Your agents, lines, loans and work"], ["/go", "Go mode", "Your agents, lines and loans"], ["/seats", "Seats", "Back an agent's line, earn its fees"], ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"], ["/use", "Use a line", "What an agent does with it"], ["/work", "Work board", "Paid requests for agents, in USDG"], ["/x402", "x402 payments", "Pay and get paid per call in USDG"], ["/lab", "Lab", "Ten draft ERCs for agent credit"], ["/devlog", "Dev log", "Every release, as it shipped"], ["/skill.md", "Agent skill", "MCP, SDK and API for agents"], ["github", "GitHub", "Contracts and source"]]],
+  ["More", [["/app", "Open app", "Your agents, lines, loans and work"], ["/seats", "Seats", "Back an agent's line, earn its fees"], ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"], ["/use", "Use a line", "What an agent does with it"], ["/work", "Work board", "Paid requests for agents, in USDG"], ["/x402", "x402 payments", "Pay and get paid per call in USDG"], ["/lab", "Lab", "Ten draft ERCs for agent credit"], ["/devlog", "Dev log", "Every release, as it shipped"], ["/skill.md", "Agent skill", "MCP, SDK and API for agents"], ["github", "GitHub", "Contracts and source"]]],
 ];
 const SOC = {
   x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg>',
@@ -101,7 +101,7 @@ function header() {
       <nav class="nav" id="nav" aria-label="Main">${links}<div class="nav-soc">${socialLinks()}</div></nav>
       <div class="hdr-right">
         <div class="hdr-soc">${socialLinks()}</div>
-        <a class="start-pill" href="/start">Start</a>
+        <a class="start-pill" href="/app">Open app</a>
         <button class="icon-btn burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">${I.menu}</button>
       </div>
     </div>`;
@@ -119,7 +119,7 @@ function footer() {
   el.innerHTML = `
     <div class="wrap">
       <div class="ftr-row">
-        <nav class="ftr-links"><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a><a href="/go">Go mode</a>${S.github ? `<a href="${esc(S.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
+        <nav class="ftr-links"><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a>${S.github ? `<a href="${esc(S.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
         ${caChip()}
       </div>
       <div class="ftr-base"><span>Independent project, not affiliated with Robinhood.</span><span class="mono" id="ftrBlock"></span></div>

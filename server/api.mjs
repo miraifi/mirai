@@ -10,6 +10,8 @@ import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds } from 
 import { handleInvite, initInvite } from "./invite.mjs";
 import { initKeeper, keeperStatus } from "./keeper.mjs";
 import { initRecords, handleRecords } from "./records.mjs";
+import { handleV2 } from "./v2config.mjs";
+import { initDrip, handleDrip } from "./drip/index.mjs";
 import { initX402, handleX402 } from "./x402/index.mjs";
 import { initWork, handleWork } from "./work/index.mjs";
 
@@ -29,6 +31,7 @@ export async function initApi({ dataDir, root }) {
   await initInvite(dataDir);
   await initKeeper();
   await initRecords(dataDir);
+  await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
   await initWork(dataDir);   // the work board (M7)
 }
@@ -123,6 +126,8 @@ export async function handleApi(req, res, url) {
     }
     if (p === "/api/invite" && req.method === "POST") return handleInvite(req, res, send);
     if (await handleRecords(req, res, url, send)) return true;
+    if (await handleV2(req, res, url, send)) return true;
+    if (await handleDrip(req, res, url, send)) return true;
     if (await handleWork(req, res, url, send)) return true;
     send(res, 404, { error: "not found" });
   } catch (e) {
