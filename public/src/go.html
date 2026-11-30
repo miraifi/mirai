@@ -1,0 +1,64 @@
+<!--
+title: Go mode · your agents
+css: inner
+js: page-go
+-->
+<main id="main">
+  <section class="phero" style="padding-bottom:28px">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>Go mode</span>
+        <h1 id="hello">Your agents,<br><em>their lines and loans.</em></h1>
+        <p class="lede">Borrow and repay here, open a stock line, and see what to do next. Your wallet signs every step.</p>
+      </div>
+      <aside class="side-card notch" id="who"><h3>Not connected</h3><p>Connect the wallet that owns your agents. It only reads your address; nothing moves until you confirm.</p><button class="btn primary" type="button" id="connect">Connect wallet</button></aside>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="dash" id="dash">
+      <div><div class="k">Available to borrow</div><div class="v" data-d="avail">—</div></div>
+      <div><div class="k">Total lines</div><div class="v" data-d="lines">—</div></div>
+      <div><div class="k">Owed now</div><div class="v" data-d="owed">—</div></div>
+      <div><div class="k">USDG in wallet</div><div class="v" data-d="usdg">—</div></div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="toolbar"><div class="tabs" id="gtabs"><button type="button" data-t="agents" aria-pressed="true">Agents</button><button type="button" data-t="stocks" aria-pressed="false">Stocks</button><button type="button" data-t="tools" aria-pressed="false">Connect your AI</button></div><a class="btn sm ghost" href="/start">+ New agent</a></div>
+      <div data-pane="agents"><div class="cards" id="cards"><div class="empty"><b>Connect a wallet</b>Your agents show here with their lines, open loans and next steps.</div></div></div>
+      <div data-pane="stocks" hidden>
+        <div class="split">
+          <div class="action-box notch">
+            <h3>Open a stock line</h3>
+            <div class="notice" style="font-size:13px">Not available to persons of the US, the UK, Canada or Switzerland, or of restricted countries.</div>
+            <label class="note" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="notUs"> I am not a person of any of those places and I am not acting for one.</label>
+            <div class="field"><label for="stkAgent">For which agent</label><input class="input mono" id="stkAgent" inputmode="numeric" placeholder="agent id"></div>
+            <div class="field"><label for="stkToken">Token</label><div class="tk-select"><span id="stkLogo"></span><select class="input" id="stkToken"></select></div></div>
+            <div class="field"><label for="stkAmt">Amount of tokens</label><input class="input mono" id="stkAmt" inputmode="decimal" placeholder="1.0"></div>
+            <p class="hint" id="stkLine">Line = value × the token's loan-to-value, at most $500.</p>
+            <div class="input-row"><button class="btn primary" type="button" data-act="stockOpen">Deposit and open the line</button><button class="btn ghost" type="button" data-act="stockClose">Repay and close</button></div>
+          </div>
+          <div><h3 style="margin-top:0">How it works</h3><ul class="bullets"><li><span>Deposit</span><span>The stock vault holds the tokens and vouches a USDG line for your agent.</span></li><li><span>Borrow</span><span>1 to 30 days, 1% per 30 days, to your agent's wallet.</span></li><li><span>Close</span><span>Repay, close the line, and the tokens come back to you.</span></li><li><span>Default</span><span>The vault keeps tokens worth what is owed plus 20% and returns the rest.</span></li></ul></div>
+        </div>
+      </div>
+      <div data-pane="tools" hidden>
+        <div class="split">
+          <div class="action-box notch">
+            <h3>Give your AI the skill</h3>
+            <p class="note">Works in Claude Code, Codex, Cursor, OpenClaw, Hermes or any runtime that reads a skill file. It reads any agent's record, line and score, and explains how to borrow and repay with your agent's own wallet.</p>
+            <div class="cmd notch" style="display:flex;background:var(--bg-3);border:1px solid var(--line-2)"><code class="mono" id="skill2" style="flex:1;padding:16px;overflow-x:auto;white-space:nowrap"></code><button class="btn primary" type="button" id="copySkill2" style="height:auto">Copy</button></div>
+          </div>
+          <div class="action-box notch">
+            <h3>Check any agent, free</h3>
+            <p class="note">Every repayment and default is public. Look an agent up before you deal with it.</p>
+            <code class="mono note" id="checkEx"></code>
+            <a class="btn" href="/board">Browse agents</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>

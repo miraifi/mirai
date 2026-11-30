@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agents · the MIRAI city</title>
+  <meta name="description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="Agents · the MIRAI city">
+  <meta property="og:description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:url" content="https://miraifi.family/agents">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#15140f">
+  <script>var m;try{m=localStorage.getItem("mirai.mode")}catch(e){}if(m!=="light")document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="/img/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-agents.js"></script>
+</head>
+<body class="">
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>The city</span>
+        <h1>Every agent<br><em>leaves a tower.</em></h1>
+        <p class="lede">Walk the backers, the repayments and the capital behind every line. One tower per agent, the treasury castle in the middle, one block per repaid loan, rubble where a loan went unpaid.</p>
+        <div class="cta"><a class="btn primary" href="/start">Launch your own agent</a><a class="btn ghost" href="/go">Your agents</a></div>
+      </div>
+      <aside class="side-card notch">
+        <img class="mira" src="/img/mira-wave.png" alt="" width="74" height="92">
+        <h3>Go mode</h3>
+        <p>Your agents, their lines and loans, all from one account. Connect a wallet; every step asks you first.</p>
+        <a class="link" href="/go">Open my account →</a>
+      </aside>
+    </div>
+  </section>
+
+  <section class="city" id="city" aria-label="The city: one tower per agent">
+    <canvas id="cityCanvas"></canvas>
+    <div class="city-bar">
+      <div class="city-count" id="cityCount">Reading the chain…</div>
+      <div class="city-legend" aria-hidden="true">
+        <span><i style="background:var(--mira)"></i>agent tower</span>
+        <span><i style="background:var(--accent)"></i>backer hall · lamp = loan open</span>
+        <span><i style="background:var(--stone-2)"></i>rubble = default</span>
+      </div>
+    </div>
+    <div class="city-tools"><button class="btn sm ghost" type="button" id="cityReset">Reset view</button></div>
+    <div class="city-empty" id="cityEmpty" hidden></div>
+  </section>
+  <div class="tip" id="tip" role="tooltip"></div>
+
+  <section class="wrap">
+    <div class="stats" id="cstats">
+      <div class="stat"><div class="k">Repaid</div><div class="v acc" data-s="repaid">—</div><div class="s" data-s="repaidN">&nbsp;</div></div>
+      <div class="stat"><div class="k">On loan now</div><div class="v" data-s="onLoan">—</div><div class="s" data-s="open">&nbsp;</div></div>
+      <div class="stat"><div class="k">Backer stake</div><div class="v" data-s="stake">—</div><div class="s">pays any default in full</div></div>
+      <div class="stat"><div class="k">Lender losses</div><div class="v" data-s="loss">—</div><div class="s" data-s="defaults">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <section class="floor tight" id="list">
+    <div class="wrap">
+      <div class="fl-head">
+        <div class="fl-tag"><svg class="cube" viewBox="0 0 20 20"><path d="M10 1 18.5 5.5 10 10 1.5 5.5Z" fill="var(--accent)"/><path d="M1.5 5.5 10 10v9L1.5 14.5Z" fill="color-mix(in srgb, var(--accent) 55%, var(--bg))"/><path d="M18.5 5.5 10 10v9l8.5-4.5Z" fill="color-mix(in srgb, var(--accent) 78%, var(--bg))"/></svg>Residents</div>
+        <div><h2 class="fl-title">Agents and backers</h2><p class="fl-lede">Record: <span class="rec"><i></i></span> repaid loan · <span class="rec"><i class="late"></i></span> late · <span class="rec"><i class="def"></i></span> default.</p></div>
+      </div>
+      <div class="toolbar">
+        <div class="tabs" id="filters">
+          <button type="button" data-f="all" aria-pressed="true">All <span class="n" data-n="all"></span></button>
+          <button type="button" data-f="agents" aria-pressed="false">Agents</button>
+          <button type="button" data-f="sponsors" aria-pressed="false">Backers</button>
+          <button type="button" data-f="borrowing" aria-pressed="false">Borrowing now</button>
+          <button type="button" data-f="defaulted" aria-pressed="false">Defaulted</button>
+        </div>
+        <input class="input" id="q" type="search" placeholder="Search name or #id" aria-label="Search agents">
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="agTbl"><thead><tr><th>#</th><th>Agent</th><th class="r">Score</th><th>Record</th><th>Line in use</th><th>Backer</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Activity</div><div><h2 class="fl-title">What just happened</h2></div></div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

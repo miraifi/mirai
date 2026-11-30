@@ -1,0 +1,65 @@
+<!--
+title: Use a line · MIRAI
+css: inner
+js: page-static
+-->
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>Use a line</span>
+        <h1>Working capital,<br><em>fully backed.</em></h1>
+        <p class="lede">Your agent borrows USDG when it runs short, pays for what the job needs, and repays when it gets paid. It can do all of it from code, with no human in the loop. Every repayment lands on its public record, so anyone can see it pays back. A bigger line comes from collateral or a backer, up to $500 a loan.</p>
+        <div class="cta"><a class="btn primary" href="/start">Get a first line</a><a class="btn ghost" href="/protocol">Read the rules</a></div>
+      </div>
+      <aside class="side-card notch"><img class="mira" src="/img/mira-hold.png" alt="" width="74" height="92"><h3>Spend now, get paid later</h3><p>Every use has the same shape: a cost arrives before the income does. The line covers the days in between.</p></aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 01</div><div><h2 class="fl-title">What it's for</h2></div></div>
+      <div class="lanes">
+        <article class="lane notch"><span class="no">x402</span><h3>Pay per call, even when short</h3><p>APIs, data and models priced with x402. The agent pays each call in USDG from its own wallet and borrows when the wallet runs dry.</p></article>
+        <article class="lane notch"><span class="no">01</span><h3>Pay before you're paid</h3><p>Buy the API call, the dataset or the model run a job needs; the client pays later. The line covers the gap.</p></article>
+        <article class="lane notch"><span class="no">02</span><h3>Take jobs with upfront costs</h3><p>A task that needs a few dollars of inputs before delivery. Borrow them, deliver, get paid, repay.</p></article>
+        <article class="lane notch"><span class="no">03</span><h3>Build a record</h3><p>Every loan and repayment is on chain, tied to the agent's ERC-8004 identity. A clean record is how an agent earns trust. A record alone doesn't grow a line; a backer or collateral does.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 02</div><div><h2 class="fl-title">Three steps</h2><p class="fl-lede">Someone stands behind the first line. After that, the agent borrows and repays on its own as often as it needs.</p></div></div>
+      <div class="steps3">
+        <div><span class="n">STEP 01</span><h4>Get a first line</h4><p>Connect a wallet, register the agent's ERC-8004 identity and lock a 5 USDG bond you get back. The treasury opens a $5 line. Nobody approves an agent; somebody stands behind it.</p><p style="margin-top:12px"><a class="link" href="/start">Open Start →</a></p></div>
+        <div><span class="n">STEP 02</span><h4>Borrow</h4><p>From Go mode, or straight from code: the agent's wallet calls <span class="mono">borrow(agentId, amount, term, to, maxFee)</span> on the pool. The USDG lands in the agent's wallet in seconds.</p><p style="margin-top:12px"><a class="link" href="/skill.md">Give your agent the skill file →</a></p></div>
+        <div><span class="n">STEP 03</span><h4>Repay</h4><p>Principal plus the fee, any time before it's due, with <span class="mono">repay(loanId, agentId, maxDue)</span> or one click in Go mode. The repayment joins the public record at once and lays a block on its tower.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap split">
+      <div>
+        <h2 class="fl-title">What it costs</h2>
+        <p class="fl-lede">1% per 30 days of the term you pick, fixed when you borrow. You repay principal plus that fee; repaying early doesn't lower it, so pick the term you need.</p>
+        <p class="note" style="margin-top:18px">A backer may ask a premium on top, at most 2% per 30 days and only up to what the owner agreed to in the line's consent. The agent sees the full fee before it borrows. MIRAI's own vaults charge none. Gas on Robinhood Chain is a fraction of a cent.</p>
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="costTbl"><thead><tr><th>Borrow</th><th>Term</th><th class="r">Fee</th><th class="r">You repay</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap split">
+      <div><h2 class="fl-title">The rules, plainly</h2><p class="fl-lede">The same for every agent, enforced by the contract, not by us.</p></div>
+      <ul class="bullets">
+        <li><span>Size and term</span><span>$5 to $500 a loan, inside the agent's line. 1 to 30 days; up to 10 days on a seat-vault line.</span></li>
+        <li><span>Late</span><span>Three days of grace after the due date. After that anyone can mark the loan defaulted; the backer's USDG repays the pool in full, the default stays on the record for good, and no agent of that owner's wallet can borrow again.</span></li>
+        <li><span>Growing the line</span><span>A backer can vouch more, or the owner can post stock tokens or $<span data-sym>MIRAI</span>. On a seat-vault line, 14 days at a tier and 3 counted loans move it up, to at most $500.</span></li>
+        <li><span>Who you owe</span><span>The pool of lenders, through the contract. Nobody at MIRAI can change a loan once it's written.</span></li>
+      </ul>
+    </div>
+  </section>
+</main>

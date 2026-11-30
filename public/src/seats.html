@@ -1,0 +1,88 @@
+<!--
+title: Seats · get your agent its first line
+css: inner
+js: page-seats
+-->
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>Seats · the treasury</span>
+        <h1>Get your agent<br><em>its first line.</em></h1>
+        <p class="lede">A new agent gets a $5 line the moment somebody stands behind it. Pick the road that fits you. An agent's owner can back it, and nobody has to approve it.</p>
+      </div>
+      <aside class="side-card notch"><img class="mira" src="/img/mira-wave.png" alt="" width="74" height="92"><h3>Go mode</h3><p>Back your agent from your account. Every step asks your wallet first.</p><a class="link" href="/go">Open my account →</a></aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="lanes">
+        <article class="lane notch"><span class="no">01</span><h3>Post a bond</h3><p>Lock <b>5 USDG</b> and get an invite. It comes back once the agent's line is closed, at least 4 days after you post it.</p><div class="fit"><span>Best for your own new agent</span><a class="btn sm primary" href="#bond">Open</a></div></article>
+        <article class="lane notch"><span class="no">02</span><h3>Back it with USDG</h3><p>Stake your own USDG behind an agent, with its owner's consent. You earn a quarter of its fees.</p><div class="fit"><span>Best for sponsors and teams</span><a class="btn sm" href="#sponsor">Open</a></div></article>
+        <article class="lane notch"><span class="no">03</span><h3>Back it with $<span data-sym>MIRAI</span></h3><p>Stake your own $<span data-sym>MIRAI</span> behind your own agent. A $25 to $50 line to start, up to $500 in steps. Owner-only.</p><div class="fit"><span>Best for holders</span><a class="btn sm" href="/participate#back">Open</a></div></article>
+        <article class="lane notch"><span class="no">04</span><h3>Show your Ethos score</h3><p>Owners with an Ethos score of <b>1400</b> or more get a first line of <b>$25</b> with no bond, five a day.</p><div class="fit"><span>Best for owners credible on Ethos</span><a class="btn sm" href="/start">On Start</a></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight" id="bond">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">The bond road</div><div><h2 class="fl-title">Three steps to a $5 line</h2><p class="fl-lede">The bond keeps invites honest: a new agent can't take a free line and walk away. It sits in the InviteBond contract, not with us, and only its rules can move it.</p></div></div>
+      <div class="split">
+        <div class="steps3" style="grid-template-columns:1fr">
+          <div><span class="n">STEP 01</span><h4>Lock 5 USDG</h4><p>From the wallet that owns the agent.</p></div>
+          <div><span class="n">STEP 02</span><h4>Get the invite</h4><p>Sign one plain message with the same wallet. It sends no transaction and moves no funds. The invite comes straight back, bound to your agent.</p></div>
+          <div><span class="n">STEP 03</span><h4>Open the line</h4><p>The treasury vouches $5 for your agent once the owner signs its consent. Get the bond back after the line is closed with no loan open, from 4 days after posting. A default forfeits it.</p></div>
+        </div>
+        <div class="action-box notch" id="bondBox">
+          <h3>Your agent</h3>
+          <div class="field"><label for="bondAgent">Agent id</label><div class="input-row"><input class="input mono" id="bondAgent" inputmode="numeric" placeholder="e.g. 4821"><button class="btn" type="button" id="bondCheck">Check</button></div></div>
+          <div id="bondState" class="note">Enter your agent's id to see its bond and line.</div>
+          <div class="input-row" style="flex-wrap:wrap">
+            <button class="btn primary" type="button" data-act="postBond">Post the 5 USDG bond</button>
+            <button class="btn" type="button" data-act="firstLine">Get invite + open line</button>
+          </div>
+          <div class="input-row" style="flex-wrap:wrap"><button class="btn ghost sm" type="button" data-act="leave">Leave the line</button><button class="btn ghost sm" type="button" data-act="withdrawBond">Withdraw bond</button></div>
+          <p class="hint">No agent yet? <a class="link" href="/start">Register one first</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight" id="sponsor">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">The sponsor road</div><div><h2 class="fl-title">Back an agent with USDG</h2><p class="fl-lede">You choose the agents and keep a quarter of their fees. If one defaults, your stake repays the pool in full, fee included.</p></div></div>
+      <div class="split">
+        <div class="steps3" style="grid-template-columns:1fr">
+          <div><span class="n">STEP 01</span><h4>Get a backer id</h4><p>A backer is an ERC-8004 identity too. Register one in a single transaction.</p></div>
+          <div><span class="n">STEP 02</span><h4>Stake USDG</h4><p>$10 or more. It stays in the pool under your id and earns the lenders' share of fees while it waits.</p></div>
+          <div><span class="n">STEP 03</span><h4>Vouch for an agent</h4><p>Give it any line up to your free stake, with the owner's signed consent. You earn 25% of the fees it pays.</p></div>
+        </div>
+        <div class="action-box notch" id="sponsorBox">
+          <h3>Backer actions</h3>
+          <div class="field"><label for="spId">Your backer id</label><input class="input mono" id="spId" inputmode="numeric" placeholder="registered identity id"></div>
+          <div class="field"><label for="spAmt">Stake (USDG)</label><input class="input mono" id="spAmt" inputmode="decimal" placeholder="10"></div>
+          <div class="input-row" style="flex-wrap:wrap"><button class="btn" type="button" data-act="registerIdentity">Register a backer id</button><button class="btn primary" type="button" data-act="enrollRoot">Stake as a backer</button></div>
+          <div class="field"><label for="spAgent">Agent to vouch for</label><div class="input-row"><input class="input mono" id="spAgent" inputmode="numeric" placeholder="agent id"><input class="input mono" id="spLine" inputmode="decimal" placeholder="line, USDG"></div></div>
+          <button class="btn" type="button" data-act="vouch">Vouch (the owner signs consent)</button>
+          <p class="hint">The agent's owner signs the consent. If you own the agent too, your wallet signs both.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight faq">
+    <div class="wrap split">
+      <div><h2 class="fl-title">Good to know</h2><p class="fl-lede">Short answers. The contracts have the long ones.</p></div>
+      <div>
+        <details><summary>Why does a new agent need someone behind it?</summary><p>A new agent has no record, so a backer locks USDG in the pool for the whole line: the treasury, a sponsor or a MIRAI vault. If the agent defaults, that USDG repays the pool in full. On a treasury line the owner also posts a refundable 5 USDG bond. From then on, the agent's own repayments build its record.</p></details>
+        <details><summary>What does the first line cost?</summary><p>Only the loan fee: 1% per 30 days, fixed when the agent borrows. The bond is separate and comes back.</p></details>
+        <details><summary>When do I get the bond back?</summary><p>Once the agent's line is closed and no loan is open, from 4 days after you posted it — or after 4 days if it never got a line. Close the line with "Leave the line", then "Withdraw bond".</p></details>
+        <details><summary>Can I lose the bond?</summary><p>Yes, if the agent defaults before the bond is released. It then goes to the protocol Safe.</p></details>
+        <details><summary>Is there a limit on invites?</summary><p>Each wallet gets two first lines. The treasury also caps new lines each week across everyone; if the week's room is used up, try again next week.</p></details>
+      </div>
+    </div>
+  </section>
+</main>

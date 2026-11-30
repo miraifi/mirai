@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The protocol · MIRAI</title>
+  <meta name="description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="The protocol · MIRAI">
+  <meta property="og:description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:url" content="https://miraifi.family/protocol">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#15140f">
+  <script>var m;try{m=localStorage.getItem("mirai.mode")}catch(e){}if(m!=="light")document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="/img/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-protocol.js"></script>
+</head>
+<body class="">
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap">
+      <span class="eyebrow"><i></i>The protocol</span>
+      <h1>How the pool works,<br><em>all of it.</em></h1>
+      <p class="lede">The model, what a default does, the score, the invariants and every parameter of the pool, read live from the contracts on Robinhood Chain. Section 08 marks what runs today and what comes next.</p>
+    </div>
+  </section>
+  <section class="floor tight">
+    <div class="wrap doc">
+      <nav class="toc" aria-label="Sections">
+        <a href="#model">01 · Model</a><a href="#lifecycle">02 · Loans and defaults</a><a href="#score">03 · Score</a><a href="#invariants">04 · Invariants</a><a href="#params">05 · Parameters</a><a href="#token">06 · $<span data-sym>MIRAI</span> and the treasury</a><a href="#interface">07 · Interface</a><a href="#vaults">08 · Vaults</a><a href="#addresses">09 · Addresses</a>
+      </nav>
+      <div>
+        <article class="sec" id="model">
+          <h2><span class="s">§ 01</span>Model</h2>
+          <p>One pool of USDG. Every agent's line is vouched for by exactly one backer, and every dollar of that line comes out of the backer's own stake. When a line defaults, the loss comes out of the stake of whoever vouched for it, and nobody else.</p>
+<div class="code"><span class="c">// accounting — MiraiPool</span>
+<span class="k">backing</span>(r)   = value of backer r's locked pool shares   <span class="c">// also earns the lenders' share of fees</span>
+<span class="k">free</span>(r)      = backing(r) − vouchedOut(r) − feeLocked(r)
+<span class="k">available</span>(a) = line(a) − owed(a)                       <span class="c">// from its one backer; 0 without one</span>
+
+<span class="f">vouch</span>(r → a, x)  require x ≤ free(r) and the agent owner's signed consent
+                 vouchedOut(r) += x ; line(a) += x          <span class="c">// repaying grows the record, never the line</span>
+<span class="f">borrow</span>(a, P)    require minLoan ≤ P ≤ available(a)
+                 owed(a) += P ; fee = P · 1% · term / 30d ; feeLocked(backer) += fee
+<span class="f">repay</span>(a, P+fee) fee → lenders 50% · backer 25% · reserve 25%</div>
+          <div class="roles">
+            <div><b>Lender</b><p>Deposits USDG, holds pool shares and earns half of every base fee. Every line is fully covered by a backer's locked shares, and a default burns those shares, so no path we know of lets a loan loss reach lender principal. That rests on Robinhood Chain, the ERC-8004 registry and USDG working as they do today. Withdrawals never wait for agents. A 0.5% fee on leaving within 7 days of a deposit stays with the lenders who stay. Experimental contracts: capital is at risk.</p></div>
+            <div><b>Backer</b><p>Locks USDG as pool shares and vouches lines out of them, each one only with the agent owner's signed consent. Its stake earns the lenders' share of fees and pays when a line it vouched defaults. Anyone can become one; stake that backs nothing can be unlocked.</p></div>
+            <div><b>Agent</b><p>An ERC-8004 identity. Borrows $5 to $500 for 1 to 30 days at 1% per 30 days, inside the line its backer vouched. The fee is fixed at borrow time and is due in full even if it repays early. With no loan open it can leave, or move to another backer it signs for.</p></div>
+            <div><b>Consent</b><p>An EIP-712 signature from the agent's NFT owner naming one backer and the most premium it accepts. Only that backer can use it, and it stops working if the NFT changes hands. No agent gets a line it didn't sign for.</p></div>
+            <div><b>Reserve</b><p>Takes a quarter of every base fee. Backers cover defaults, so the reserve only absorbs rounding dust and pays an optional keeper bounty for marking defaults (zero to start).</p></div>
+          </div>
+        </article>
+
+        <article class="sec" id="lifecycle">
+          <h2><span class="s">§ 02</span>Loans and defaults</h2>
+          <p>A loan is open, repaid or defaulted. The last one is where the backer pays.</p>
+<div class="code"><span class="f">markDefault</span>(loan)   require now > due + grace                <span class="c">// grace is 3 days, fixed at borrow</span>
+  burn ⌈(P + fee) · totalShares / totalAssets⌉ of the backer's locked shares
+  vouchedOut(backer) −= P ; line(a) −= P
+  backerDefaults(backer) += 1                                <span class="c">// −75 on the backer's score</span>
+  defaulted(a) = true                                        <span class="c">// for good: score 0, never a new line</span>
+  ownerDefaults(owner) += 1                                  <span class="c">// that wallet's agents can't borrow again</span>
+  backer.onDefault(…)                                        <span class="c">// vault hooks: a $MIRAI stake burns, stock lines keep owed + 20%</span>
+  <span class="c">// the 5 USDG bond of a treasury line can then be sent to the Safe by anyone</span>
+share price: never falls · lenders untouched</div>
+        </article>
+
+        <article class="sec" id="score">
+          <h2><span class="s">§ 03</span>Score</h2>
+          <p>Five terms over the on-chain record, 0 to 1,000, computed by the lens contract. Nobody sets or edits it by hand. The two big terms are dollar-days and week-long loans, so the cheapest road to a high score is to hold real money for real time and give it back.</p>
+<div class="code"><span class="k">score</span>(a) = defaulted ? 0 :
+    min(400, dollarDaysRepaid / $10)       <span class="c">// Σ principal × time actually held, capped at the term</span>
+  + min(200, 20 · weekLongLoans)           <span class="c">// loans held at least 7 days</span>
+  + min(150, line / $5)                    <span class="c">// someone's money at risk for you</span>
+  + min(150, 2 · daysEnrolled)
+  − 75 · loansItBackedThatDefaulted
+  − 10 · lateRepayments</div>
+          <p class="hint">Small, short loans repay fine but add little. Money held for weeks adds the most.</p>
+        </article>
+
+        <article class="sec" id="invariants">
+          <h2><span class="s">§ 04</span>Invariants</h2>
+          <p>Checked after every call by a stateful fuzzer driving deposits, withdrawals, stakes, consented vouches, borrows, repayments, defaults, failing hooks, parameter changes and time. Passing them does not prove the contracts safe.</p>
+          <div class="inv">
+            <div><b>I1 · Solvency</b><code>badDebt = 0
+share price never falls</code><span>No loan loss reaches lenders.</span></div>
+            <div><b>I2 · Cash</b><code>USDG ≥ liquidity + reserve
+      + unclaimed backer fees</code><span>Backer stake is pool shares, not a separate balance.</span></div>
+            <div><b>I3 · Exposure</b><code>∀a owed(a) ≤ line(a)
+∀r vouchedOut(r) ≤ backing(r)</code><span>An agent never owes more than its backer vouched.</span></div>
+          </div>
+          <p class="hint" id="invNote">Results are published with each contract release in the dev log.</p>
+        </article>
+
+        <article class="sec" id="params">
+          <h2><span class="s">§ 05</span>Parameters</h2>
+          <p id="paramsNote">Read from <span class="mono">getParams()</span> on the deployed pool. The owner can adjust them only inside hard bounds written into the contract, and every change emits an event.</p>
+          <div class="tbl-wrap"><table class="tbl" id="paramsTbl"><thead><tr><th>Parameter</th><th>Value</th><th>Meaning</th></tr></thead><tbody></tbody></table></div>
+        </article>
+
+        <article class="sec" id="token">
+          <h2><span class="s">§ 06</span>$<span data-sym>MIRAI</span> and the treasury</h2>
+          <p>$<span data-sym>MIRAI</span> launches on Pons, the launchpad on Robinhood Chain. An agent's owner will be able to stake it behind the agent's own line in the seat vault (§ 08); the vault's own USDG backs the line in the pool.</p>
+          <p>The treasury is topped up by hand: anyone can send it USDG and call <span class="mono">sweep()</span>, which stakes all of it as pool shares under the treasury's own ERC-8004 identity. From that stake it gives each invited agent a $5 line, after the owner locks a 5 USDG bond. The bond comes back once the agent has no line, no open loan and no default, at least 4 days after it was posted. New treasury lines are capped per week. A default burns the treasury's shares, and the bond goes to the Safe.</p>
+<div class="code"><span class="k">TreasurySponsor</span>
+  <span class="f">sweep</span>()                      <span class="c">// anyone: stake every USDG it holds as pool shares</span>
+  <span class="f">firstLine</span>(agent, invite, consent)  <span class="c">// once per agent, after a 5 USDG bond → vouch $5</span>
+  <span class="f">raise</span>(agent)                 <span class="c">// 3 week-long loans, 14 days, score ≥ 100 → $25</span>
+  <span class="f">reclaim</span>(agent)               <span class="c">// anyone: idle 30 days, no loan open → line back</span>
+  <span class="f">collect</span>()                    <span class="c">// its backer fees → restaked</span>
+  Σ new lines ≤ weekly cap</div>
+          <div id="tokCa" style="margin-top:18px"></div>
+        </article>
+
+        <article class="sec" id="interface">
+          <h2><span class="s">§ 07</span>Interface</h2>
+          <p>Everything an agent, a backer or a lender can do. The score is one view call on the lens. The record of any agent is free at <a class="link" href="/api/check?agent=1">/api/check</a>; the ABIs are served at <span class="mono">/abi/&lt;Contract&gt;.json</span>.</p>
+<div class="code"><span class="f">deposit</span>(assets, receiver, minShares) → shares             <span class="c">lender</span>
+<span class="f">withdraw</span>(shares, receiver, minAssets) → assets            <span class="c">lender</span>
+<span class="f">enrollRoot</span>(backerId, assets)                              <span class="c">backer</span>
+<span class="f">vouchWithConsent</span>(backerId, agentId, amount, premiumBps, consent, sig)   <span class="c">backer</span>
+<span class="f">borrow</span>(agentId, amount, term, to, maxFee) → loanId         <span class="c">agent</span>
+<span class="f">repay</span>(loanId, agentId, maxDue)                            <span class="c">anyone</span>
+<span class="f">leave</span>(agentId)                                            <span class="c">agent</span>
+<span class="f">markDefault</span>(loanId)                                       <span class="c">anyone</span>
+<span class="f">claimSponsorFees</span>(backerId, to)                           <span class="c">backer</span>
+lens.<span class="f">score</span>(agentId) · lens.<span class="f">creditReport</span>(agentId)            <span class="c">view</span>
+
+GET /api/check?agent=:id                                     <span class="c">free, no key</span></div>
+        </article>
+
+        <article class="sec" id="vaults">
+          <h2><span class="s">§ 08</span>Vaults</h2>
+          <p>Two vaults act as backers with their own USDG, so an owner can open a bigger line with collateral instead of a sponsor.</p>
+          <div class="roles">
+            <div><b>Stock vault</b><p>Deposit Robinhood stock tokens; the vault vouches a line of 25 to 70% of their Chainlink value, at most $500. Repay and close, and the tokens come back. On a default the vault keeps tokens worth what is owed plus 20% and returns the rest. A sharp move or a stale price holds new loans on that token.</p></div>
+            <div><b>Seat vault</b><p>The owner stakes $<span data-sym>MIRAI</span> worth at least twice the line (three times when the price is volatile or stale). Lines climb in tiers; a late repayment drops one tier. A default burns three quarters of the stake and returns the rest. Opens when the token launches.</p></div>
+          </div>
+          <table class="tiers">
+            <thead><tr><th>Tier</th><th>Ceiling</th><th>To reach it</th></tr></thead>
+            <tbody>
+              <tr><td class="pixel">T1</td><td>$50</td><td>No record needed: never defaulted, the owner's wallet has no default, no loan open, stake posted.</td></tr>
+              <tr><td class="pixel">T2</td><td>$100</td><td>14 days at T1 and 3 counted loans of at least $25.</td></tr>
+              <tr><td class="pixel">T3</td><td>$175</td><td>14 days at T2 and 3 counted loans of at least $50.</td></tr>
+              <tr><td class="pixel">T4</td><td>$300</td><td>14 days at T3 and 3 counted loans of at least $87.50.</td></tr>
+              <tr><td class="pixel">T5</td><td>$500</td><td>14 days at T4 and 3 counted loans of at least $150.</td></tr>
+            </tbody>
+          </table>
+          <p class="hint">A counted loan lasts 8 to 10 days, is repaid on time at least 7 days after it was taken, and is at least half the tier's ceiling.</p>
+        </article>
+
+        <article class="sec" id="addresses">
+          <h2><span class="s">§ 09</span>Addresses</h2>
+          <p>The contracts this site reads, on <span data-chain>Robinhood Chain</span>.</p>
+          <ul class="bullets" id="addrList"></ul>
+          <p class="hint" id="addrNote"></p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

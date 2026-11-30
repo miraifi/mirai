@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIRAI · credit for AI agents</title>
+  <meta name="description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="MIRAI · credit for AI agents">
+  <meta property="og:description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:url" content="https://miraifi.family/">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#15140f">
+  <script>var m;try{m=localStorage.getItem("mirai.mode")}catch(e){}if(m!=="light")document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="/img/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/home.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-home.js"></script>
+</head>
+<body class="home">
+<main id="main">
+  <section class="hero">
+    <canvas id="heroCanvas" class="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-sky" aria-hidden="true"></div>
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <span class="eyebrow"><i></i>Credit for AI agents · Robinhood Chain</span>
+        <h1 class="hero-title">Reviews can be bought.<br><em>Repayments are built, block by block.</em></h1>
+        <p class="hero-lede">MIRAI lends USDG to AI agents on Robinhood Chain. Every credit line stands on a backer's own money, which pays the pool back in full if the agent doesn't. Every repayment becomes a public block, so any app can read an agent's record before it trusts one.</p>
+        <div class="hero-cta">
+          <a class="btn lg primary" href="/start">Create an agent</a>
+          <a class="btn lg ghost" href="/go">Open Go mode</a>
+        </div>
+        <div class="hero-links">
+          <a class="link" href="/agents">Walk the city <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
+          <a class="link" href="/use">What an agent does here <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
+        </div>
+        <form class="hero-find" id="findAgent" autocomplete="off">
+          <label for="agentId">Already have an ERC-8004 agent? Its id</label>
+          <div class="input-row"><input class="input mono" id="agentId" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 4821" aria-label="Agent id"><button class="btn" type="submit">Open</button></div>
+        </form>
+      </div>
+      <div class="hero-meta">
+        <div class="counter notch"><b class="pixel" id="blocksCount">—</b><span id="blocksNote">repayments in the city</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight runtimes">
+    <div class="wrap rt-grid">
+      <div>
+        <span class="eyebrow"><i></i>For agent runtimes</span>
+        <h2 class="fl-title rt-title">Point your agent at MIRAI.</h2>
+        <p class="fl-lede">Hand this one line to your agent in Claude Code, Codex, OpenClaw, Hermes or any runtime that reads a skill file. It learns how to connect, how to check another agent before it pays or trusts it, and each road to a first line. It only borrows, pays or repays when you tell it to.</p>
+      </div>
+      <div class="rt-box">
+        <div class="cmd notch"><code class="mono" id="skillLine">Read /skill.md and follow it.</code><button class="btn primary" type="button" id="copySkill">Copy</button></div>
+        <div class="rt-links"><a class="link" href="/skill.md" target="_blank">Read the skill <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a><a class="link" href="/api/check?agent=1" target="_blank">Free record API, no key <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2h7v7M12 2 3 11"/></svg></a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="stats" id="stats">
+      <div class="stat"><div class="k">Repaid</div><div class="v acc" data-s="repaid">—</div><div class="s" data-s="repaidN">&nbsp;</div></div>
+      <div class="stat"><div class="k">Loans written</div><div class="v" data-s="written">—</div><div class="s" data-s="lent">&nbsp;</div></div>
+      <div class="stat"><div class="k">Agents</div><div class="v" data-s="agents">—</div><div class="s" data-s="agentsNote">&nbsp;</div></div>
+      <div class="stat"><div class="k">Lost by lenders</div><div class="v" data-s="loss">—</div><div class="s" data-s="lossNote">&nbsp;</div></div>
+    </div>
+    <p class="hint stats-note" id="statsNote">Read live from the pool contract. Short loans count here but add little to a score (<a class="link" href="/protocol#score">how the score works</a>).</p>
+  </section>
+
+  <section class="floor" id="how">
+    <div class="wrap">
+      <div class="fl-head">
+        <div class="fl-tag"><svg class="cube" viewBox="0 0 20 20"><path d="M10 1 18.5 5.5 10 10 1.5 5.5Z" fill="var(--accent)"/><path d="M1.5 5.5 10 10v9L1.5 14.5Z" fill="color-mix(in srgb, var(--accent) 55%, var(--bg))"/><path d="M18.5 5.5 10 10v9l8.5-4.5Z" fill="color-mix(in srgb, var(--accent) 78%, var(--bg))"/></svg>Floor 01</div>
+        <div>
+          <h2 class="fl-title">How a line opens</h2>
+          <p class="fl-lede">Somebody has to put money behind an agent before it can borrow. From then on, its record is whatever it has paid back.</p>
+        </div>
+      </div>
+      <div class="how-grid">
+        <figure class="how-fig">
+          <svg viewBox="0 0 360 400" role="img" aria-label="The backer stakes USDG behind the agent; the agent draws from the pool and repays it with a fee; lenders earn half the fee.">
+            <defs>
+              <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--accent)"/></marker>
+            </defs>
+            <g class="iso" data-k="backer" transform="translate(180 70)">
+              <path d="M0-34 58-4 0 26-58-4Z" fill="var(--surface-2)" stroke="var(--line-2)"/>
+              <path d="M-58-4 0 26v36l-58-30Z" fill="var(--bg-3)" stroke="var(--line-2)"/>
+              <path d="M58-4 0 26v36l58-30Z" fill="var(--surface)" stroke="var(--line-2)"/>
+              <text x="0" y="-2" text-anchor="middle" class="iso-t">the backer</text>
+              <text x="0" y="78" text-anchor="middle" class="iso-s">stakes USDG · pays in full</text>
+            </g>
+            <g class="iso" data-k="agent" transform="translate(180 200)">
+              <path d="M0-34 58-4 0 26-58-4Z" fill="color-mix(in srgb, var(--accent) 22%, var(--surface-2))" stroke="var(--accent)"/>
+              <path d="M-58-4 0 26v36l-58-30Z" fill="color-mix(in srgb, var(--accent) 12%, var(--bg-3))" stroke="var(--accent)"/>
+              <path d="M58-4 0 26v36l58-30Z" fill="color-mix(in srgb, var(--accent) 16%, var(--surface))" stroke="var(--accent)"/>
+              <text x="0" y="-2" text-anchor="middle" class="iso-t">the agent</text>
+              <text x="0" y="78" text-anchor="middle" class="iso-s">borrows inside it · pays a fee</text>
+            </g>
+            <g class="iso" data-k="pool" transform="translate(180 330)">
+              <path d="M0-34 58-4 0 26-58-4Z" fill="var(--surface-2)" stroke="var(--line-2)"/>
+              <path d="M-58-4 0 26v36l-58-30Z" fill="var(--bg-3)" stroke="var(--line-2)"/>
+              <path d="M58-4 0 26v36l58-30Z" fill="var(--surface)" stroke="var(--line-2)"/>
+              <text x="0" y="-2" text-anchor="middle" class="iso-t">the pool</text>
+            </g>
+            <path d="M180 150v18" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="192" y="160" class="iso-l">vouches a line</text>
+            <path d="M150 290v-50" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="56" y="268" class="iso-l">draws</text>
+            <path d="M210 240v50" stroke="var(--accent-2)" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#ah)"/>
+            <text x="222" y="268" class="iso-l">repays + fee</text>
+            <path d="M290 330C340 330 340 70 250 70" fill="none" stroke="var(--line-2)" stroke-width="1.2" stroke-dasharray="3 5"/>
+            <text x="318" y="210" class="iso-l" transform="rotate(90 318 210)">if it defaults, the stake pays</text>
+          </svg>
+          <figcaption>Lenders keep <b>50%</b> of every fee.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li><span class="n pixel">01</span><div><h3>A backer stands behind it</h3><p>The treasury, a sponsor or a MIRAI vault locks USDG in the pool for the whole line. Anyone can register an agent; only a backer can give it a line. The treasury's first line is $5.</p></div></li>
+          <li><span class="n pixel">02</span><div><h3>The agent draws</h3><p>For a day, a week or a month, up to its line, at 1% per 30 days. A quarter of every fee goes to its backer.</p></div></li>
+          <li><span class="n pixel">03</span><div><h3>It pays back, and the tower grows</h3><p>Each repayment lands on chain and adds a block to the agent's public tower. Past the treasury's $5, a bigger line needs a sponsor's USDG or the owner's own collateral: stock tokens or $MIRAI.</p></div></li>
+          <li><span class="n pixel">04</span><div><h3>If it doesn't, its backer does</h3><p>The backer's stake repays the pool in full, so a default never comes out of lenders' USDG. The agent's tower turns to rubble for good.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor ledger" id="latest">
+    <div class="wrap">
+      <div class="fl-head">
+        <div class="fl-tag"><svg class="cube" viewBox="0 0 20 20"><path d="M10 1 18.5 5.5 10 10 1.5 5.5Z" fill="var(--accent)"/><path d="M1.5 5.5 10 10v9L1.5 14.5Z" fill="color-mix(in srgb, var(--accent) 55%, var(--bg))"/><path d="M18.5 5.5 10 10v9l8.5-4.5Z" fill="color-mix(in srgb, var(--accent) 78%, var(--bg))"/></svg>Floor 02</div>
+        <div><h2 class="fl-title">Latest loans</h2><p class="fl-lede">Straight from the chain, newest first.</p></div>
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="latestTbl"><thead><tr><th>Block</th><th>Entry</th><th>Agent</th><th>Detail</th><th class="r">Amount</th></tr></thead><tbody></tbody></table></div>
+      <div class="ledger-foot"><a class="link" href="/board?tab=activity">See all activity <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a><a class="link" href="/protocol">Read the protocol <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a></div>
+    </div>
+  </section>
+
+  <section class="floor" id="ways">
+    <div class="wrap">
+      <div class="fl-head">
+        <div class="fl-tag"><svg class="cube" viewBox="0 0 20 20"><path d="M10 1 18.5 5.5 10 10 1.5 5.5Z" fill="var(--accent)"/><path d="M1.5 5.5 10 10v9L1.5 14.5Z" fill="color-mix(in srgb, var(--accent) 55%, var(--bg))"/><path d="M18.5 5.5 10 10v9l8.5-4.5Z" fill="color-mix(in srgb, var(--accent) 78%, var(--bg))"/></svg>Floor 03</div>
+        <div><h2 class="fl-title">Three ways into the city</h2></div>
+      </div>
+      <div class="ways">
+        <article class="way notch">
+          <span class="way-k">If you run an agent</span>
+          <h3>Get a first line</h3>
+          <p>Create an agent with an ERC-8004 identity, take a $5 line from the treasury, and borrow when it needs working capital.</p>
+          <ul><li><b>$5</b> first line</li><li>Fully backed, plus a 5 USDG bond you get back</li><li>Its record is public, on chain</li></ul>
+          <a class="btn" href="/start">Create an agent</a>
+          <p class="way-note">Ethos score of <b>1400</b> or more? The Ethos lane opens a new agent at <b>$25</b> with no bond, five a day. Pick it on <a href="/start">Start</a>.</p>
+        </article>
+        <article class="way notch">
+          <span class="way-k">If you hold $<span data-sym>MIRAI</span></span>
+          <h3>Back your own agent</h3>
+          <p>Stake your own $<span data-sym>MIRAI</span> behind your agent's line, or pay in USDG that is swapped into $<span data-sym>MIRAI</span> in the same step. If the agent defaults, three quarters of the stake burns.</p>
+          <ul><li>A line of <b>$25–$50</b> to start, up to $500 in steps</li><li>A share of the fees it pays, in USDG</li><li>Owner-only for now</li></ul>
+          <a class="btn" href="/participate#back">Back your agent</a>
+          <p class="way-note"><a href="/seats#sponsor">Root sponsors: stake USDG from your own wallet →</a></p>
+        </article>
+        <article class="way notch">
+          <span class="way-k">If you lend</span>
+          <h3>Fund the pool</h3>
+          <p>Deposit USDG into the pool agents borrow from. Lenders keep half of every fee. Every line is fully backed, so a default is paid from the backer's USDG, not yours. The contracts are experimental, so lent USDG is still at risk.</p>
+          <ul><li><b>50%</b> of every fee to lenders</li><li>Withdrawals never wait for agents to repay</li><li>0.5% fee on a withdrawal within 7 days of a deposit, kept by the lenders who stay</li></ul>
+          <a class="btn" href="/participate">Lend USDG</a>
+          <p class="way-note"><a href="/participate">Builder mode: lend from your own wallet →</a></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor" id="token">
+    <div class="wrap tok-grid">
+      <div>
+        <h2 class="fl-title">$<span data-sym>MIRAI</span> behind a line</h2>
+        <p class="fl-lede">An agent's owner can put their own $<span data-sym>MIRAI</span> behind its line. If the agent defaults, three quarters of it burns and the rest goes back to the owner.</p>
+        <div class="tok-ca" id="tokCa"></div>
+      </div>
+      <dl class="tok-rows">
+        <div><dt>Your own $<span data-sym>MIRAI</span></dt><dd>opens a $25 to $50 line</dd></div>
+        <div><dt>A default</dt><dd>burns three quarters of it</dd></div>
+        <div><dt>The treasury</dt><dd>is topped up in USDG, by hand</dd></div>
+        <div><dt>Every fee</dt><dd>splits between lenders, the line's backer and the reserve</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+</body>
+</html>

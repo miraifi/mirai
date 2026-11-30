@@ -1,0 +1,22 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc = "0.8.24"
+evm_version = "shanghai"
+optimizer = true
+optimizer_runs = 500
+remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/", "forge-std/=lib/forge-std/src/"]
+fs_permissions = [{ access = "read-write", path = "./deployments" }]
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 256
+depth = 100
+fail_on_revert = true
+
+[lint]
+# the protocol is time based by design (terms of days); seconds of validator drift do not matter
+exclude_lints = ["block-timestamp"]

@@ -1,0 +1,19 @@
+{
+  "name": "mirai-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node server.mjs",
+    "dev": "node --watch-path=server --watch-path=server.mjs server.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.13.4",
+    "gsap": "^3.12.5",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.16.0",
+    "sharp": "^0.35.5"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "brand": "MIRAI",
+  "tokenSymbol": "MIRAI",
+  "ca": "",
+  "x": "https://x.com/MiraiFi",
+  "telegram": "https://t.me/miraiFi",
+  "github": "",
+  "explorer": "https://robinhoodchain.blockscout.com",
+  "rpc": [
+    "https://robinhood-rpc.publicnode.com",
+    "https://robinhood.drpc.org",
+    "https://rpc.mainnet.chain.robinhood.com"
+  ],
+  "logsRpc": [
+    "https://rpc.mainnet.chain.robinhood.com"
+  ],
+  "logsChunk": 49000,
+  "font": "chakra"
+}

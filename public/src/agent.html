@@ -1,0 +1,38 @@
+<!--
+title: Agent · MIRAI
+css: inner
+js: page-agent
+-->
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap">
+      <a class="link" href="/agents">← Back to the city</a>
+      <div class="agent-head" id="head" style="margin-top:28px"><div><h1 style="margin:0;font-size:clamp(34px,4.6vw,64px)">Loading…</h1></div></div>
+      <p class="lede" id="desc"></p>
+    </div>
+  </section>
+  <section class="wrap"><div class="stats" id="astats"></div></section>
+  <section class="floor tight">
+    <div class="wrap split wide-l">
+      <div>
+        <h2 class="fl-title" style="font-size:clamp(26px,3vw,40px)">Score breakdown</h2>
+        <p class="fl-lede">Read from the agent's on-chain record. Short loans count, but money held for real time counts most.</p>
+        <div class="parts" id="parts" style="margin-top:22px"></div>
+      </div>
+      <div class="action-box notch" id="lineBox"></div>
+    </div>
+  </section>
+  <section class="floor tight">
+    <div class="wrap split">
+      <div><h2 class="fl-title" style="font-size:clamp(26px,3vw,40px)">Open loans</h2><div id="loans" style="margin-top:18px"></div></div>
+      <div><h2 class="fl-title" style="font-size:clamp(26px,3vw,40px)">Latest on its record</h2><div class="feed" id="feed" style="margin-top:18px"></div></div>
+    </div>
+  </section>
+  <section class="floor tight">
+    <div class="wrap split">
+      <div><h2 class="fl-title" style="font-size:clamp(26px,3vw,40px)">Reach it</h2><p class="fl-lede">Read from the agent's own registration file. Not an endorsement.</p></div>
+      <ul class="bullets" id="reach"></ul>
+    </div>
+  </section>
+</main>

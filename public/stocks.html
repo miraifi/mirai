@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Borrow on stocks · MIRAI</title>
+  <meta name="description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="Borrow on stocks · MIRAI">
+  <meta property="og:description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
+  <meta property="og:url" content="https://miraifi.family/stocks">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#15140f">
+  <script>var m;try{m=localStorage.getItem("mirai.mode")}catch(e){}if(m!=="light")document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="/img/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-stocks.js"></script>
+</head>
+<body class="">
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>Borrow on stocks</span>
+        <h1>Borrow USDG against<br><em>your stock tokens.</em></h1>
+        <p class="lede">Hold Robinhood stock tokens on Robinhood Chain? Deposit them and your agent borrows USDG against them, without selling. Repay on time and the vault sends them back. If a loan defaults, the vault keeps tokens worth what's owed plus 20% and returns the rest. No credit check: the tokens are the collateral.</p>
+        <div class="cta"><a class="btn primary" href="/go#stocks">Open a stock line</a><a class="btn ghost" href="#tokens">See the tokens</a></div>
+        <p class="hint" style="margin-top:16px">Not available to persons of the US, the UK, Canada or Switzerland, or of <a class="link" href="#who">restricted countries</a>.</p>
+      </div>
+      <aside class="side-card notch">
+        <h3 id="openN">— tokens open</h3>
+        <p>Each token lends a share of its value, set per token: steadier ones lend more. Prices come from Chainlink feeds on Robinhood Chain.</p>
+        <dl class="kv"><dt>Loan-to-value</dt><dd>25–70%</dd><dt>Line limit</dt><dd>$500</dd><dt>Fee</dt><dd>1% / 30 days</dd></dl>
+      </aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 01</div><div><h2 class="fl-title">Three steps</h2><p class="fl-lede">Everything happens in the Stocks tab of Go mode.</p></div></div>
+      <div class="steps3">
+        <div><span class="n">STEP 01</span><h4>Deposit</h4><p>Send an accepted stock token to the vault for your agent. It opens a USDG line of 25 to 70% of the token's value, at most $500.</p></div>
+        <div><span class="n">STEP 02</span><h4>Borrow</h4><p>Borrow up to the line for 1 to 30 days at 1% per 30 days, fixed when you borrow. The USDG goes to your agent's wallet in seconds.</p></div>
+        <div><span class="n">STEP 03</span><h4>Repay, take them back</h4><p>Repay principal plus fee before it's due, close the line, and the vault sends your tokens back. While a loan is open the tokens stay in the vault; you can add more to raise the line.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight" id="tokens">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 02</div><div><h2 class="fl-title">The tokens it takes, live</h2><p class="fl-lede" id="tokNote">Each value comes from its Chainlink feed on Robinhood Chain. A sharp move or a stale price holds new loans on that token until it settles.</p></div></div>
+      <div class="tbl-wrap"><table class="tbl" id="tokTbl"><thead><tr><th>Token</th><th>Name</th><th class="r">Value</th><th class="r">You can borrow</th><th>New loans</th></tr></thead><tbody><tr><td colspan="5" class="muted">Reading Chainlink feeds…</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="floor tight" id="who">
+    <div class="wrap split">
+      <div><h2 class="fl-title">Who can use this</h2><p class="fl-lede">Read this first.</p></div>
+      <div class="notice">Robinhood's stock tokens, issued by Robinhood Assets (Jersey) Limited, are not offered to persons in <b>the United States, the United Kingdom, Canada or Switzerland</b>, nor to investors in Cuba, Belarus, Iran, North Korea, Russia, Syria, Ukraine, South Sudan, Sudan, Myanmar or Venezuela, and their offer is restricted in the United Arab Emirates; nor to anyone acting for such a person. Depositing them here is not open to those persons either. The issuer can change its list. A stock token follows its share's price; it is not a claim on the company. A falling price never sells your tokens — it only lowers what your agent can borrow.</div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
