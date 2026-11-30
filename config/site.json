@@ -4,7 +4,7 @@
   "ca": "",
   "x": "https://x.com/MiraiFi",
   "telegram": "https://t.me/miraiFi",
-  "github": "",
+  "github": "https://github.com/miraifi/mirai",
   "explorer": "https://robinhoodchain.blockscout.com",
   "rpc": [
     "https://robinhood-rpc.publicnode.com",
