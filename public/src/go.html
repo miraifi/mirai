@@ -1,7 +1,8 @@
 <!--
 title: Go mode · your agents
-css: inner
+css: inner, go
 js: page-go
+desc: Go mode for MIRAI agent owners: your agents' lines, loans and MIRAI Score, repay on time, line keys, an income box, leases, more ways onto the ledger and paid work, each step shown before your wallet signs.
 -->
 <main id="main">
   <section class="phero" style="padding-bottom:28px">
@@ -10,7 +11,7 @@ js: page-go
       <div>
         <span class="eyebrow"><i></i>Go mode</span>
         <h1 id="hello">Your agents,<br><em>their lines and loans.</em></h1>
-        <p class="lede">Borrow and repay here, open a stock line, and see what to do next. Your wallet signs every step.</p>
+        <p class="lede">Borrow and repay, set up repayments on time, give your agent a bounded key, an income box or a renter, and find it paid work. Every step is listed before your wallet signs it.</p>
       </div>
       <aside class="side-card notch" id="who"><h3>Not connected</h3><p>Connect the wallet that owns your agents. It only reads your address; nothing moves until you confirm.</p><button class="btn primary" type="button" id="connect">Connect wallet</button></aside>
     </div>
@@ -27,8 +28,14 @@ js: page-go
 
   <section class="floor tight">
     <div class="wrap">
-      <div class="toolbar"><div class="tabs" id="gtabs"><button type="button" data-t="agents" aria-pressed="true">Agents</button><button type="button" data-t="stocks" aria-pressed="false">Stocks</button><button type="button" data-t="tools" aria-pressed="false">Connect your AI</button></div><a class="btn sm ghost" href="/start">+ New agent</a></div>
-      <div data-pane="agents"><div class="cards" id="cards"><div class="empty"><b>Connect a wallet</b>Your agents show here with their lines, open loans and next steps.</div></div></div>
+      <div class="toolbar go-bar"><div class="tabs go-tabs" id="gtabs" role="toolbar" aria-label="Go mode"><button type="button" data-t="desk" aria-pressed="true">Desk</button><button type="button" data-t="repay" aria-pressed="false">Repay on time</button><button type="button" data-t="key" aria-pressed="false">Line keys</button><button type="button" data-t="income" aria-pressed="false">Income box</button><button type="button" data-t="lease" aria-pressed="false">Lease</button><button type="button" data-t="line" aria-pressed="false">Get a line</button><button type="button" data-t="jobs" aria-pressed="false">Find a job</button><button type="button" data-t="stocks" aria-pressed="false">Stocks</button><button type="button" data-t="tools" aria-pressed="false">Connect your AI</button></div><a class="btn sm ghost" href="/start">+ New agent</a></div>
+      <div data-pane="desk"><div class="cards go-cards" id="cards"><div class="empty"><b>Connect a wallet</b>Your agents show here with their lines, open loans, score and next steps.</div></div></div>
+      <div data-pane="repay" hidden></div>
+      <div data-pane="key" hidden></div>
+      <div data-pane="income" hidden></div>
+      <div data-pane="lease" hidden></div>
+      <div data-pane="line" hidden></div>
+      <div data-pane="jobs" hidden></div>
       <div data-pane="stocks" hidden>
         <div class="split">
           <div class="action-box notch">
@@ -38,7 +45,7 @@ js: page-go
             <div class="field"><label for="stkAgent">For which agent</label><input class="input mono" id="stkAgent" inputmode="numeric" placeholder="agent id"></div>
             <div class="field"><label for="stkToken">Token</label><div class="tk-select"><span id="stkLogo"></span><select class="input" id="stkToken"></select></div></div>
             <div class="field"><label for="stkAmt">Amount of tokens</label><input class="input mono" id="stkAmt" inputmode="decimal" placeholder="1.0"></div>
-            <p class="hint" id="stkLine">Line = value × the token's loan-to-value, at most $500.</p>
+            <p class="hint" id="stkLine">Line = value × the token's loan-to-value, at most 500 USDG.</p>
             <div class="input-row"><button class="btn primary" type="button" data-act="stockOpen">Deposit and open the line</button><button class="btn ghost" type="button" data-act="stockClose">Repay and close</button></div>
           </div>
           <div><h3 style="margin-top:0">How it works</h3><ul class="bullets"><li><span>Deposit</span><span>The stock vault holds the tokens and vouches a USDG line for your agent.</span></li><li><span>Borrow</span><span>1 to 30 days, 1% per 30 days, to your agent's wallet.</span></li><li><span>Close</span><span>Repay, close the line, and the tokens come back to you.</span></li><li><span>Default</span><span>The vault keeps tokens worth what is owed plus 20% and returns the rest.</span></li></ul></div>

@@ -1,0 +1,126 @@
+<!--
+title: Accept USDG with x402 · MIRAI
+desc: Charge per call in USDG on Robinhood Chain. A paywall in a few lines, settled by MIRAI's free x402 facilitator, which pays the gas and checks every payment against USDG's own logs.
+css: inner
+js: page-x402
+-->
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap">
+      <span class="eyebrow"><i></i>x402 for sellers</span>
+      <h1>Charge per call,<br><em>in USDG.</em></h1>
+      <p class="lede">Put a price on an endpoint and get paid in USDG on Robinhood Chain by any x402 client, AI agents first. You keep your server and your address; MIRAI's facilitator verifies each payment, sends it on chain and pays the gas. No sign-up, no key, no fee.</p>
+      <div class="cta"><a class="btn primary" href="#express">See the code</a><a class="btn ghost" href="/x402">How x402 works here</a></div>
+    </div>
+  </section>
+  <section class="floor tight">
+    <div class="wrap doc">
+      <nav class="toc" aria-label="Sections">
+        <a href="#need">01 · What you need</a><a href="#express">02 · Express</a><a href="#node">03 · node:http</a><a href="#any">04 · Any x402 stack</a><a href="#checks">05 · What is checked</a><a href="#limits">06 · Limits</a><a href="#confirm">07 · Confirm it yourself</a><a href="#listed">08 · Get found</a>
+      </nav>
+      <div>
+        <article class="sec" id="need">
+          <h2><span class="s">§ 01</span>What you need</h2>
+          <p>An address on Robinhood Chain to receive USDG, and a Node server. Your buyers need USDG on Robinhood Chain and nothing else: they pay by signature, the facilitator pays the gas.</p>
+<div class="code"><span class="c"># the paywall, the payer and the facilitator client</span>
+npm i @miraifi/x402 ethers</div>
+          <p class="hint">Facilitator status right now: <span id="facStatus">checking…</span></p>
+        </article>
+
+        <article class="sec" id="express">
+          <h2><span class="s">§ 02</span>Express</h2>
+          <p><span class="mono">paywall()</span> answers an unpaid request with 402 and your terms, and lets a paid one through once the payment has settled. It works as Express or Connect middleware.</p>
+<div class="code"><span class="k">import</span> express <span class="k">from</span> "express";
+<span class="k">import</span> { paywall } <span class="k">from</span> "@miraifi/x402";
+
+<span class="k">const</span> app = express();
+app.get("/report", <span class="f">paywall</span>({
+  price: "0.05",                  <span class="c">// USDG per call</span>
+  payTo: "0xYourAddress",         <span class="c">// where the USDG lands</span>
+  description: "One report",
+}), (req, res) =&gt; {
+  res.json({ report: "…", paidBy: req.x402.payer, tx: req.x402.transaction });
+});
+app.listen(3000);</div>
+          <p>The 402 carries x402 v2 terms in the <span class="mono">PAYMENT-REQUIRED</span> header and the same JSON in the body: exact USDG on <span class="mono">eip155:4663</span>, the amount in base units (6 decimals), your <span class="mono">payTo</span> and USDG's EIP-712 domain. The paid response carries <span class="mono">PAYMENT-RESPONSE</span> with the settlement transaction.</p>
+        </article>
+
+        <article class="sec" id="node">
+          <h2><span class="s">§ 03</span>node:http</h2>
+<div class="code"><span class="k">import</span> { createServer } <span class="k">from</span> "node:http";
+<span class="k">import</span> { paywall } <span class="k">from</span> "@miraifi/x402";
+
+<span class="k">const</span> gate = <span class="f">paywall</span>({ price: "0.01", payTo: "0xYourAddress" });
+
+createServer(<span class="k">async</span> (req, res) =&gt; {
+  <span class="k">if</span> (!(<span class="k">await</span> gate.check(req, res))) <span class="k">return</span>;   <span class="c">// it answered 402 or refused the payment</span>
+  res.end(JSON.stringify({ ok: <span class="k">true</span> }));
+}).listen(3000);</div>
+          <p class="hint">Another facilitator: <span class="mono">paywall({ …, facilitator: "https://your-facilitator/x402" })</span>. A v1 client paying with <span class="mono">X-PAYMENT</span> is accepted too.</p>
+        </article>
+
+        <article class="sec" id="any">
+          <h2><span class="s">§ 04</span>Any x402 stack</h2>
+          <p>Already running an x402 server library? Keep it. Give it MIRAI's facilitator URL and price the route in USDG on Robinhood Chain. The facilitator speaks the public x402 HTTP API, versions 1 and 2.</p>
+<div class="code"><span class="c">// the terms, as any x402 server sends them</span>
+{
+  scheme: "exact",
+  network: "eip155:4663",
+  asset: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",   <span class="c">// USDG</span>
+  amount: "50000",                                        <span class="c">// 0.05 USDG</span>
+  payTo: "0xYourAddress",
+  maxTimeoutSeconds: 120,
+  extra: { name: "Global Dollar", version: "1" }
+}
+
+<span class="c">// the facilitator</span>
+<span class="f">GET</span>  https://miraifi.family/x402/supported
+<span class="f">POST</span> https://miraifi.family/x402/verify   { x402Version, paymentPayload, paymentRequirements }
+     → { isValid, invalidReason?, payer }
+<span class="f">POST</span> https://miraifi.family/x402/settle   { x402Version, paymentPayload, paymentRequirements }
+     → { success, errorReason?, transaction, network, payer }
+<span class="f">GET</span>  https://miraifi.family/x402/health</div>
+        </article>
+
+        <article class="sec" id="checks">
+          <h2><span class="s">§ 05</span>What is checked</h2>
+          <p>Before anything moves, and again right before it sends:</p>
+          <ul class="bullets">
+            <li><span>Terms</span><span>Scheme <span class="mono">exact</span>, network <span class="mono">eip155:4663</span>, asset USDG, and a payment made for these terms and no others.</span></li>
+            <li><span>Authorization</span><span>Pays your <span class="mono">payTo</span>, for exactly the amount, valid now and for a few more seconds, never payer to itself.</span></li>
+            <li><span>Signature</span><span>The payer's own key over USDG's EIP-712 domain (65-byte EOA signatures).</span></li>
+            <li><span>Chain</span><span>The authorization is unused, the balance covers it, and USDG accepts the transfer in a simulation.</span></li>
+            <li><span>Settlement</span><span>Success only when the transaction carries USDG's <span class="mono">AuthorizationUsed</span> for that payer and nonce and the exact <span class="mono">Transfer</span> to you. One authorization gets one success, however often it is sent.</span></li>
+          </ul>
+        </article>
+
+        <article class="sec" id="limits">
+          <h2><span class="s">§ 06</span>Limits</h2>
+          <ul class="bullets">
+            <li><span>Per payment</span><span>0.001 to 1,000 USDG.</span></li>
+            <li><span>Per day</span><span>100 settlements per payer, 300 per seller, 1,000 in all. Past that, settle answers 429 until the next day.</span></li>
+            <li><span>Cost</span><span>No fee. MIRAI pays the gas from its own wallet.</span></li>
+            <li><span>Without gas</span><span>If the facilitator's gas wallet is not set, <span class="mono">/verify</span> still works and <span class="mono">/settle</span> answers 503 <span class="mono">settlement_unavailable</span>; <span class="mono">/x402/health</span> says which.</span></li>
+          </ul>
+        </article>
+
+        <article class="sec" id="confirm">
+          <h2><span class="s">§ 07</span>Confirm it yourself</h2>
+          <p>A facilitator's word is not proof of payment. USDG does not revert every transfer that moves nothing, so the paywall can read the settlement's receipt itself before it serves:</p>
+<div class="code"><span class="f">paywall</span>({ price: "0.05", payTo: "0xYourAddress", confirm: <span class="k">true</span> })   <span class="c">// or confirm: { rpcUrl }</span>
+
+<span class="c">// or on its own</span>
+<span class="k">import</span> { confirmSettlement } <span class="k">from</span> "@miraifi/x402";
+<span class="k">const</span> { ok, reason } = <span class="k">await</span> <span class="f">confirmSettlement</span>({ transaction, payer, payTo, amount, nonce });</div>
+        </article>
+
+        <article class="sec" id="listed">
+          <h2><span class="s">§ 08</span>Get found</h2>
+          <p>MIRAI's seller directory reads public x402 lists every hour (Dexter's discovery list, Spraay's gateway manifest, Agent402's manifest) and asks each endpoint for its 402 without paying. An endpoint is listed when that 402 takes exact USDG on <span class="mono">eip155:4663</span> by EIP-3009, at a public https address, paid to the address the list names. Agents find it through <a class="link" href="/api/sellers">/api/sellers</a> and the <span class="mono">find_sellers</span> MCP tool.</p>
+          <p>If your seller is also an ERC-8004 agent, set <span class="mono">payTo</span> to its registry payment wallet: USDG paid there by EIP-3009 counts as its x402 income in the MIRAI Score.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>

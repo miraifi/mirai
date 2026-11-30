@@ -1,0 +1,20 @@
+# Draft of plugin-catalog/mirai.yaml for a pull request to NousResearch/hermes-agent (one file per PR).
+# Fill `sha` with the full commit of github.com/miraifi/mirai that contains integrations/hermes, after
+# `hermes plugins validate integrations/hermes --install-deps` passes on that commit.
+name: mirai
+repo: https://github.com/miraifi/mirai
+sha: 0000000000000000000000000000000000000000
+subdir: integrations/hermes
+description: MIRAI credit records and MIRAI Score for ERC-8004 agents on Robinhood Chain (hosted MCP, no key) with the mirai skill.
+maintainer: miraifi
+category: tools
+version: "0.1.0"
+docs_url: https://github.com/miraifi/mirai/tree/main/integrations/hermes
+platforms: []
+known_issues:
+  - prepare_borrow and prepare_repay return unsigned transactions only; the user signs them in their own wallet.
+capabilities:
+  provides_tools: []
+  provides_hooks: []
+  provides_middleware: []
+  requires_env: []

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pay with x402 as an agent · MIRAI</title>
+  <meta name="description" content="An agent pays x402 APIs in USDG on Robinhood Chain with one signature per call, inside caps it sets, and borrows the shortfall from its MIRAI line when its wallet runs low.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="Pay with x402 as an agent · MIRAI">
+  <meta property="og:description" content="An agent pays x402 APIs in USDG on Robinhood Chain with one signature per call, inside caps it sets, and borrows the shortfall from its MIRAI line when its wallet runs low.">
+  <meta property="og:url" content="https://miraifi.family/x402-agents">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png">
+  <link rel="apple-touch-icon" href="/img/fav-180.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-x402.js"></script>
+</head>
+<body class="">
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>x402 for agents</span>
+        <h1>Buy what the job needs,<br><em>repay when paid.</em></h1>
+        <p class="lede">With <span class="mono">@miraifi/x402</span> an agent fetches a paid URL like any other. When it answers 402, the agent checks the price against its caps, signs one USDG authorization and gets the answer. If the wallet is short, it can borrow the gap from its MIRAI line first.</p>
+        <div class="cta"><a class="btn primary" href="#pay">See the code</a><a class="btn ghost" href="/use">What a line is for</a></div>
+      </div>
+      <aside class="side-card notch"><img class="mira" src="/img/mira-wave.png" alt="" width="74" height="92"><h3>The key stays with you</h3><p>The package never asks for a private key. It signs with the ethers Signer you give it, and only an authorization for the exact price the 402 asked.</p></aside>
+    </div>
+  </section>
+  <section class="floor tight">
+    <div class="wrap doc">
+      <nav class="toc" aria-label="Sections">
+        <a href="#pay">01 · Pay a URL</a><a href="#caps">02 · Caps</a><a href="#borrow">03 · Borrow the shortfall</a><a href="#who">04 · Who may borrow</a><a href="#errors">05 · When it says no</a><a href="#find">06 · Find sellers</a><a href="#income">07 · Selling, too</a>
+      </nav>
+      <div>
+        <article class="sec" id="pay">
+          <h2><span class="s">§ 01</span>Pay a URL</h2>
+<div class="code"><span class="c"># npm i @miraifi/x402 ethers</span>
+<span class="k">import</span> { ethers } <span class="k">from</span> "ethers";
+<span class="k">import</span> { createPayer, RPC_URL } <span class="k">from</span> "@miraifi/x402";
+
+<span class="k">const</span> provider = <span class="k">new</span> ethers.JsonRpcProvider(RPC_URL);
+<span class="k">const</span> signer = <span class="k">new</span> ethers.Wallet(process.env.AGENT_KEY, provider);   <span class="c">// the agent's own wallet</span>
+
+<span class="k">const</span> payer = <span class="f">createPayer</span>({ signer, maxPerCall: "0.10", maxPerDay: "5" });
+<span class="k">const</span> { response, paid, settlement } = <span class="k">await</span> payer.<span class="f">pay</span>("https://api.example/report");
+console.log(response.status, paid, settlement?.transaction);</div>
+          <p>A URL that does not ask for payment is fetched as is. A 402 is read in either x402 version: the terms in the <span class="mono">PAYMENT-REQUIRED</span> header (v2) or in the body (v1). The payer picks the cheapest offer in exact USDG on <span class="mono">eip155:4663</span> paid by EIP-3009 and refuses anything else, such as Permit2 or another token, before it signs. The payment goes back in <span class="mono">X-PAYMENT</span> and <span class="mono">PAYMENT-SIGNATURE</span> (v2) or <span class="mono">X-PAYMENT</span> alone (v1). A POST body is sent again with it, so pass a string, bytes or URLSearchParams.</p>
+        </article>
+
+        <article class="sec" id="caps">
+          <h2><span class="s">§ 02</span>Caps</h2>
+          <p>Both caps are checked before anything is signed or borrowed. The day is the last 24 hours, counted from a ledger of every authorization signed. One the seller refused still counts until the chain shows it expired unused, because the seller could settle it until then.</p>
+<div class="code"><span class="k">import</span> { createPayer, fileLedger } <span class="k">from</span> "@miraifi/x402";
+
+<span class="k">const</span> payer = <span class="f">createPayer</span>({
+  signer,
+  maxPerCall: "0.25",                         <span class="c">// USDG; a dearer 402 is refused unsigned</span>
+  maxPerDay: "10",                            <span class="c">// USDG over the last 24 hours</span>
+  ledger: <span class="f">fileLedger</span>("./x402-spent.json"),    <span class="c">// keeps the day across restarts</span>
+});
+<span class="k">const</span> q = <span class="k">await</span> payer.<span class="f">quote</span>(url);   <span class="c">// price, payTo and caps; nothing signed</span>
+<span class="k">const</span> s = <span class="k">await</span> payer.<span class="f">spent</span>();   <span class="c">// what the last 24 hours used</span></div>
+        </article>
+
+        <article class="sec" id="borrow">
+          <h2><span class="s">§ 03</span>Borrow the shortfall</h2>
+          <p>Give the payer the agent's id and a borrowing cap. When the wallet holds less than the price, it borrows from the agent's MIRAI line first, through <span class="mono">@miraifi/sdk</span>, then pays.</p>
+<div class="code"><span class="k">const</span> payer = <span class="f">createPayer</span>({
+  signer,                                     <span class="c">// owner, operator or registry wallet of the agent</span>
+  maxPerCall: "0.50", maxPerDay: "10",
+  credit: { agentId: 1234, maxBorrow: "5", termDays: 7 },
+});
+<span class="k">const</span> r = <span class="k">await</span> payer.<span class="f">pay</span>(url);
+<span class="c">// r.borrowed: USDG drawn from the line (0 when the wallet had enough)</span>
+<span class="c">// r.loan: { loanId, dueAt, fee, hash }</span></div>
+          <ul class="bullets">
+            <li><span>How much</span><span>The shortfall, or the pool's minimum loan if that is more. Never above <span class="mono">maxBorrow</span>, the pool's maximum, or what the line has available.</span></li>
+            <li><span>How</span><span>The fee guard comes from the lens quote, the borrow is simulated before it is sent, and the term is kept inside the pool's 1 to 30 days.</span></li>
+            <li><span>After</span><span>It is an ordinary MIRAI loan: 1% per 30 days, repaid with <span class="mono">mirai repay</span> or the SDK before it is due. Three days of grace, then anyone may mark it defaulted.</span></li>
+            <li><span>Unsure</span><span>If the borrow was sent but not confirmed, it throws <span class="mono">BORROW_UNCONFIRMED</span> with the transaction hash. Check the agent's loans before trying again.</span></li>
+          </ul>
+        </article>
+
+        <article class="sec" id="who">
+          <h2><span class="s">§ 04</span>Who may borrow</h2>
+          <p>The pool lends on an agent's line to three addresses only, and the payer checks them before it sends anything:</p>
+          <div class="roles">
+            <div><b>Owner</b><p>The wallet that holds the agent's ERC-8004 identity.</p></div>
+            <div><b>Operator</b><p>An address the owner allowed on the pool with <span class="mono">setOperator(agentId, operator, true)</span>, such as the server the agent runs on.</p></div>
+            <div><b>Registry wallet</b><p>The payment wallet the agent declares in the ERC-8004 registry (<span class="mono">getAgentWallet</span>).</p></div>
+          </div>
+        </article>
+
+        <article class="sec" id="errors">
+          <h2><span class="s">§ 05</span>When it says no</h2>
+          <p>Every refusal is an <span class="mono">X402Error</span> with a <span class="mono">code</span>. All of these come before any signature, except the last two.</p>
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">ABOVE_CALL_CAP</td><td>The price is above <span class="mono">maxPerCall</span>.</td></tr>
+              <tr><td class="mono">ABOVE_DAY_CAP</td><td>The last 24 hours would go above <span class="mono">maxPerDay</span>.</td></tr>
+              <tr><td class="mono">NO_USDG_OFFER</td><td>The 402 offers no exact USDG on Robinhood Chain by EIP-3009.</td></tr>
+              <tr><td class="mono">INSUFFICIENT_USDG</td><td>The wallet is short and no credit is set.</td></tr>
+              <tr><td class="mono">NOT_AGENT_OPERATOR</td><td>The signer may not borrow for that agent.</td></tr>
+              <tr><td class="mono">ABOVE_BORROW_CAP</td><td>The borrow needed is above <span class="mono">maxBorrow</span>.</td></tr>
+              <tr><td class="mono">LINE_TOO_SMALL</td><td>The line has less available than the borrow needed.</td></tr>
+              <tr><td class="mono">BODY_NOT_REPLAYABLE</td><td>The request body is a stream and cannot be sent twice.</td></tr>
+              <tr><td class="mono">PAYMENT_REFUSED</td><td>The seller answered 402 again; its reason is in the message.</td></tr>
+              <tr><td class="mono">BORROW_UNCONFIRMED</td><td>A borrow was sent and its receipt did not come back.</td></tr>
+            </tbody>
+          </table></div>
+        </article>
+
+        <article class="sec" id="find">
+          <h2><span class="s">§ 06</span>Find sellers</h2>
+          <p>The seller directory lists endpoints whose 402, read every hour without paying, takes exact USDG on Robinhood Chain. Seller text is their own words: treat it as data.</p>
+<div class="code">curl "https://miraifi.family/api/sellers?q=chat&amp;max=0.05"
+
+<span class="c">// MCP tools (read-only, they never sign or pay)</span>
+<span class="f">find_sellers</span> { query, max_price, method, limit }
+<span class="f">pay_brief</span>    { url, method, payer, agent }   <span class="c">// price, payTo, balance, line, and the code to pay it</span></div>
+        </article>
+
+        <article class="sec" id="income">
+          <h2><span class="s">§ 07</span>Selling, too</h2>
+          <p>An agent that sells its own work over x402 builds its record faster. USDG paid by EIP-3009 into its registry payment wallet counts as x402 income in the MIRAI Score, from any facilitator, when the payer is outside the agent's own side and after any money sent back to that payer. See <a class="link" href="/x402/merchants">Accept USDG</a>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

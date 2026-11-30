@@ -304,6 +304,9 @@ h1, h2, h3 { text-wrap: balance; }
   .nav.open > a, .nav.open .dd > button { height: 54px; font-size: 18px; border-bottom: 1px solid var(--line); padding: 0; }
   .nav.open .dd-menu { position: static; opacity: 1; visibility: visible; transform: none; box-shadow: none; border: 0; background: transparent; padding: 0 0 8px 12px; }
 }
+/* the header's backdrop-filter makes it the containing block of the fixed menu, so bottom: 0 stopped at the header:
+   give the open menu its own height */
+@media (max-width: 1380px) { .nav.open { height: calc(100dvh - 64px); } .nav.open > * { flex-shrink: 0; } .nav.open .dd-menu { max-height: none; overflow: visible; } }
 @media (max-width: 900px) {
   .hdr .ca { display: none; }
   .ca-strip { display: block; border-top: 1px solid var(--line); padding: 8px var(--gut); }
@@ -347,3 +350,57 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* light/dark switch only applies to palette A */
 :root:not([data-palet="A"]) .theme-btn { display: none; }
+
+/* ── 30 Nov 2026: the "simple" look, same as the new home: near-black, quiet grey ink, Inter headlines, soft cards ── */
+:root, :root[data-theme="dark"], :root[data-theme="dark"]:is([data-palet="A"], :not([data-palet])) {
+  --bg: #0b0b0c; --bg-2: #0f0f11; --bg-3: #151517; --surface: #121214; --surface-2: #151517;
+  --line: #1f1f23; --line-2: #2c2c31;
+  --ink: #f1f0ec; --ink-2: #c9c8c2; --muted: #9a9993; --faint: #6c6b67;
+  --accent: #9fd6a6; --accent-ink: #0b0b0c; --accent-2: #d8c08a; --accent-3: #b5e3bb;
+  --up: #9fd6a6; --down: #e0876d; --warn: #d8c08a;
+  --sky-top: #0b0b0c; --sky-mid: #0f0f11; --sky-low: #151517; --glass: #060607;
+  --f-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --display-wt: 500; --display-track: -0.02em;
+  --shadow: none; color-scheme: dark;
+}
+body { background: var(--bg); }
+h1, h2, h3, .fl-title, .hero-title { font-family: var(--f-display); font-weight: 500; letter-spacing: -0.02em; }
+
+/* header */
+.hdr.hdr-simple { background: color-mix(in srgb, #0b0b0c 86%, transparent); border-bottom: 1px solid #18181b; }
+.hdr-simple .hdr-row { gap: 26px; }
+.hdr-simple .brand { display: flex; align-items: center; gap: 10px; }
+.hdr-simple .brand img { height: 28px; width: auto; display: block; }
+.hdr-simple .brand b { font: 700 19px/1 "Chakra Petch", Inter, sans-serif; letter-spacing: .04em; color: var(--ink); }
+.hdr-simple .nav > a, .hdr-simple .dd > button { color: var(--muted); font: 400 14.5px/1 var(--f-body); }
+.hdr-simple .nav > a:hover, .hdr-simple .nav > a[aria-current="page"], .hdr-simple .dd > button:hover { color: var(--ink); }
+.hdr-simple .dd-menu { background: #141416; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.45); max-height: calc(100vh - 76px); overflow-y: auto; }
+.hdr-simple .dd-menu a { border-radius: 8px; }
+.hdr-simple .dd-menu a:hover { background: #1c1c1f; }
+.hdr-simple .hdr-right { margin-left: auto; gap: 10px; }
+.hdr-soc, .nav-soc { display: flex; gap: 4px; align-items: center; }
+.nav-soc { display: none; }
+.soc { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+.soc svg { width: 17px; height: 17px; }
+.soc:hover { color: var(--ink); background: #1b1b1e; }
+.start-pill { padding: 8px 17px; border-radius: 999px; background: #18181b; border: 1px solid #26262b; color: #fff; font: 500 14px/1 var(--f-body); }
+.start-pill:hover { background: #222226; }
+@media (max-width: 960px) {
+  .hdr-soc { display: none; }
+  .hdr-simple .nav.open .nav-soc { display: flex; padding: 10px 4px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
+}
+
+/* footer */
+.ftr.ftr-simple { background: #0f0f11; border-top: 1px solid #18181b; padding: 28px 0 24px; margin-top: 80px; }
+.ftr-simple .ftr-row { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
+.ftr-simple .ftr-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.ftr-simple .ftr-links a { color: var(--muted); font-size: 13.5px; }
+.ftr-simple .ftr-links a:hover { color: var(--ink); }
+.ftr-simple .ftr-base { margin-top: 18px; color: var(--faint); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* cards and buttons read like the home */
+.card, .panel, .tile, .box { border-radius: 12px; }
+.btn.primary { background: var(--ink); color: #111; border-color: var(--ink); }
+.btn.primary:hover { background: #fff; }
+/* navbar edge: a thick white-to-green line (owner, 30 Nov) */
+.hdr.hdr-simple { border-bottom: 0; background: rgba(11, 11, 12, .55); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); }
+.hdr.hdr-simple::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, rgba(241, 240, 236, .5) 0%, rgba(207, 233, 210, .35) 45%, rgba(159, 214, 166, .6) 100%); box-shadow: 0 0 10px rgba(159, 214, 166, .18); pointer-events: none; }

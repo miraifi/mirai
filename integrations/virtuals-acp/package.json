@@ -1,0 +1,21 @@
+{
+  "name": "@miraifi/virtuals-acp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MIRAI's provider on Virtuals' Agent Commerce Protocol: the agent \"Mirai\" sells mirai_credit_check and mirai_score_report, read from MIRAI's public credit records on Robinhood Chain.",
+  "type": "module",
+  "bin": { "mirai-acp": "bin/mirai-acp.mjs" },
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "start": "node bin/mirai-acp.mjs start",
+    "offerings": "node bin/mirai-acp.mjs offerings",
+    "dry-run": "node bin/mirai-acp.mjs dry-run",
+    "check-env": "node bin/mirai-acp.mjs check-env",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": { "@virtuals-protocol/acp-node-v2": "0.1.15" },
+  "author": "MIRAI contributors",
+  "homepage": "https://miraifi.family",
+  "repository": { "type": "git", "url": "git+https://github.com/miraifi/mirai.git", "directory": "integrations/virtuals-acp" },
+  "license": "MIT"
+}

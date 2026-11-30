@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
 # Publish the public part of MIRAI to github.com/miraifi/mirai. Allowlist only: contracts, the site, the API
-# server and the dev tools. Never: deploy script, data, content board, bot internals, brand sources, references.
+# server, the packages, integrations, demo agents, registry files and the dev tools. Never: deploy script, data,
+# content board, bot internals, brand sources, references, integration notes.
 # Commits as the project account (miraifi, GitHub noreply email). Usage: tools/sync-github.sh "message" [--push]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$HERE/_github"
 mkdir -p "$OUT"
 R=(rsync -a --delete --delete-excluded --exclude '.DS_Store')
-"${R[@]}" --exclude 'lib/' --exclude 'out/' --exclude 'cache/' --exclude 'broadcast/' --exclude 'deployments/' --exclude 'test/fork/' "$HERE/contracts/" "$OUT/contracts/"
-"${R[@]}" --exclude 'tgbot.mjs' --exclude 'tgmod.mjs' --exclude 'llm.mjs' --exclude 'robinhood.mjs' --exclude 'data/' "$HERE/server/" "$OUT/server/"
+"${R[@]}" --exclude 'lib/' --exclude 'out/' --exclude 'cache/' --exclude 'out-*/' --exclude 'cache-*/' --exclude 'broadcast/' --exclude 'deployments/' --exclude 'test/fork/' "$HERE/contracts/" "$OUT/contracts/"
+"${R[@]}" --exclude 'tgbot.mjs' --exclude 'tgmod.mjs' --exclude 'llm.mjs' --exclude 'robinhood.mjs' --exclude 'data/' --exclude 'INTEGRATION.md' "$HERE/server/" "$OUT/server/"
 "${R[@]}" --exclude '/_*' "$HERE/public/" "$OUT/public/"
 "${R[@]}" "$HERE/config/" "$OUT/config/"
-"${R[@]}" --exclude 'node_modules' --exclude '*.tgz' "$HERE/packages/" "$OUT/packages/"
+# packages: sdk, mcp, x402, agentkit, plugin-elizaos
+"${R[@]}" --exclude 'node_modules' --exclude '*.tgz' --exclude 'INTEGRATION.md' "$HERE/packages/" "$OUT/packages/"
+# integrations (Hermes plugin, Virtuals ACP provider) and the open-source demo agents
+"${R[@]}" --exclude 'node_modules' --exclude '.env' --exclude 'state/' "$HERE/integrations/" "$OUT/integrations/"
+"${R[@]}" --exclude 'node_modules' --exclude '.scout' --exclude 'workers.json' --exclude '*.key.json' "$HERE/examples/" "$OUT/examples/"
+# registry files at the repo root: the repo is also the Claude Code plugin root and the Gemini CLI extension root
+"${R[@]}" "$HERE/registry/skills/" "$OUT/skills/"
+"${R[@]}" "$HERE/registry/.claude-plugin/" "$OUT/.claude-plugin/"
+mkdir -p "$OUT/.github/workflows" && cp "$HERE/registry/.github/workflows/mcp-registry.yml" "$OUT/.github/workflows/"
+for f in .mcp.json gemini-extension.json GEMINI.md AGENTS.md llms-install.md glama.json server.json; do cp "$HERE/registry/$f" "$OUT/$f"; done
+cmp -s "$HERE/registry/skills/mirai/SKILL.md" "$HERE/integrations/hermes/skills/mirai/SKILL.md" || { echo "BLOCKED: the two copies of skills/mirai/SKILL.md differ"; exit 1; }
 mkdir -p "$OUT/tools"
 for f in page.mjs seed-local.mjs e2e-ui.mjs withdraw-idle.mjs verify-feeds.mjs get-fonts.mjs sync-github.sh; do cp "$HERE/tools/$f" "$OUT/tools/$f"; done
 cp "$HERE/server.mjs" "$HERE/package.json" "$HERE/package-lock.json" "$OUT/"

@@ -1,0 +1,26 @@
+{
+  "name": "@miraifi/x402",
+  "version": "0.1.0",
+  "description": "x402 payments in USDG on Robinhood Chain: a payer with spending caps that can borrow the shortfall from a MIRAI credit line, and a paywall for sellers that settles through a facilitator.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./mcp-tools": "./mcp-tools.mjs"
+  },
+  "files": ["index.mjs", "mcp-tools.mjs", "src/", "scripts/mainnet-check.mjs", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"*.test.mjs\"",
+    "check:mainnet": "node scripts/mainnet-check.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@miraifi/sdk": "^0.1.0",
+    "ethers": "^6.13.0"
+  },
+  "keywords": ["x402", "usdg", "robinhood-chain", "eip-3009", "payments", "ai-agents", "erc-8004", "credit", "mirai", "facilitator"],
+  "homepage": "https://miraifi.family/x402",
+  "repository": { "type": "git", "url": "git+https://github.com/miraifi/mirai.git", "directory": "packages/x402" },
+  "bugs": { "url": "https://github.com/miraifi/mirai/issues" },
+  "license": "MIT"
+}

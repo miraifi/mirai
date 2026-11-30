@@ -6,7 +6,9 @@ import { createHash } from "node:crypto";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { initApi, handleApi } from "./server/api.mjs";
+import { isMcpRequest, handleMcpHttp } from "./server/mcp-http.mjs";
 import { publicConfig } from "./server/config.mjs";
+import { initLab, handleLab } from "./server/lab/index.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = join(HERE, "public");
@@ -19,7 +21,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
   ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
-  ".mp4": "video/mp4", ".glb": "model/gltf-binary", ".ico": "image/x-icon", ".md": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8",
+  ".mp4": "video/mp4", ".webm": "video/webm", ".glb": "model/gltf-binary", ".ico": "image/x-icon", ".md": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8",
 };
 
 const ROUTES = {
@@ -35,6 +37,14 @@ const ROUTES = {
   "/devlog": "/devlog.html",
   "/start": "/start.html",
   "/go": "/go.html",
+  "/app": "/app.html",
+  "/work": "/work.html",
+  "/x402": "/x402.html",
+  "/x402/merchants": "/x402-merchants.html",
+  "/x402-merchants": "/x402-merchants.html",
+  "/x402/agents": "/x402-agents.html",
+  "/x402-agents": "/x402-agents.html",
+  "/lab": "/lab.html",
 };
 
 function csp(path, data) {
@@ -58,6 +68,7 @@ const headers = (type, path, data) => ({
 });
 
 await initApi({ dataDir: process.env.DATA_DIR || join(HERE, "data"), root: HERE });
+await initLab(process.env.DATA_DIR || join(HERE, "data"));   // MIRAI Lab (testnet): /lab/api/*, /lab/openapi.json, /lab/mcp
 
 async function notFound(req, res) {
   const page = await readFile(join(ROOT, "404.html")).catch(() => null);
@@ -69,13 +80,28 @@ async function sendFile(req, res, file, path) {
   try {
     if (!(await stat(file)).isFile()) throw 0;
     const data = await readFile(file);
-    res.writeHead(200, headers(TYPES[extname(file)] || "application/octet-stream", path, data));
+    const type = TYPES[extname(file)] || "application/octet-stream";
+    // byte ranges: Safari needs them to play (and every browser to seek) video
+    const range = /^video\//.test(type) && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+    if (range) {
+      const size = data.length;
+      let start = range[1] === "" ? size - Number(range[2] || 0) : Number(range[1]);
+      let end = range[1] === "" || range[2] === "" ? size - 1 : Math.min(Number(range[2]), size - 1);
+      if (!(start >= 0) || start > end || start >= size) { res.writeHead(416, { "content-range": `bytes */${size}` }); res.end(); return; }
+      const part = data.subarray(start, end + 1);
+      res.writeHead(206, { ...headers(type, path, part), "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${size}`, "content-length": part.length });
+      res.end(req.method === "HEAD" ? undefined : part);
+      return;
+    }
+    res.writeHead(200, { ...headers(type, path, data), ...(/^video\//.test(type) ? { "accept-ranges": "bytes" } : {}) });
     res.end(req.method === "HEAD" ? undefined : data);
   } catch { await notFound(req, res); }
 }
 
 async function serve(req, res) {
   const url = new URL(req.url, "http://x");
+  if (isMcpRequest(req, url)) return handleMcpHttp(req, res, { port: PORT });
+  if (await handleLab(req, res, url)) return;
   if (await handleApi(req, res, url)) return;
   let path;
   try { path = decodeURIComponent(url.pathname); } catch { res.writeHead(400, { "content-type": "text/plain; charset=utf-8" }).end("Bad request"); return; }
@@ -88,6 +114,7 @@ async function serve(req, res) {
   }
   if (/^\/abi\/[A-Za-z]+\.json$/.test(path)) return sendFile(req, res, join(HERE, "contracts", path), path);
   if (/^\/agent\/\d{1,9}$/.test(path)) path = "/agent";
+  if (/^\/lab[/-]84(5[89]|6[0-7])$/.test(path)) path = `/lab-${path.slice(5)}.html`;   // /lab/8460 and /lab-8460
   const isWork = path.split("/").some((seg) => seg.startsWith("_"));
   if (PUBLIC && isWork) return notFound(req, res);
 

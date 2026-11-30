@@ -10,6 +10,8 @@ import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds } from 
 import { handleInvite, initInvite } from "./invite.mjs";
 import { initKeeper, keeperStatus } from "./keeper.mjs";
 import { initRecords, handleRecords } from "./records.mjs";
+import { initX402, handleX402 } from "./x402/index.mjs";
+import { initWork, handleWork } from "./work/index.mjs";
 
 let ROOT = "";
 const head = { block: 0, at: 0 };
@@ -27,6 +29,8 @@ export async function initApi({ dataDir, root }) {
   await initInvite(dataDir);
   await initKeeper();
   await initRecords(dataDir);
+  await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
+  await initWork(dataDir);   // the work board (M7)
 }
 
 const hits = new Map();
@@ -54,6 +58,8 @@ function sources(list) {
 
 export async function handleApi(req, res, url) {
   const p = url.pathname;
+  // x402 lives under /x402/* too: it claims only its own paths and has its own per-IP limits
+  if (await handleX402(req, res, url, send)) return true;
   if (!p.startsWith("/api/") && p !== "/skill.md" && p !== "/llms.txt") return false;
   if (limited(req)) { send(res, 429, { error: "slow down" }); return true; }
   const q = url.searchParams;
@@ -117,6 +123,7 @@ export async function handleApi(req, res, url) {
     }
     if (p === "/api/invite" && req.method === "POST") return handleInvite(req, res, send);
     if (await handleRecords(req, res, url, send)) return true;
+    if (await handleWork(req, res, url, send)) return true;
     send(res, 404, { error: "not found" });
   } catch (e) {
     console.error("[api]", p, e);

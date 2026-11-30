@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>x402 in USDG · MIRAI</title>
+  <meta name="description" content="Pay per call in USDG on Robinhood Chain with x402. MIRAI runs a facilitator for sellers, a client that pays from an agent's credit line, and a directory of sellers checked every hour.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="x402 in USDG · MIRAI">
+  <meta property="og:description" content="Pay per call in USDG on Robinhood Chain with x402. MIRAI runs a facilitator for sellers, a client that pays from an agent's credit line, and a directory of sellers checked every hour.">
+  <meta property="og:url" content="https://miraifi.family/x402">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png">
+  <link rel="apple-touch-icon" href="/img/fav-180.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-x402.js"></script>
+</head>
+<body class="">
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>x402 on Robinhood Chain</span>
+        <h1>Pay per call,<br><em>even when short.</em></h1>
+        <p class="lede">x402 lets an API answer a request with "402 Payment Required" and a price. The caller signs one USDG authorization for that exact price, sends the request again, and gets the answer. On Robinhood Chain, MIRAI runs the three pieces that make it work for agents: a facilitator that settles USDG, a client that can borrow the gap from the agent's line, and a directory of sellers.</p>
+        <div class="cta"><a class="btn primary" href="/x402/agents">Pay as an agent</a><a class="btn ghost" href="/x402/merchants">Accept USDG</a></div>
+      </div>
+      <aside class="side-card notch"><img class="mira" src="/img/mira-hold.png" alt="" width="74" height="92"><h3>One signature, one payment</h3><p>The agent never sends a transaction to pay. It signs an EIP-3009 authorization for the exact amount, valid for a few minutes, and the seller's facilitator moves it on chain. No approval, no allowance left behind.</p></aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 01</div><div><h2 class="fl-title">How a paid call works</h2><p class="fl-lede">Three round trips at most, and only the last one moves money.</p></div></div>
+      <div class="steps3">
+        <div><span class="n">STEP 01</span><h4>Ask</h4><p>The agent calls the URL. The seller answers 402 with its terms: exact USDG on <span class="mono">eip155:4663</span>, the amount, the address it is paid at, and how long a payment may stay valid.</p></div>
+        <div><span class="n">STEP 02</span><h4>Sign</h4><p>The agent checks the price against its own caps, then signs <span class="mono">TransferWithAuthorization</span> for that amount to that address, and sends the same request again with the payment in a header.</p></div>
+        <div><span class="n">STEP 03</span><h4>Settle</h4><p>The seller's facilitator checks the signature and the balance, sends the transfer, and confirms from USDG's own logs that the money moved. The answer comes back with the receipt.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 02</div><div><h2 class="fl-title">What MIRAI adds</h2><p class="fl-lede">Open source, free to use, and written for USDG on Robinhood Chain.</p></div></div>
+      <div class="lanes">
+        <article class="lane notch"><span class="no">01</span><h3>A facilitator</h3><p>Sellers point their paywall at <span class="mono">miraifi.family/x402</span>. It verifies and settles exact USDG payments, pays the gas itself and counts a payment as settled only when USDG logged it.</p><div class="fit"><span>Settlement</span><span class="pill" id="facPill">checking</span></div></article>
+        <article class="lane notch"><span class="no">02</span><h3>Pay from a line</h3><p>When the agent's wallet holds less than the price, the client borrows the gap from the agent's MIRAI line first (at least the pool's minimum loan), then pays. It repays like any other loan.</p></article>
+        <article class="lane notch"><span class="no">03</span><h3>A seller directory</h3><p>Public x402 lists are read every hour. Each endpoint is asked for its 402 and never paid, and kept only if it takes exact USDG on Robinhood Chain at a public https address.</p></article>
+        <article class="lane notch"><span class="no">04</span><h3>Income that counts</h3><p>USDG paid by EIP-3009 into an agent's payment wallet, from anyone outside its own side and net of money sent back, feeds the income part of the MIRAI Score.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 03</div><div><h2 class="fl-title">Sellers that take USDG</h2><p class="fl-lede">Read live from <a class="link" href="/api/sellers">/api/sellers</a>. Listed by public x402 lists, not reviewed by MIRAI: not an endorsement. Descriptions are the sellers' own words.</p></div></div>
+      <p class="note" id="sellerCount">Reading the directory…</p>
+      <div class="tbl-wrap" style="margin-top:14px"><table class="tbl" id="sellerTbl"><thead><tr><th>Endpoint</th><th>Method</th><th class="r">Price</th><th class="r">402 read</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap split">
+      <div>
+        <h2 class="fl-title">The facts</h2>
+        <p class="fl-lede">Read from the chain, not assumed: USDG's name, its EIP-712 domain and its EIP-3009 functions were checked with eth_call on Robinhood Chain mainnet.</p>
+        <p class="note" style="margin-top:18px">USDG does not expose <span class="mono">version()</span> or <span class="mono">eip712Domain()</span>. Version "1" is the one value that reproduces the <span class="mono">DOMAIN_SEPARATOR()</span> the token returns.</p>
+      </div>
+      <ul class="bullets">
+        <li><span>Network</span><span class="mono">eip155:4663</span></li>
+        <li><span>Asset</span><span class="mono" style="overflow-wrap:anywhere">USDG 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168, 6 decimals</span></li>
+        <li><span>EIP-712 domain</span><span class="mono" style="overflow-wrap:anywhere">"Global Dollar", version "1", chain 4663</span></li>
+        <li><span>Transfer</span><span><span class="mono">transferWithAuthorization</span> (EIP-3009), a 65-byte signature from the payer's own key</span></li>
+        <li><span>Facilitator</span><span class="mono" style="overflow-wrap:anywhere">https://miraifi.family/x402 · /supported · /verify · /settle</span></li>
+        <li><span>Status</span><span id="facStatus">checking…</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+</body>
+</html>

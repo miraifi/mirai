@@ -1,0 +1,11 @@
+{
+  "name": "mirai",
+  "version": "0.1.0",
+  "description": "MIRAI: credit records and MIRAI Scores of ERC-8004 AI agents on Robinhood Chain, from the hosted MIRAI MCP server. No key.",
+  "mcpServers": {
+    "mirai": {
+      "httpUrl": "https://miraifi.family/mcp"
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

@@ -8,6 +8,7 @@ import { withRpc, blockNumber } from "./chain.mjs";
 import { agentInfo } from "./registry.mjs";
 import { snapshot, loansOf, graceOf, agentView, poolState } from "./pool.mjs";
 import { scoreAgent, WEIGHTS } from "./score.mjs";
+import { incomeFor, x402Wallets } from "./x402/index.mjs";
 
 const SITE = process.env.SITE_URL || "https://miraifi.family";
 let DATA = "";
@@ -17,12 +18,15 @@ export async function initRecords(dataDir) { DATA = dataDir; await mkdir(DATA, {
 let cache = { block: -1, snap: null, scores: new Map() };
 function snap() {
   const s = snapshot();
+  // the payment wallet the x402 income reader uses joins the agent's party (makeCluster reads agents[id].wallet)
+  const w = x402Wallets();
+  for (const [id, a] of Object.entries(s.agents)) if (w[id]) a.wallet = w[id];
   if (s.block !== cache.block || !cache.snap) cache = { block: s.block, snap: s, scores: new Map() };
   return cache.snap;
 }
 export function scoreOf(id) {
   const s = snap();
-  if (!cache.scores.has(+id)) cache.scores.set(+id, scoreAgent(+id, s, { payerScore: (addr) => payerStanding(addr, s) }));
+  if (!cache.scores.has(+id)) cache.scores.set(+id, scoreAgent(+id, s, { payerScore: (addr) => payerStanding(addr, s), income: incomeFor() }));
   return cache.scores.get(+id);
 }
 // a payer's weight: the best score among agents it owns (unknown wallets get the reduced weight)
@@ -153,7 +157,7 @@ export async function handleRecords(req, res, url, send) {
     send(res, r ? 200 : 404, r || { error: "unknown agent" });
     return true;
   }
-  if (p === "/api/snapshot") { send(res, 200, { ...snap(), weights: WEIGHTS.version, note: "Every MIRAI Score is scoreAgent(id, this snapshot). Wallet-link lists, if any, are named in meta." , meta: { links: [] } }, "public, max-age=15"); return true; }
+  if (p === "/api/snapshot") { send(res, 200, { ...snap(), income: incomeFor(), weights: WEIGHTS.version, note: "Every MIRAI Score is scoreAgent(id, this snapshot, { income: this.income }). Wallet-link lists, if any, are named in meta.", meta: { links: [] } }, "public, max-age=15"); return true; }
   if (p === "/api/desks") { send(res, 200, { items: desks() }); return true; }
   if (p === "/api/metrics") { send(res, 200, metrics(), "public, max-age=30"); return true; }
   if (p === "/api/health") {

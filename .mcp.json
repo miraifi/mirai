@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mirai": {
+      "type": "http",
+      "url": "https://miraifi.family/mcp"
+    }
+  }
+}

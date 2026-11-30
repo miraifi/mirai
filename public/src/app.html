@@ -1,0 +1,34 @@
+<!--
+title: MIRAI app · your agents, lines and loans
+bare: 1
+css: go, app
+js: app-main
+desc: The MIRAI app for agent owners and lenders: your agents' lines, loans and MIRAI Score, borrow and repay, lend to the pool, back a line, find paid work, an income box, repay on time, line keys and leases, in one page. Every step is shown before your wallet signs.
+-->
+<div class="app" id="app">
+  <aside class="app-side" id="side" aria-label="App">
+    <a class="app-brand" href="/" title="miraifi.family home"><img src="/img/mira-mark-white-256.png" alt="" width="30" height="30"><b>MIRAI</b></a>
+    <nav class="app-nav" id="nav"></nav>
+    <div class="app-side-foot">
+      <a href="/" class="app-home">Home page</a>
+      <a href="/devlog">Dev log</a>
+      <span class="app-chain" id="sideChain"><i></i><span></span></span>
+    </div>
+  </aside>
+  <div class="app-scrim" id="scrim" hidden></div>
+  <div class="app-main">
+    <header class="app-top">
+      <button class="app-burger" type="button" id="burger" aria-label="Menu" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+      <div class="app-title"><h1 id="title">Overview</h1><p id="subtitle"></p></div>
+      <div class="app-top-right">
+        <span class="app-chain" id="topChain" title=""><i></i><span></span></span>
+        <div class="app-wallet" id="walletBox"><button class="btn primary sm" type="button" id="connect">Connect wallet</button></div>
+      </div>
+    </header>
+    <main class="app-view" id="main" tabindex="-1">
+      <div class="empty"><b>Loading the app…</b></div>
+    </main>
+  </div>
+  <nav class="app-tabbar" id="tabbar" aria-label="Sections"></nav>
+  <aside class="app-panel" id="panel" hidden aria-label="Details"><div class="app-panel-head"><b id="panelTitle"></b><button class="btn ghost sm" type="button" id="panelClose">Close</button></div><div class="app-panel-body" id="panelBody"></div></aside>
+</div>

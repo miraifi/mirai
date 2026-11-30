@@ -1,0 +1,31 @@
+{
+  "name": "@miraifi/plugin-elizaos",
+  "version": "0.1.0",
+  "description": "MIRAI for elizaOS agents: check an ERC-8004 agent's repayment record and MIRAI Score on Robinhood Chain, quote a loan, and prepare unsigned USDG borrow and repay transactions. Holds no key.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": { ".": "./src/index.mjs", "./package.json": "./package.json" },
+  "files": ["src/", "README.md", "LICENSE"],
+  "engines": { "node": ">=20.19" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@miraifi/sdk": "^0.1.0" },
+  "peerDependencies": { "@elizaos/core": ">=1.7.0" },
+  "peerDependenciesMeta": { "@elizaos/core": { "optional": true } },
+  "packageType": "plugin",
+  "agentConfig": {
+    "pluginType": "elizaos:plugin:1.0.0",
+    "pluginParameters": {
+      "MIRAI_API": { "type": "string", "description": "MIRAI API base URL (default https://miraifi.family)." },
+      "MIRAI_RPC": { "type": "string", "description": "Robinhood Chain RPC for quotes and loan reads (default the public node)." },
+      "MIRAI_AGENT_ID": { "type": "string", "description": "This agent's own ERC-8004 id, for the MIRAI_OWN_RECORD provider (optional)." },
+      "MIRAI_RECEIVER": { "type": "string", "description": "The address a prepared borrow sends USDG to; when set, an address in a message never replaces it (optional)." },
+      "MIRAI_PAYER": { "type": "string", "description": "The payer whose USDG allowance a prepared repayment checks (optional)." }
+    }
+  },
+  "keywords": ["mirai", "elizaos", "elizaos-plugin", "plugin", "erc-8004", "ai-agents", "credit", "usdg", "robinhood-chain"],
+  "author": "MIRAI contributors",
+  "homepage": "https://miraifi.family",
+  "repository": { "type": "git", "url": "git+https://github.com/miraifi/mirai.git", "directory": "packages/plugin-elizaos" },
+  "bugs": { "url": "https://github.com/miraifi/mirai/issues" },
+  "license": "MIT"
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ERC-8462 Launch Declarations · MIRAI Lab</title>
+  <meta name="description" content="What a launchpad declares at launch: creator identity, allocations, liquidity lock, financing, fee recipient. Try it on the Robinhood Chain testnet, by hand or with an agent.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="ERC-8462 Launch Declarations · MIRAI Lab">
+  <meta property="og:description" content="What a launchpad declares at launch: creator identity, allocations, liquidity lock, financing, fee recipient. Try it on the Robinhood Chain testnet, by hand or with an agent.">
+  <meta property="og:url" content="https://miraifi.family/lab-8462">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png">
+  <link rel="apple-touch-icon" href="/img/fav-180.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <link rel="stylesheet" href="/css/lab.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-lab.js"></script>
+</head>
+<body class="">
+<main id="main" data-lab="8462">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>MIRAI Lab · ERC-8462 (draft)</span>
+        <h1>Launch Declarations</h1>
+        <p class="lede">What a launchpad declares at launch: creator identity, allocations, liquidity lock, financing, fee recipient.</p>
+        <p class="lab-chain" id="labChain">Robinhood Chain testnet · test tokens of no value</p>
+      </div>
+      <aside class="side-card notch"><h3>What it does</h3><p>When a launch is listed in an ERC-8376 directory, its venue records the facts under the launch id, with the creator read from the directory; otherwise under an id scoped to the venue. A creator's identity is attached only with the creator's authorization. Nothing declared changes, so detectors and lenders can compare what was declared with what they see.</p></aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div id="labTabs"></div>
+      <div class="lab-grid">
+        <div>
+          <div class="fl-head"><div class="fl-tag">Steps</div><div><h2 class="fl-title">Use it</h2><p class="fl-lede">Fill a step, look at the transaction, then sign it. Ids from each result fill the next steps.</p></div></div>
+          <div class="lab-steps" id="labSteps"></div>
+          <div class="fl-head" style="margin-top:48px"><div class="fl-tag">Reads</div><div><h2 class="fl-title">Read it back</h2></div></div>
+          <div class="lab-steps" id="labReads"></div>
+        </div>
+        <aside id="labSide"></aside>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

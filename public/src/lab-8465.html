@@ -1,0 +1,35 @@
+<!--
+title: ERC-8465 Credit-Matched Liquidity · MIRAI Lab
+desc: A lender funds the quote side of a holder's pool position in an escrow, repaid from fees first. Try it on the Robinhood Chain testnet, by hand or with an agent.
+css: inner, lab
+js: page-lab
+-->
+<main id="main" data-lab="8465">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>MIRAI Lab · ERC-8465 (draft)</span>
+        <h1>Credit-Matched Liquidity</h1>
+        <p class="lede">A lender funds the quote side of a holder's pool position in an escrow, repaid from fees first.</p>
+        <p class="lab-chain" id="labChain">Robinhood Chain testnet · test tokens of no value</p>
+      </div>
+      <aside class="side-card notch"><h3>What it does</h3><p>A holder pairs base tokens it owns with quote the lender lends, in a position the escrow holds. Quote fees repay the lender first. The holder closes by repaying. Anyone unwinds a position whose value at the feed's price no longer covers the loan by its margin, or that is due; without a price for long enough, anyone hands it over without one.</p></aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div id="labTabs"></div>
+      <div class="lab-grid">
+        <div>
+          <div class="fl-head"><div class="fl-tag">Steps</div><div><h2 class="fl-title">Use it</h2><p class="fl-lede">Fill a step, look at the transaction, then sign it. Ids from each result fill the next steps.</p></div></div>
+          <div class="lab-steps" id="labSteps"></div>
+          <div class="fl-head" style="margin-top:48px"><div class="fl-tag">Reads</div><div><h2 class="fl-title">Read it back</h2></div></div>
+          <div class="lab-steps" id="labReads"></div>
+        </div>
+        <aside id="labSide"></aside>
+      </div>
+    </div>
+  </section>
+</main>

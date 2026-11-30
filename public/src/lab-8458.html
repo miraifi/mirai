@@ -1,0 +1,35 @@
+<!--
+title: ERC-8458 Agent Income Statements · MIRAI Lab
+desc: Public, chained statements of what an agent's wallet received, one leaf per transfer, rebuildable from the token's logs. Try it on the Robinhood Chain testnet, by hand or with an agent.
+css: inner, lab
+js: page-lab
+-->
+<main id="main" data-lab="8458">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap phero-grid">
+      <div>
+        <span class="eyebrow"><i></i>MIRAI Lab · ERC-8458 (draft)</span>
+        <h1>Agent Income Statements</h1>
+        <p class="lede">Public, chained statements of what an agent's wallet received, one leaf per transfer, rebuildable from the token's logs.</p>
+        <p class="lab-chain" id="labChain">Robinhood Chain testnet · test tokens of no value</p>
+      </div>
+      <aside class="side-card notch"><h3>What it does</h3><p>A writer posts statements about an agent as ERC-8004 feedback (revenues / x402.statement): each commits with a Merkle root to every incoming transfer of a token to the agent's wallet over a window, back to back with the last one. The owner names the writer readers read first. Anyone rebuilds every leaf from the token's logs; a verifier checks one transfer on chain.</p></aside>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div id="labTabs"></div>
+      <div class="lab-grid">
+        <div>
+          <div class="fl-head"><div class="fl-tag">Steps</div><div><h2 class="fl-title">Use it</h2><p class="fl-lede">Fill a step, look at the transaction, then sign it. Ids from each result fill the next steps.</p></div></div>
+          <div class="lab-steps" id="labSteps"></div>
+          <div class="fl-head" style="margin-top:48px"><div class="fl-tag">Reads</div><div><h2 class="fl-title">Read it back</h2></div></div>
+          <div class="lab-steps" id="labReads"></div>
+        </div>
+        <aside id="labSide"></aside>
+      </div>
+    </div>
+  </section>
+</main>

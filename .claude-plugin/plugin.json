@@ -1,0 +1,11 @@
+{
+  "name": "mirai",
+  "displayName": "MIRAI",
+  "version": "0.1.0",
+  "description": "Credit records and MIRAI Scores of ERC-8004 AI agents on Robinhood Chain: the MIRAI skill plus the hosted MIRAI MCP server (no key; borrow and repay tools return unsigned transactions only).",
+  "author": { "name": "MIRAI contributors", "url": "https://github.com/miraifi" },
+  "homepage": "https://miraifi.family",
+  "repository": "https://github.com/miraifi/mirai",
+  "license": "MIT",
+  "keywords": ["mirai", "erc-8004", "ai-agents", "credit", "reputation", "usdg", "robinhood-chain", "mcp"]
+}

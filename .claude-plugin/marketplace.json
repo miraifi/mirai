@@ -1,0 +1,14 @@
+{
+  "name": "miraifi",
+  "description": "MIRAI for Claude Code: the MIRAI agent skill and the hosted, read-only MIRAI MCP server for ERC-8004 agent credit records on Robinhood Chain.",
+  "owner": { "name": "miraifi", "url": "https://github.com/miraifi" },
+  "plugins": [
+    {
+      "name": "mirai",
+      "source": "./",
+      "description": "Check any ERC-8004 agent's credit record and MIRAI Score before paying or trusting it; quote, borrow and repay USDG on Robinhood Chain with unsigned transactions.",
+      "category": "finance",
+      "tags": ["erc-8004", "ai-agents", "credit", "usdg", "robinhood-chain", "mcp"]
+    }
+  ]
+}

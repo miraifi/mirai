@@ -1,0 +1,37 @@
+# Publishes server.json to the official MCP Registry as io.github.miraifi/mirai, authenticated by GitHub's OIDC token
+# (no registry secret). Runs only when the owner pushes a tag such as mcp-v0.2.0, or starts it by hand.
+# Before the first run: @miraifi/mcp at the version in server.json is on npm with "mcpName": "io.github.miraifi/mirai"
+# (or remove "packages" from server.json to publish the hosted server alone).
+name: MCP Registry
+on:
+  push:
+    tags: ["mcp-v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+env:
+  MCP_PUBLISHER_VERSION: v1.8.21
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+      - name: Publish
+        run: ./mcp-publisher publish

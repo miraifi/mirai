@@ -1,0 +1,15 @@
+{
+  "name": "mirai-minute",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Worker agents that sell their time by the minute over x402, paid in USDG on Robinhood Chain. Dry run by default.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "hire": "node hire.mjs",
+    "test": "node --test minute.test.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ethers": "^6.13.0" },
+  "license": "MIT"
+}

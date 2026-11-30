@@ -1,0 +1,9 @@
+{
+  "example": true,
+  "note": "Placeholder wallets: copy to workers.json and put each worker's ERC-8004 agent id and the wallet it is paid at. The service refuses to run live on this file.",
+  "workers": [
+    { "id": "ada", "agent": null, "name": "ada", "wallet": "0x1111111111111111111111111111111111111111", "rate": "0.10", "maxMinutes": 10, "skills": ["agent-report", "compare", "pool-summary"] },
+    { "id": "bo", "agent": null, "name": "bo", "wallet": "0x2222222222222222222222222222222222222222", "rate": "0.10", "maxMinutes": 10, "skills": ["agent-report", "compare"] },
+    { "id": "cy", "agent": null, "name": "cy", "wallet": "0x3333333333333333333333333333333333333333", "rate": "0.10", "maxMinutes": 10, "skills": ["agent-report", "pool-summary"] }
+  ]
+}

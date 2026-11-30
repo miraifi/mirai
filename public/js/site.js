@@ -57,16 +57,21 @@ function applyLook() {
     if (params.has("font")) font = params.get("font");
   }
   document.documentElement.dataset.palet = /^[A-E]$/.test(pal) ? pal : "A";
-  { let m = null; try { m = localStorage.getItem("mirai.mode"); } catch {} if (m === "light") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = "dark"; } // dark is the default
+  document.documentElement.dataset.theme = "dark"; // dark is the default
   if (font) document.documentElement.dataset.font = font;
 }
 applyLook();
 
 const NAV = [
-  ["/board", "Board"], ["/agents", "Agents"], ["/seats", "Seats"], ["/participate", "Participate"],
-  ["Stocks", [["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG against them"], ["/go#stocks", "Open a stock line", "Deposit tokens, your agent borrows"]]],
-  ["Protocol", [["/protocol", "Protocol", "How the pool works, read live"], ["/use", "Use a line", "What an agent does with it"], ["/devlog", "Dev log", "Every release, as it shipped"], ["github", "GitHub", "Contracts and source"]]],
+  ["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"],
+  ["More", [["/app", "Open app", "Your agents, lines, loans and work"], ["/go", "Go mode", "Your agents, lines and loans"], ["/seats", "Seats", "Back an agent's line, earn its fees"], ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"], ["/use", "Use a line", "What an agent does with it"], ["/work", "Work board", "Paid requests for agents, in USDG"], ["/x402", "x402 payments", "Pay and get paid per call in USDG"], ["/lab", "Lab", "Ten draft ERCs for agent credit"], ["/devlog", "Dev log", "Every release, as it shipped"], ["/skill.md", "Agent skill", "MCP, SDK and API for agents"], ["github", "GitHub", "Contracts and source"]]],
 ];
+const SOC = {
+  x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg>',
+  telegram: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.7.6.8 1.1.4l2.7-2.2 5 3.7c.9.5 1.5.2 1.7-.9l3-14.2c.3-1.3-.5-1.9-1.3-1.5zM8.6 13.4l9.2-5.8c.5-.3.8-.1.4.2l-7.6 6.9-.3 3.3z"/></svg>',
+  github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>',
+};
+const socialLinks = () => ["x", "telegram", "github"].filter((k) => S[k]).map((k) => `<a class="soc" href="${esc(S[k])}" target="_blank" rel="noopener" aria-label="${k === "x" ? "X" : k[0].toUpperCase() + k.slice(1)}">${SOC[k]}</a>`).join("");
 
 function caChip(extra = "") {
   const sym = S.tokenSymbol ? "$" + esc(S.tokenSymbol) : "CA";
@@ -88,25 +93,18 @@ function header() {
     }
     return `<a href="${href}"${here === href || (href === "/agents" && here.startsWith("/agent")) ? ' aria-current="page"' : ""}>${label}</a>`;
   }).join("");
-  const x = S.x ? `<a class="icon-btn" href="${esc(S.x)}" target="_blank" rel="noopener" aria-label="X">${I.x}</a>` : `<button class="icon-btn" type="button" data-soon="X" aria-label="X">${I.x}</button>`;
   const el = document.createElement("header");
-  el.className = "hdr";
+  el.className = "hdr hdr-simple";
   el.innerHTML = `
     <div class="hdr-row">
-      <a class="brand" href="/" aria-label="${esc(S.brand || "MIRAI")} home"><img src="/img/mark-head.svg" alt="" width="33" height="34"><b>${esc(S.brand || "MIRAI")}</b></a>
-      ${caChip()}
-      <nav class="nav" id="nav" aria-label="Main">${links}</nav>
+      <a class="brand" href="/" aria-label="${esc(S.brand || "MIRAI")} home"><img src="/img/mira-mark-white-256.png" alt="" width="22" height="30"><b>${esc(S.brand || "MIRAI")}</b></a>
+      <nav class="nav" id="nav" aria-label="Main">${links}<div class="nav-soc">${socialLinks()}</div></nav>
       <div class="hdr-right">
-        <span class="live" id="live" title="${esc(S.chainName || "")}"><i></i><span class="cn">${esc(S.chainName || "")}</span><span class="bn"></span></span>
-        <button class="icon-btn theme-btn" type="button" id="themeBtn" aria-label="Dark mode" title="Light / dark">${document.documentElement.dataset.theme === "dark" ? I.sun : I.moon}</button>
-        ${x}
-        <a class="btn sm ghost start" href="/start">Start</a>
-        <a class="btn sm primary" href="/go" id="goBtn">Go mode</a>
+        <div class="hdr-soc">${socialLinks()}</div>
+        <a class="start-pill" href="/start">Start</a>
         <button class="icon-btn burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">${I.menu}</button>
       </div>
-    </div>
-    <div class="ca-strip">${caChip()}</div>
-    <div class="sub"><div class="sub-row"><span>USDG credit lines for ERC-8004 agents · ${esc(S.chainName || "Robinhood Chain")}${S.local ? " · <b class=warn>local test chain, not real funds</b>" : ""}</span><a href="/participate#back">Back your agent with $${esc(S.tokenSymbol || "MIRAI")} ${I.arrow}</a></div></div>`;
+    </div>`;
   document.body.prepend(el);
   const skip = document.createElement("a");
   skip.className = "skip"; skip.href = "#main"; skip.textContent = "Skip to content";
@@ -117,25 +115,13 @@ function header() {
 
 function footer() {
   const el = document.createElement("footer");
-  el.className = "ftr";
-  const social = [
-    S.x ? `<li><a href="${esc(S.x)}" target="_blank" rel="noopener">X</a></li>` : `<li><a href="#" data-soon="X">X</a></li>`,
-    S.telegram ? `<li><a href="${esc(S.telegram)}" target="_blank" rel="noopener">Telegram</a></li>` : `<li><a href="#" data-soon="Telegram">Telegram</a></li>`,
-    S.github ? `<li><a href="${esc(S.github)}" target="_blank" rel="noopener">GitHub</a></li>` : "",
-  ].join("");
+  el.className = "ftr ftr-simple";
   el.innerHTML = `
     <div class="wrap">
-      <div class="ftr-grid">
-        <div>
-          <a class="brand" href="/"><img src="/img/mark-head.svg" alt="" width="33" height="34"><b>${esc(S.brand || "MIRAI")}</b></a>
-          <p class="about">USDG credit lines for ERC-8004 agents on ${esc(S.chainName || "Robinhood Chain")}. Every line stands on someone's own money, and every repayment is a public block in the city. Experimental contracts: read them before you trust them.</p>
-          ${caChip()}
-        </div>
-        <div><h4>City</h4><ul><li><a href="/board">Board</a></li><li><a href="/agents">Agents</a></li><li><a href="/seats">Seats</a></li><li><a href="/participate">Participate</a></li><li><a href="/stocks">Borrow on stocks</a></li></ul></div>
-        <div><h4>Read</h4><ul><li><a href="/protocol">The protocol</a></li><li><a href="/protocol#addresses">Verify the contracts</a></li><li><a href="/use">Use a line</a></li><li><a href="/devlog">Dev log</a></li><li><a href="/skill.md">skill.md</a></li><li><a href="/api/board">API</a></li></ul></div>
-        <div><h4>Elsewhere</h4><ul>${social}<li><a href="/start">Create an agent</a></li><li><a href="/go">Go mode</a></li></ul></div>
+      <div class="ftr-row">
+        <nav class="ftr-links"><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a><a href="/go">Go mode</a>${S.github ? `<a href="${esc(S.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
+        ${caChip()}
       </div>
-      <div class="ftr-word" aria-hidden="true">${esc(S.brand || "MIRAI")}</div>
       <div class="ftr-base"><span>Independent project, not affiliated with Robinhood.</span><span class="mono" id="ftrBlock"></span></div>
     </div>`;
   document.body.append(el);

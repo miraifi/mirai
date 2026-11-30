@@ -1,0 +1,19 @@
+{
+  "name": "@miraifi/mcp",
+  "version": "0.2.0",
+  "description": "MIRAI MCP server: credit records, MIRAI Score and unsigned loan transactions for ERC-8004 AI agents on Robinhood Chain.",
+  "type": "module",
+  "main": "./core.mjs",
+  "exports": { ".": "./core.mjs" },
+  "bin": { "mirai-mcp": "bin/mirai-mcp.mjs" },
+  "files": ["core.mjs", "work-tools.mjs", "bin/", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "dependencies": { "@miraifi/sdk": "^0.1.0" },
+  "optionalDependencies": { "@miraifi/x402": "^0.1.0" },
+  "keywords": ["mcp", "model-context-protocol", "mirai", "erc-8004", "ai-agents", "credit", "usdg", "robinhood-chain", "reputation", "x402"],
+  "homepage": "https://miraifi.family",
+  "repository": { "type": "git", "url": "git+https://github.com/miraifi/mirai.git", "directory": "packages/mcp" },
+  "bugs": { "url": "https://github.com/miraifi/mirai/issues" },
+  "mcpName": "io.github.miraifi/mirai",
+  "license": "MIT"
+}

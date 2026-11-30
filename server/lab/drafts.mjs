@@ -1,0 +1,153 @@
+// What each draft is for, in plain words, and the guided steps of its page. Pages render these with the action
+// parameters from the API; the home page's tour runs through them in order. Field names in `fill` are the page's
+// remembered values (from earlier results), copied into a step's form.
+export const DRAFTS = [
+  {
+    n: 8459, title: "Creator Fee Rights", short: "A launched token's creator fee stream, with a recipient only the recipient can change.",
+    about: "A launchpad charges a fee on each trade of a token it launched; the creator's share is credited to the token's stream in the same transaction, and anyone can claim it, always to the recipient. Only the current recipient names a new one, so a creator can point the stream at a contract that repays lenders first, and cannot take it back while it owes.",
+    contracts: ["launchpad"],
+    steps: [
+      { action: "launch_token", why: "Launch a token: your tUSDG and 98% of the supply go into its pool, and its fee stream opens with you as recipient." },
+      { action: "buy_token", why: "Trade it: 1% of each buy or sell through the launchpad is credited to the stream.", fill: { token: "token" } },
+      { action: "claim_creator_fees", why: "Anyone can claim; the fees always go to the recipient.", fill: { token: "token" } },
+      { action: "set_fee_recipient", why: "Point the stream elsewhere, for example at your agent's repay-first payee (ERC-8464).", fill: { token: "token", recipient: "payee" } },
+    ],
+    reads: [{ action: "launch_info", fill: { token: "token" } }],
+  },
+  {
+    n: 8463, title: "Liquidity Locks", short: "One interface for any contract that locks pool liquidity, read by scanners, launchpads and lenders.",
+    about: "A lock holds a pool's liquidity (pool tokens or a position) until a time, or for good. Anyone releases a lapsed lock, and only to its beneficiary; anyone collects a locked position's fees, only for its fee recipient; only the beneficiary extends. Readers get a pool's locked figures in one call.",
+    contracts: ["locker"],
+    steps: [
+      { action: "launch_token", why: "A lab launch locks its pool tokens for the time you choose." },
+      { action: "extend_lock", why: "As beneficiary, push the unlock time later, or lock it for good.", fill: { lockId: "lockId" } },
+      { action: "release_lock", why: "After the unlock time, anyone releases it; the pool tokens go to you.", fill: { lockId: "lockId" } },
+      { action: "lock_pool_tokens", why: "Lock pool tokens you hold, for example the ones you just got back.", fill: { pair: "pair" } },
+    ],
+    reads: [{ action: "lock_info", fill: { lockId: "lockId" } }],
+  },
+  {
+    n: 8462, title: "Launch Declarations", short: "What a launchpad declares at launch: creator identity, allocations, liquidity lock, financing, fee recipient.",
+    about: "When a launch is listed in an ERC-8376 directory, its venue records the facts under the launch id, with the creator read from the directory; otherwise under an id scoped to the venue. A creator's identity is attached only with the creator's authorization. Nothing declared changes, so detectors and lenders can compare what was declared with what they see.",
+    contracts: ["declarations", "directory"],
+    steps: [
+      { action: "launch_token", why: "The lab launchpad lists the launch and declares the creator, its allocation, its lock and its fee recipient in the same transaction. Give an agentId to attach your identity (you sign first)." },
+      { action: "declare_venue_creator", why: "Or declare a token yourself, as your own venue.", fill: { token: "token" } },
+      { action: "declare_allocation", why: "As the venue, add a fact: supply allocated outside the sale.", fill: { declarationId: "declarationId" } },
+    ],
+    reads: [{ action: "declarations", fill: { token: "token" } }],
+  },
+  {
+    n: 8460, title: "Agent Credit Lines", short: "One interface to quote, borrow, repay and default against any lender to agent identities.",
+    about: "A lender lends a token to ERC-8004 identities. The identity's owner (or a delegate it named) draws loans with a fee and a due time; anyone repays a loan in full; anyone marks it defaulted after a grace period. Three events record every loan, so one client borrows from any lender and one reader rebuilds any lender's history.",
+    contracts: ["factory"],
+    steps: [
+      { action: "register_agent", why: "Your test agent: an ERC-8004 identity owned by your wallet." },
+      { action: "create_line", why: "Make your own line: you are its lender." },
+      { action: "send_test_dollars", why: "Fund the line with tUSDG.", fill: { to: "line" } },
+      { action: "set_credit_limit", why: "Let your agent draw up to a limit.", fill: { line: "line", agentId: "agentId" } },
+      { action: "borrow", why: "Your agent borrows; the fee is quoted first and capped.", fill: { line: "line", agentId: "agentId" } },
+      { action: "repay", why: "Anyone can repay in full.", fill: { line: "line", loanId: "loanId" } },
+      { action: "withdraw_line", why: "Take your tUSDG back.", fill: { line: "line" } },
+    ],
+    reads: [{ action: "line_info", fill: { line: "line", agentId: "agentId" } }, { action: "quote_loan", fill: { line: "line", agentId: "agentId" } }],
+  },
+  {
+    n: 8467, title: "Agent Credit Backers", short: "Third parties that stand behind a lender's line to an agent and take its loss.",
+    about: "With the owner's signed consent, a backer stands behind an agent's line. The lender asks it before each draw, tells it of each draw, takes the principal of a defaulted loan from it, and tells it when part of the line is no longer its concern. Money paid toward a defaulted loan goes first to what the backer left unpaid, then back to the backer.",
+    contracts: ["factory"],
+    steps: [
+      { action: "create_backer", why: "Make your backer, with the largest loan and term it allows." },
+      { action: "send_test_dollars", why: "Fund the backer.", fill: { to: "backer" } },
+      { action: "backer_allowance", why: "Let the line charge it, for an exact amount.", fill: { backer: "backer", line: "line" } },
+      { action: "backer_consent", why: "As the agent's owner, sign the consent (no gas).", fill: { line: "line", agentId: "agentId", backer: "backer" } },
+      { action: "back_agent", why: "Stand the backer behind the agent with that signature.", fill: { backer: "backer", line: "line", agentId: "agentId", deadline: "consentDeadline", signature: "consentSignature" } },
+      { action: "borrow", why: "A draw now asks the backer first.", fill: { line: "line", agentId: "agentId" } },
+      { action: "mark_default", why: "Past the grace, anyone marks the default; the backer is charged.", fill: { line: "line", loanId: "loanId" } },
+      { action: "recover_loan", why: "Pay toward the defaulted loan: the backer is made whole first.", fill: { line: "line", loanId: "loanId" } },
+      { action: "pay_backer", why: "Anyone pays the backer what recoveries credited to it.", fill: { line: "line", backer: "backer" } },
+    ],
+    reads: [{ action: "backer_info", fill: { backer: "backer", line: "line", agentId: "agentId" } }, { action: "loss_info", fill: { line: "line", loanId: "loanId" } }],
+  },
+  {
+    n: 8461, title: "Agent Default Registry", short: "Lender-reported defaults that any contract can count against the reporters it trusts.",
+    about: "Lenders record defaults of agents with the owner the loan named; a record can be voided within a window, or cured. Anyone counts an agent's or an owner's open, cured and provisional defaults under the primaries they trust, at a cost that does not grow with records under others.",
+    contracts: ["defaultRegistry"],
+    steps: [
+      { action: "mark_default", why: "A lab line reports its default here when it is marked.", fill: { line: "line", loanId: "loanId" } },
+      { action: "cure_line_default", why: "As the line's admin, record the cure.", fill: { line: "line", loanId: "loanId" } },
+      { action: "record_default", why: "Or report a default yourself, as any lender.", fill: { agentId: "agentId", line: "line", loanId: "loanId" } },
+      { action: "void_record", why: "A record made in error can be voided within one day.", fill: { recordId: "recordId" } },
+    ],
+    reads: [{ action: "defaults_of", fill: { agentId: "agentId" } }],
+  },
+  {
+    n: 8464, title: "Agent Repay-First Payees", short: "An agent's revenue address that pays its creditors before its owner.",
+    about: "The agent is paid at its payee. A sweep pays each creditor what it says it is owed, most senior first and up to its share, keeps what a creditor did not take in reserve for it, and forwards the rest to the owner. The owner cannot remove a creditor that still has a claim.",
+    contracts: ["factory"],
+    steps: [
+      { action: "create_payee", why: "Make your agent's payee.", fill: { agentId: "agentId" } },
+      { action: "add_creditor", why: "Add your line as a creditor, with its share of each sweep.", fill: { payee: "payee", creditor: "line" } },
+      { action: "borrow", why: "The agent borrows from the line.", fill: { line: "line", agentId: "agentId" } },
+      { action: "pay_as_customer", why: "A customer pays the agent at its payee.", fill: { to: "payee" } },
+      { action: "sweep_payee", why: "Anyone sweeps: the line is repaid first, the rest goes to the owner.", fill: { payee: "payee" } },
+    ],
+    reads: [{ action: "payee_info", fill: { payee: "payee" } }],
+  },
+  {
+    n: 8465, title: "Credit-Matched Liquidity", short: "A lender funds the quote side of a holder's pool position in an escrow, repaid from fees first.",
+    about: "A holder pairs base tokens it owns with quote the lender lends, in a position the escrow holds. Quote fees repay the lender first. The holder closes by repaying. Anyone unwinds a position whose value at the feed's price no longer covers the loan by its margin, or that is due; without a price for long enough, anyone hands it over without one.",
+    contracts: ["factory", "positions"],
+    steps: [
+      { action: "create_market", why: "A mock market: a base token, a feed and a status you control, and a range pool." },
+      { action: "create_cml", why: "Your escrow, with you as lender." },
+      { action: "send_test_dollars", why: "Fund it with quote.", fill: { to: "cml" } },
+      { action: "cml_set_pool", why: "Name the pool's feed.", fill: { cml: "cml", pool: "pool", feed: "feed" } },
+      { action: "cml_open", why: "As holder, pair your base with borrowed quote.", fill: { cml: "cml", pool: "pool", agentId: "agentId" } },
+      { action: "swap_range_pool", why: "Trades earn the position fees.", fill: { pool: "pool" } },
+      { action: "cml_apply_fees", why: "Fees repay the lender first.", fill: { cml: "cml", positionId: "positionId" } },
+      { action: "set_feed_price", why: "Drop the price to see the position become unwindable.", fill: { feed: "feed" } },
+      { action: "cml_unwind", why: "Anyone unwinds at the feed's price.", fill: { cml: "cml", positionId: "positionId" } },
+      { action: "cml_close", why: "Or close it yourself by repaying.", fill: { cml: "cml", positionId: "positionId" } },
+    ],
+    reads: [{ action: "cml_info", fill: { cml: "cml", positionId: "positionId" } }, { action: "market_info", fill: { pool: "pool" } }],
+  },
+  {
+    n: 8458, title: "Agent Income Statements", short: "Public, chained statements of what an agent's wallet received, one leaf per transfer, rebuildable from the token's logs.",
+    about: "A writer posts statements about an agent as ERC-8004 feedback (revenues / x402.statement): each commits with a Merkle root to every incoming transfer of a token to the agent's wallet over a window, back to back with the last one. The owner names the writer readers read first. Anyone rebuilds every leaf from the token's logs; a verifier checks one transfer on chain.",
+    contracts: ["reputation", "incomeVerifier"],
+    steps: [
+      { action: "set_income_writer", why: "As the agent's owner, name your writer (a second wallet).", fill: { agentId: "agentId" } },
+      { action: "pay_as_customer", why: "Someone pays the agent's wallet.", fill: { to: "agentWallet" } },
+      { action: "income_statement", why: "From the writer's wallet: build and post the next statement.", fill: { agentId: "agentId" } },
+    ],
+    reads: [{ action: "income_statements", fill: { agentId: "agentId" } }, { action: "prove_payment", fill: { agentId: "agentId" } }],
+  },
+  {
+    n: 8466, title: "Agent Credit History", short: "Loan outcomes as ERC-8004 feedback that any reader can rebuild from the lender's own logs.",
+    about: "A lender's writer posts credit statements (credit.statement) committing to every loan of an agent that closed at its contracts in a block window, chained by hash, and a credit.defaulted entry for each default. A reader holding only an RPC endpoint rebuilds every leaf from the lender's logs, checks the root and totals, and finds a default the writer left out.",
+    contracts: ["reputation", "creditLeafVerifier"],
+    steps: [
+      { action: "borrow", why: "Make some history: borrow and repay at your line.", fill: { line: "line", agentId: "agentId" } },
+      { action: "repay", why: "A repaid loan becomes a leaf.", fill: { line: "line", loanId: "loanId" } },
+      { action: "credit_statement", why: "From a writer wallet (not the owner): build and post the statement.", fill: { line: "line", agentId: "agentId" } },
+      { action: "credit_default_entry", why: "After a default, post its entry within 24 hours.", fill: { line: "line", agentId: "agentId", loanId: "loanId" } },
+    ],
+    reads: [{ action: "credit_history", fill: { agentId: "agentId", writer: "writer" } }, { action: "prove_loan", fill: { agentId: "agentId", writer: "writer", loanId: "loanId" } }],
+  },
+];
+
+/** The home page's guided tour for a test agent, in order. */
+export const TOUR = [
+  { title: "Connect and get test ETH", draft: 0, actions: ["wallet"], why: "Connect a wallet on the Robinhood Chain testnet, sign the drip message for a little test ETH, and mint test dollars (tUSDG, no value, at most 5 a step)." },
+  { title: "Register a test agent", draft: 0, actions: ["register_agent"], why: "An ERC-8004 identity owned by your wallet." },
+  { title: "Launch a token and lock its liquidity", draft: 8463, actions: ["launch_token"], why: "ERC-8459, ERC-8462 and ERC-8463 in one transaction." },
+  { title: "Claim creator fees", draft: 8459, actions: ["buy_token", "claim_creator_fees"], why: "Trades credit the stream; anyone claims to the recipient." },
+  { title: "Open a credit line", draft: 8460, actions: ["create_line", "borrow", "repay"], why: "Your line, your money: the agent borrows and repays." },
+  { title: "Back an agent", draft: 8467, actions: ["create_backer", "backer_consent", "back_agent"], why: "A backer stands behind the line with the owner's consent." },
+  { title: "Report and cure a default", draft: 8461, actions: ["mark_default", "cure_line_default", "defaults_of"], why: "Past the grace, a default is marked, recorded and cured." },
+  { title: "Repay from revenue first", draft: 8464, actions: ["create_payee", "add_creditor", "sweep_payee"], why: "The agent's payee repays the line before the owner." },
+  { title: "Post an income statement", draft: 8458, actions: ["income_statement", "income_statements"], why: "A writer commits to every payment the agent received." },
+  { title: "Post a credit statement", draft: 8466, actions: ["credit_statement", "credit_history"], why: "A writer commits to every loan that closed; anyone rebuilds it." },
+  { title: "Match a holder's liquidity with credit", draft: 8465, actions: ["create_market", "create_cml", "cml_open"], why: "Quote lent into a position, repaid from fees first." },
+];

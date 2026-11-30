@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mirai",
+  "version": "0.1.0",
+  "description": "MIRAI for Hermes Agent: check any ERC-8004 agent's credit record and MIRAI Score on Robinhood Chain before paying or trusting it, and quote, borrow and repay USDG with unsigned transactions. Hosted MCP server, no key.",
+  "author": { "name": "MIRAI contributors", "url": "https://github.com/miraifi" },
+  "homepage": "https://miraifi.family",
+  "repository": "https://github.com/miraifi/mirai",
+  "license": "MIT",
+  "keywords": ["mirai", "erc-8004", "ai-agents", "credit", "reputation", "usdg", "robinhood-chain", "mcp"],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "mirai": { "trust": "untrusted" }
+      }
+    }
+  }
+}

@@ -1,0 +1,102 @@
+/* Go mode (M6): the Desk, the v2 tabs and the step runner. Built on inner.css; only tokens from site.css. */
+.go-bar { align-items: flex-start; }
+.go-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; max-width: 100%; padding-bottom: 2px; }
+.go-tabs button { white-space: nowrap; flex: none; }
+.k, .go-loans .k, .go-next .k, .go-sec .k { font: 600 11px var(--f-pixel); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+/* desk */
+.go-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); }
+.go-card { gap: 16px; }
+.go-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.go-card-grid > * { min-width: 0; }
+.go-loans { display: grid; gap: 8px; margin-top: 14px; }
+.go-loan { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.go-loan > div { display: grid; gap: 4px; min-width: 0; }
+.go-loan small { color: var(--muted); font-size: 12.5px; }
+.go-loan.over small { color: var(--ink-2); }
+.go-loan .pill { justify-self: start; }
+.go-score { background: var(--bg); border: 1px solid var(--line); padding: 14px 16px; display: grid; gap: 10px; }
+.go-score > div:first-child { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.go-score > div:first-child b { font: 800 34px/1 var(--f-num); letter-spacing: -.03em; color: var(--accent); }
+.go-score > div:first-child span { color: var(--muted); font-size: 12.5px; }
+.go-score > div:first-child em { font-style: normal; color: var(--ink); font-weight: 600; }
+.go-score.bad > div:first-child b { color: var(--down); }
+.go-score .hint { margin: 0; }
+.go-next ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.go-next li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; font-size: 13px; color: var(--ink-2); }
+.go-next li .mono { font-size: 12px; color: var(--ink); }
+.go-next li em { font: 600 10.5px var(--f-pixel); letter-spacing: .1em; text-transform: uppercase; font-style: normal; color: var(--warn); }
+.go-next li.met em { color: var(--up); }
+.go-borrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.go-borrow .input { height: 38px; width: auto; flex: 1 1 140px; }
+.go-borrow select.input { flex: 0 1 120px; }
+.go-links { display: flex; gap: 6px 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13.5px; }
+.go-links a { color: var(--ink-2); border-bottom: 1px solid var(--line-2); }
+.go-links a:hover { color: var(--accent); border-color: var(--accent); }
+
+/* v2 tabs */
+.go-grid .action-box > p, .go-grid .action-box > dl, .go-sec > p { margin: 0; }
+.go-pick { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.go-pick label { font: 600 11px var(--f-pixel); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.go-pick select { height: 38px; width: auto; min-width: 220px; max-width: 100%; }
+.go-off { background: var(--surface); border: 1px dashed var(--line-2); padding: 24px; display: grid; gap: 10px; max-width: 760px; }
+.go-off .pill { justify-self: start; }
+.go-off h3 { margin: 0; font-size: 19px; }
+.go-off p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+.go-off .hint { color: var(--muted); }
+.go-off ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: grid; gap: 4px; }
+.go-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
+.go-grid > * { min-width: 0; }
+.go-sec { display: grid; gap: 14px; margin-top: 22px; }
+.go-sec h3 { margin: 0; font-size: 19px; }
+.go-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.go-form .field { margin: 0; }
+.go-form .wide { grid-column: 1 / -1; }
+.go-form textarea.input { height: auto; min-height: 84px; padding: 10px 12px; font: 13px/1.5 var(--f-mono); resize: vertical; }
+.go-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--ink-2); }
+.go-check input { accent-color: var(--accent); margin-top: 3px; }
+.go-why { background: color-mix(in srgb, var(--down) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--down) 35%, transparent); padding: 12px 14px; font-size: 13.5px; color: var(--ink); }
+.go-ok { background: color-mix(in srgb, var(--up) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); padding: 12px 14px; font-size: 13.5px; color: var(--ink); }
+.go-rows { display: grid; border-top: 1px solid var(--line); }
+.go-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: center; font-size: 14px; }
+.go-row > div { display: grid; gap: 3px; min-width: 0; }
+.go-row small { color: var(--muted); font-size: 12.5px; }
+.go-row .input-row { justify-content: flex-end; flex-wrap: wrap; }
+.go-addr { display: flex; gap: 8px; align-items: stretch; }
+.go-addr .keybox { flex: 1; min-width: 0; padding: 12px 14px; }
+.go-list { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: grid; gap: 6px; }
+.go-meta { color: var(--muted); font-size: 12.5px; }
+
+/* jobs */
+.go-jobs .go-row a.t { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.go-jobs .go-row a.t:hover { color: var(--accent); }
+
+/* step runner */
+.modal-box.go-modal { width: min(640px, 100%); display: grid; gap: 14px; }
+.go-modal h3, .go-modal p { margin: 0; }
+.go-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.go-steps li { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); }
+.go-steps li.on { border-color: var(--accent); }
+.go-steps li.done { border-color: color-mix(in srgb, var(--up) 45%, var(--line)); }
+.go-steps li.bad { border-color: var(--down); }
+.go-steps li b { display: block; font-size: 14.5px; }
+.go-steps li p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.go-steps li .go-say { color: var(--ink-2); }
+.go-steps li.bad .go-say { color: var(--down); }
+.go-n { font: 700 13px var(--f-pixel); width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line-2); }
+.go-steps li.done .go-n { background: var(--up); color: var(--bg); border-color: var(--up); }
+.go-steps li.on .go-n { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+@media (max-width: 900px) {
+  .go-card-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .go-form { grid-template-columns: 1fr; }
+  .go-row { grid-template-columns: 1fr; }
+  .go-row .input-row { justify-content: flex-start; }
+  .go-loan { flex-direction: column; align-items: flex-start; }
+  .go-steps li { grid-template-columns: 26px 1fr; }
+  .go-steps li .pill { grid-column: 2; justify-self: start; }
+  .go-pick select { min-width: 0; width: 100%; }
+  .go-addr { flex-direction: column; }
+}

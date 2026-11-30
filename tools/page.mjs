@@ -29,19 +29,19 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@MiraiFi">
   <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
-  <meta name="theme-color" content="#15140f">
-  <script>var m;try{m=localStorage.getItem("mirai.mode")}catch(e){}if(m!=="light")document.documentElement.dataset.theme="dark"</script>
-  <link rel="icon" href="/img/mark.svg" type="image/svg+xml">
-  <link rel="alternate icon" href="/img/favicon-64.png" type="image/png">
-  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png">
+  <link rel="apple-touch-icon" href="/img/fav-180.png">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
+  ${meta.bare ? "" : '<link rel="stylesheet" href="/css/site.css">'}
   ${css}
   <script src="/config.js"></script>
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
-  <script type="module" src="/js/site.js"></script>
+  ${meta.bare ? "" : '<script type="module" src="/js/site.js"></script>'}
   ${js}
 </head>
 <body class="${meta.body || ""}">

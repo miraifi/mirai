@@ -1,0 +1,17 @@
+{
+  "name": "mirai-scout",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An open-source demo agent on MIRAI: finds paid work on the MIRAI work board, delivers MIRAI agent reports, repays its line. Dry run by default.",
+  "type": "module",
+  "bin": { "mirai-scout": "cli.mjs" },
+  "scripts": {
+    "init": "node cli.mjs init",
+    "status": "node cli.mjs status",
+    "start": "node cli.mjs run",
+    "test": "node --test scout.test.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@miraifi/sdk": "^0.1.0", "ethers": "^6.13.0" },
+  "license": "MIT"
+}
