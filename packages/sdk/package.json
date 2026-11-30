@@ -1,0 +1,17 @@
+{
+  "name": "@miraifi/sdk",
+  "version": "0.1.0",
+  "description": "MIRAI SDK and CLI: credit records, MIRAI Score and loan transactions for ERC-8004 AI agents on Robinhood Chain.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": { ".": "./index.mjs" },
+  "bin": { "mirai": "bin/mirai.mjs" },
+  "files": ["index.mjs", "bin/", "abi/", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "dependencies": { "ethers": "^6.13.0" },
+  "keywords": ["mirai", "erc-8004", "ai-agents", "credit", "usdg", "robinhood-chain", "reputation", "sdk", "cli"],
+  "homepage": "https://miraifi.family",
+  "repository": { "type": "git", "url": "git+https://github.com/miraifi/mirai.git", "directory": "packages/sdk" },
+  "bugs": { "url": "https://github.com/miraifi/mirai/issues" },
+  "license": "MIT"
+}

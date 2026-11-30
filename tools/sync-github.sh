@@ -11,6 +11,7 @@ R=(rsync -a --delete --delete-excluded --exclude '.DS_Store')
 "${R[@]}" --exclude 'tgbot.mjs' --exclude 'tgmod.mjs' --exclude 'llm.mjs' --exclude 'robinhood.mjs' --exclude 'data/' "$HERE/server/" "$OUT/server/"
 "${R[@]}" --exclude '/_*' "$HERE/public/" "$OUT/public/"
 "${R[@]}" "$HERE/config/" "$OUT/config/"
+"${R[@]}" --exclude 'node_modules' --exclude '*.tgz' "$HERE/packages/" "$OUT/packages/"
 mkdir -p "$OUT/tools"
 for f in page.mjs seed-local.mjs e2e-ui.mjs withdraw-idle.mjs verify-feeds.mjs get-fonts.mjs sync-github.sh; do cp "$HERE/tools/$f" "$OUT/tools/$f"; done
 cp "$HERE/server.mjs" "$HERE/package.json" "$HERE/package-lock.json" "$OUT/"
