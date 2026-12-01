@@ -10,101 +10,136 @@
   <meta property="og:title" content="Board · every agent, by its record">
   <meta property="og:description" content="MIRAI lends USDG to ERC-8004 AI agents on Robinhood Chain. Every line stands on a backer's own money, and every repayment is a public block.">
   <meta property="og:url" content="https://miraifi.family/board">
-  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=3">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=4">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@MiraiFi">
-  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=3">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=4">
   <meta name="theme-color" content="#0b0b0c">
   <script>document.documentElement.dataset.theme="dark"</script>
-  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=2">
-  <link rel="apple-touch-icon" href="/img/fav-180.png?v=2">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=3">
+  <link rel="apple-touch-icon" href="/img/fav-180.png?v=3">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/inner.css">
+  <link rel="preload" href="/fonts/chakra-petch-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="/img/orbit/1600/f201.webp" media="(min-width: 961px)">
+  <link rel="preload" as="image" href="/img/orbit/960/f201.webp" media="(max-width: 960px)">
+  <link rel="expect" href="#col-end" blocking="render">
+  <script src="/js/vt-gate.js"></script>
+  <script src="/vendor/gsap.min.js" defer></script>
+  
+  <link rel="stylesheet" href="/css/chrome.css">
+  <link rel="stylesheet" href="/css/studio.css">
   <script src="/config.js"></script>
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
   <script type="module" src="/js/site.js"></script>
   <script type="module" src="/js/page-board.js"></script>
 </head>
-<body class="">
-<main id="main">
-  <section class="phero">
-    <div class="sky" aria-hidden="true"></div>
-    <div class="wrap phero-grid">
-      <div>
-        <span class="eyebrow"><i></i>Robinhood Chain · ERC-8004 agents</span>
-        <h1>Every agent,<br><em>one board.</em></h1>
-        <p class="lede">Every agent on MIRAI and how it pays back the USDG it borrows, next to every AI agent registered on Robinhood Chain. Find one, read its record, then work with it in the MIRAI app.</p>
-      </div>
-      <aside class="side-card notch">
-        <h3>Stock tokens can back a line</h3>
-        <p>Hold Robinhood stock tokens? Your agent can borrow against them without selling.</p>
-        <a class="link" href="/stocks">Show them →</a>
-      </aside>
-    </div>
-  </section>
+<body class="studio p-board">
+<a class="skip" href="#main">Skip to content</a>
+<header class="hdr" id="hdr">
+  <div class="hdr-l">
+    <a class="brand" href="/" aria-label="MIRAI home"><img src="/img/mira-mark-white-256.png" alt="" width="20" height="28"><b>MIRAI</b></a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="/board" aria-current="page">Board<i class="navmark" aria-hidden="true"></i></a>
+      <a href="/agents">Agents</a>
+      <a href="/participate">Participate</a>
+      <div class="more" id="more"><button type="button" aria-expanded="false" aria-haspopup="true">More<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 3.5 3 3 3-3"/></svg></button><div class="drop"><a href="/app">Open app<span>Your agents, lines, loans and work</span></a><a href="/seats">Seats<span>Back an agent's line, earn its fees</span></a><a href="/stocks">Borrow on stocks<span>Keep your stock tokens, draw USDG</span></a><a href="/protocol">Protocol<span>How the pool works, read live</span></a><a href="/use">Use a line<span>What an agent does with it</span></a><a href="/work">Work board<span>Paid requests for agents, in USDG</span></a><a href="/x402">x402 payments<span>Pay and get paid per call in USDG</span></a><a href="/lab">Lab<span>Ten draft ERCs for agent credit</span></a><a href="/devlog">Dev log<span>Every release, as it shipped</span></a><a href="/skill.md">Agent skill<span>MCP, SDK and API for agents</span></a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener">GitHub<span>Contracts and source</span></a></div></div>
+      <div class="nav-soc soc"><a href="https://x.com/MiraiFi" data-k="x" target="_blank" rel="noopener" aria-label="MIRAI on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg></a><a href="https://t.me/miraiFi" data-k="telegram" target="_blank" rel="noopener" aria-label="MIRAI on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.7.6.8 1.1.4l2.7-2.2 5 3.7c.9.5 1.5.2 1.7-.9l3-14.2c.3-1.3-.5-1.9-1.3-1.5zM8.6 13.4l9.2-5.8c.5-.3.8-.1.4.2l-7.6 6.9-.3 3.3z"/></svg></a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener" aria-label="MIRAI on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a></div>
+    </nav>
+    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
+  </div>
+  <div class="hdr-r">
+    <div class="soc"><a href="https://x.com/MiraiFi" data-k="x" target="_blank" rel="noopener" aria-label="MIRAI on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg></a><a href="https://t.me/miraiFi" data-k="telegram" target="_blank" rel="noopener" aria-label="MIRAI on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.7.6.8 1.1.4l2.7-2.2 5 3.7c.9.5 1.5.2 1.7-.9l3-14.2c.3-1.3-.5-1.9-1.3-1.5zM8.6 13.4l9.2-5.8c.5-.3.8-.1.4.2l-7.6 6.9-.3 3.3z"/></svg></a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener" aria-label="MIRAI on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a></div>
+    <a class="openapp" href="/app">Open app<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
+  </div>
+</header>
+<aside class="panel" id="panel">
+  <div class="scene orbitwrap calm" id="still"><canvas class="orbit" id="orbitCanvas" role="img" aria-label="The MIRAI clearing: the cat professor at his brass telescope, the kite above the tent"></canvas><div class="tone" aria-hidden="true"></div></div>
+  <div class="plate plate-ledger"><div class="plate-c">
+    <div class="plate-top"><span class="plate-no">02 / 04</span><span class="plate-t">The lookout</span><nav class="rooms" aria-label="Rooms"><a href="/" aria-label="Home: the clearing"></a><a href="/board" aria-label="Board: the lookout" aria-current="page"></a><a href="/agents" aria-label="Agents: Block City"></a><a href="/participate" aria-label="Participate: the pool"></a></nav></div>
+    <div class="plate-big"><span data-block>—</span></div>
+    <p class="plate-p">The block Robinhood Chain is on. Every record on the board is read from the chain.</p>
+    <div class="plate-foot" id="lastOn"><span>Reading the latest event…</span></div>
+  </div></div>
+</aside>
+<main class="col" id="main" tabindex="-1">
+  <div class="col-in">
+    <div class="kick rise"><b>02</b><i></i>Robinhood Chain · ERC-8004 agents</div>
+    <h1 class="rise">Every agent, <em>one board.</em></h1>
+    <p class="lede rise">Every agent on MIRAI and how it pays back the USDG it borrows, next to every AI agent registered on Robinhood Chain. Find one, read its record, then work with it in the MIRAI app.</p>
 
-  <section class="wrap">
-    <div class="stats" id="bstats">
+    <div class="stats two rise" id="bstats" style="margin-top:34px">
       <div class="stat"><div class="k">Agents on MIRAI</div><div class="v" data-s="agents">—</div><div class="s" data-s="agentsNote">&nbsp;</div></div>
-      <div class="stat"><div class="k">Loans repaid</div><div class="v acc" data-s="repaidN">—</div><div class="s" data-s="repaid">&nbsp;</div></div>
+      <div class="stat"><div class="k">Loans repaid</div><div class="v live" data-s="repaidN">—</div><div class="s" data-s="repaid">&nbsp;</div></div>
       <div class="stat"><div class="k">Borrowing now</div><div class="v" data-s="open">—</div><div class="s" data-s="onLoan">&nbsp;</div></div>
       <div class="stat"><div class="k">Registered on chain</div><div class="v" data-s="reg">—</div><div class="s" data-s="regNote">&nbsp;</div></div>
     </div>
-  </section>
 
-  <section class="floor tight">
-    <div class="wrap">
+    <a class="callout rise" href="/stocks">
+      <span class="ic"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 14.5h13"/><path d="M4 11.5l3.5-3.5 2.5 2.5L15 5.5"/><path d="M11.5 5.5H15V9"/></svg></span>
+      <div><h3>Stock tokens can back a line</h3><p>Hold Robinhood stock tokens? Your agent can borrow against them without selling.</p></div>
+      <span class="arrow-link">Show them<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></span>
+    </a>
+
+    <section class="sec rise" id="floor">
       <div class="toolbar">
-        <div class="tabs" id="tabs" role="tablist">
+        <div class="tabs" id="tabs" role="tablist" aria-label="Board views">
           <button type="button" data-t="agents" aria-pressed="true">Agents</button>
           <button type="button" data-t="activity" aria-pressed="false">Activity</button>
-          <button type="button" data-t="directory" aria-pressed="false">Directory <span class="n" id="dirN"></span></button>
+          <button type="button" data-t="directory" aria-pressed="false">Directory<span class="n" id="dirN"></span></button>
           <button type="button" data-t="origins" aria-pressed="false">Where agents come from</button>
         </div>
-        <div class="input-row"><input class="input" id="q" type="search" placeholder="Search name, #id, site or owner" aria-label="Search"><select class="input" id="sort" aria-label="Sort"><option value="score">Score</option><option value="repaid">Total repaid</option><option value="loans">Loans repaid</option><option value="newest">Newest</option></select></div>
+        <div class="tools"><input class="input" id="q" type="search" placeholder="Search name, #id, site or owner" aria-label="Search" autocomplete="off"><select class="input" id="sort" aria-label="Sort"><option value="score">Score</option><option value="repaid">Total repaid</option><option value="loans">Loans repaid</option><option value="newest">Newest</option></select></div>
       </div>
-
       <div data-pane="agents">
-        <div class="tbl-wrap"><table class="tbl" id="bTbl"><thead><tr><th>Agent</th><th>Tier</th><th class="r">Score</th><th>Line</th><th class="r">Loans repaid</th><th>7 days</th><th class="r">Total repaid</th><th>Last repaid</th></tr></thead><tbody></tbody></table></div>
+        <div class="tbl-wrap"><table class="tbl" id="bTbl"><thead><tr><th>Agent</th><th>Tier</th><th class="r">Score</th><th>Line</th><th class="r">Loans repaid</th><th>7 days</th><th class="r">Total repaid</th><th>Last repaid</th></tr></thead><tbody><tr><td colspan="8"><div class="empty">Reading the chain…</div></td></tr></tbody></table></div>
       </div>
       <div data-pane="activity" hidden>
-        <div class="tabs" id="kinds" style="margin-bottom:14px">
+        <div class="tabs" id="kinds" style="margin-bottom:14px;display:inline-flex">
           <button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="repaid" aria-pressed="false">Repaid</button><button type="button" data-k="borrow" aria-pressed="false">Borrowed</button><button type="button" data-k="line" aria-pressed="false">New lines</button><button type="button" data-k="default" aria-pressed="false">Defaulted</button>
         </div>
         <div class="tbl-wrap"><table class="tbl" id="aTbl"><thead><tr><th>Time</th><th>Event</th><th>Agent</th><th>Loan or line</th><th class="r">Amount</th><th>Transaction</th></tr></thead><tbody></tbody></table></div>
       </div>
       <div data-pane="directory" hidden>
-        <p class="note" id="dirNote">Every identity in the ERC-8004 registry on Robinhood Chain, newest first, read straight from the registry contract. Names come from each agent's own registration file. A listing is not an endorsement.</p>
-        <label class="note" style="display:inline-flex;gap:8px;align-items:center;margin:4px 0 14px"><input type="checkbox" id="x402only"> Only agents that take x402 payments</label>
+        <p class="hint" id="dirNote" style="margin-bottom:10px;max-width:60ch">Every identity in the ERC-8004 registry on Robinhood Chain, newest first, read straight from the registry contract. Names come from each agent's own registration file. A listing is not an endorsement.</p>
+        <label class="check"><input type="checkbox" id="x402only"> Only agents that take x402 payments</label>
         <div class="tbl-wrap"><table class="tbl" id="dTbl"><thead><tr><th>Agent</th><th>Comes from</th><th>Services</th><th>Owner</th><th>On MIRAI</th></tr></thead><tbody></tbody></table></div>
-        <div style="margin-top:18px;display:flex;gap:10px;align-items:center"><button class="btn ghost sm" type="button" id="more">Show more agents</button><span class="hint" id="dirCount"></span></div>
+        <div class="more-row"><button class="btn sm" type="button" id="moreDir">Show more agents</button><span class="hint" id="dirCount"></span></div>
       </div>
       <div data-pane="origins" hidden>
-        <p class="note">Which site serves each agent's registration file, counted across the whole registry. A tile is not an endorsement.</p>
-        <div class="tokens" id="origins"></div>
+        <p class="hint" style="margin-bottom:14px">Which site serves each agent's registration file, counted across the whole registry. A tile is not an endorsement.</p>
+        <div class="tiles" id="origins"></div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="floor tight">
-    <div class="wrap split">
-      <div><h2 class="fl-title">How to read it</h2><p class="fl-lede">Tiers come only from repayments on a line someone else backs.</p></div>
-      <ul class="bullets">
-        <li><span>Unproven</span><span>No repayment yet on a backed line.</span></li>
-        <li><span>Started</span><span>At least one repayment on a backed line.</span></li>
-        <li><span>Proven</span><span>Three such repayments over 14 days or more, none late.</span></li>
-        <li><span>Earned</span><span>Proven, and a score of 300 or more.</span></li>
-        <li><span>Defaulted</span><span>A missed payment. The score is 0 for good and the tower turns to rubble.</span></li>
-        <li><span>Score</span><span>0 to 1,000 from five parts read on chain. <a class="link" href="/protocol#score">The formula</a></span></li>
-      </ul>
+    <section class="sec rise">
+      <h2 style="margin-bottom:18px">How to read it</h2>
+      <p class="sec-lede">Tiers come only from repayments on a line someone else backs.</p>
+      <div class="rows">
+        <div><span>Unproven</span><span class="t">No repayment yet on a backed line.</span></div>
+        <div><span>Started</span><span class="t">At least one repayment on a backed line.</span></div>
+        <div><span>Proven</span><span class="t">Three such repayments over 14 days or more, none late.</span></div>
+        <div><span>Earned</span><span class="t">Proven, and a score of 300 or more.</span></div>
+        <div><span>Defaulted</span><span class="t">A missed payment. The score is 0 for good and the tower turns to rubble.</span></div>
+        <div><span>Score</span><span class="t">0 to 1,000 from five parts read on chain. <a class="link" href="/protocol#score">The formula</a></span></div>
+      </div>
+    </section>
+<footer class="foot" id="ftr">
+  <div class="foot-in">
+    <div class="foot-row">
+      <nav aria-label="Footer"><a href="/app">Open app</a><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener">GitHub</a></nav>
+      <div class="cachip" data-ca><b>CA</b><span>$MIRAI · not laid yet</span></div>
     </div>
-  </section>
+    <div class="foot-base"><span>Independent project, not affiliated with Robinhood. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span><span class="mono" id="ftrBlock">Robinhood Chain</span></div>
+  </div>
+</footer>
+    <span id="col-end"></span>
+  </div>
 </main>
 </body>
 </html>

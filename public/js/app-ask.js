@@ -60,9 +60,8 @@ export function initAsk(ctx) {
   function emptyHTML() {
     return `<div class="ai-empty" id="aiEmpty">
       <div class="bot" id="bot" aria-hidden="true">
-        <video class="bot-film" id="botFilm" muted loop playsinline preload="none" poster="/img/hero-workshop.jpg"><source src="/img/hero-workshop.webm" type="video/webm"><source src="/img/hero-workshop.mp4" type="video/mp4"></video>
-        <div class="bot-shade"></div>
-        <div class="bot-l bot-crop" data-depth="10"><img src="/img/hero-workshop.jpg" alt=""></div>
+        <div class="bot-glow"></div>
+        <div class="bot-l bot-cat" data-depth="10"><video id="botFilm" muted loop playsinline preload="none" poster="/img/mira-wave3d.jpg"><source src="/img/mira-wave3d.webm" type="video/webm"><source src="/img/mira-wave3d.mp4" type="video/mp4"></video></div>
         <div class="bot-l bot-motes" data-depth="22">${"<i></i>".repeat(8)}</div>
         <span class="bot-tag"><span class="dot live"><i></i></span>Mirai</span>
       </div>
@@ -83,12 +82,11 @@ export function initAsk(ctx) {
     const motes = $$(".bot-motes i", bot);
     motes.forEach((m) => Object.assign(m.style, { left: 18 + Math.random() * 64 + "%", top: 14 + Math.random() * 72 + "%" }));
     const film = $("#botFilm", bot);
-    film.playbackRate = .6; film.addEventListener("loadedmetadata", () => (film.playbackRate = .6));
+    film.playbackRate = 1;
     depth.length = 0;
     if (RM) return;
     if (open) { film.preload = "metadata"; film.play().catch(() => {}); }
-    gsap.from($(".bot-crop", bot), { opacity: 0, scale: 1.1, duration: 1.6, ease: "expo.out", delay });
-    gsap.to($(".bot-crop", bot), { y: -4, duration: 4.2, repeat: -1, yoyo: true, ease: "sine.inOut" });
+    gsap.from($(".bot-cat", bot), { opacity: 0, y: 10, scale: .96, duration: 1.4, ease: "expo.out", delay });
     motes.forEach((m) => gsap.to(m, { y: gsap.utils.random(-28, -10), x: gsap.utils.random(-8, 8), opacity: gsap.utils.random(.15, .9), duration: gsap.utils.random(4, 8), repeat: -1, yoyo: true, ease: "sine.inOut", delay: gsap.utils.random(0, 3) }));
     if (!FINE) return;
     $$("[data-depth]", bot).forEach((el) => depth.push({ d: +el.dataset.depth, x: gsap.quickTo(el, "x", { duration: 1, ease: "power3" }), r: gsap.quickTo(el, "rotationY", { duration: 1, ease: "power3" }) }));

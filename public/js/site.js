@@ -1,5 +1,6 @@
 // Shared chrome for every MIRAI page: header, footer, CA chip, live block, palette/font switcher (local only),
 // wallet (EIP-6963), toast and small formatting helpers. Pages import { M } from "/js/site.js".
+import { headerHTML, footerHTML, caChipHTML } from "/js/chrome-markup.js";
 const S = window.SITE || {};
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -62,69 +63,48 @@ function applyLook() {
 }
 applyLook();
 
-const NAV = [
-  ["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"],
-  ["More", [["/app", "Open app", "Your agents, lines, loans and work"], ["/seats", "Seats", "Back an agent's line, earn its fees"], ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"], ["/use", "Use a line", "What an agent does with it"], ["/work", "Work board", "Paid requests for agents, in USDG"], ["/x402", "x402 payments", "Pay and get paid per call in USDG"], ["/lab", "Lab", "Ten draft ERCs for agent credit"], ["/devlog", "Dev log", "Every release, as it shipped"], ["/skill.md", "Agent skill", "MCP, SDK and API for agents"], ["github", "GitHub", "Contracts and source"]]],
-];
-const SOC = {
-  x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg>',
-  telegram: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.7.6.8 1.1.4l2.7-2.2 5 3.7c.9.5 1.5.2 1.7-.9l3-14.2c.3-1.3-.5-1.9-1.3-1.5zM8.6 13.4l9.2-5.8c.5-.3.8-.1.4.2l-7.6 6.9-.3 3.3z"/></svg>',
-  github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>',
-};
-const socialLinks = () => ["x", "telegram", "github"].filter((k) => S[k]).map((k) => `<a class="soc" href="${esc(S[k])}" target="_blank" rel="noopener" aria-label="${k === "x" ? "X" : k[0].toUpperCase() + k.slice(1)}">${SOC[k]}</a>`).join("");
-
-function caChip(extra = "") {
-  const sym = S.tokenSymbol ? "$" + esc(S.tokenSymbol) : "CA";
-  return S.ca
-    ? `<div class="ca ${extra}" title="${sym} contract"><span class="lab">CA</span><span class="addr mono">${esc(S.ca)}</span><button type="button" data-copy="${esc(S.ca)}" aria-label="Copy contract address">COPY</button></div>`
-    : `<div class="ca ${extra}"><span class="lab">CA</span><span class="addr pending">${sym} · not laid yet</span></div>`;
-}
-
+// ── header + footer (concept A "One studio"): the markup comes from /js/chrome-markup.js. tools/page.mjs writes it
+// into every built page, so here it is only wired up (and added for pages built another way, such as 404) ──
 function header() {
-  const here = location.pathname.replace(/\/$/, "") || "/";
-  const gh = S.github || "";
-  const links = NAV.map(([href, label]) => {
-    if (Array.isArray(label)) {
-      const items = label.map(([h, t, d]) => {
-        if (h === "github") return gh ? `<a href="${esc(gh)}" target="_blank" rel="noopener"><b>${t}</b><span>${d}</span></a>` : "";
-        return `<a href="${h}"><b>${t}</b><span>${d}</span></a>`;
-      }).join("");
-      return `<div class="dd"><button type="button" aria-haspopup="true">${href}${I.chev}</button><div class="dd-menu">${items}</div></div>`;
-    }
-    return `<a href="${href}"${here === href || (href === "/agents" && here.startsWith("/agent")) ? ' aria-current="page"' : ""}>${label}</a>`;
-  }).join("");
-  const el = document.createElement("header");
-  el.className = "hdr hdr-simple";
-  el.innerHTML = `
-    <div class="hdr-row">
-      <a class="brand" href="/" aria-label="${esc(S.brand || "MIRAI")} home"><img src="/img/mira-mark-white-256.png" alt="" width="22" height="30"><b>${esc(S.brand || "MIRAI")}</b></a>
-      <nav class="nav" id="nav" aria-label="Main">${links}<div class="nav-soc">${socialLinks()}</div></nav>
-      <div class="hdr-right">
-        <div class="hdr-soc">${socialLinks()}</div>
-        <a class="start-pill" href="/app">Open app</a>
-        <button class="icon-btn burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">${I.menu}</button>
-      </div>
-    </div>`;
-  document.body.prepend(el);
-  const skip = document.createElement("a");
-  skip.className = "skip"; skip.href = "#main"; skip.textContent = "Skip to content";
-  document.body.prepend(skip);
-  const burger = $(".burger", el), nav = $("#nav", el);
-  burger.addEventListener("click", () => { const o = nav.classList.toggle("open"); burger.setAttribute("aria-expanded", o); burger.innerHTML = o ? I.close : I.menu; document.body.style.overflow = o ? "hidden" : ""; });
+  let el = $("#hdr");
+  if (!el) {
+    document.body.insertAdjacentHTML("afterbegin", headerHTML({ path: location.pathname, S }));
+    el = $("#hdr");
+  }
+  const more = $("#more", el), nav = $("#nav", el), burger = $("#burger", el);
+  const phone = () => matchMedia("(max-width: 960px)").matches;
+  const closeMore = () => { more?.classList.remove("open"); more?.querySelector("button")?.setAttribute("aria-expanded", "false"); };
+  const closeNav = () => { if (!nav?.classList.contains("open")) return; nav.classList.remove("open"); burger?.setAttribute("aria-expanded", "false"); document.body.style.overflow = ""; };
+  more?.querySelector("button")?.addEventListener("click", (e) => {
+    if (phone()) return;
+    e.stopPropagation();
+    const o = more.classList.toggle("open");
+    e.currentTarget.setAttribute("aria-expanded", o);
+  });
+  document.addEventListener("click", (e) => { if (more && !more.contains(e.target)) closeMore(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMore(); closeNav(); } });
+  burger?.addEventListener("click", () => {
+    const o = nav.classList.toggle("open");
+    burger.setAttribute("aria-expanded", o);
+    document.body.style.overflow = o ? "hidden" : "";
+  });
+  // the old page is captured for the view transition right after this: leave it tidy, at once (no closing fade)
+  addEventListener("pageswap", () => {
+    [$(".drop", el), nav].forEach((x) => x && (x.style.transition = "none"));
+    closeMore(); closeNav();
+  });
+  addEventListener("pageshow", () => [$(".drop", el), nav].forEach((x) => x && (x.style.transition = ""))); // back from the bfcache
+  // links that follow the site config (socials, GitHub); a link whose config entry is empty is taken out
+  $$("[data-k]").forEach((link) => {
+    if (!["x", "telegram", "github"].includes(link.dataset.k)) return;
+    const u = S[link.dataset.k];
+    if (u) link.href = u; else link.hidden = true;
+  });
 }
 
 function footer() {
-  const el = document.createElement("footer");
-  el.className = "ftr ftr-simple";
-  el.innerHTML = `
-    <div class="wrap">
-      <div class="ftr-row">
-        <nav class="ftr-links"><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a>${S.github ? `<a href="${esc(S.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
-        ${caChip()}
-      </div>
-      <div class="ftr-base"><span>Independent project, not affiliated with Robinhood. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span><span class="mono" id="ftrBlock"></span></div>
-    </div>`;
-  document.body.append(el);
+  if (!$("#ftr")) document.body.insertAdjacentHTML("beforeend", footerHTML({ S }));
+  $$("[data-ca]").forEach((c) => { c.innerHTML = caChipHTML(S); c.classList.toggle("set", /^0x[0-9a-fA-F]{40}$/.test(S.ca || "")); });
 }
 
 // ── live block ──
@@ -135,9 +115,14 @@ async function live() {
     if (l) { l.classList.add("on"); $(".bn", l).textContent = "· block " + fmt.num(s.block); }
     const f = $("#ftrBlock");
     if (f) f.textContent = `${s.chainName} · chain ${s.chainId} · block ${fmt.num(s.block)}`;
+    $$("[data-block]").forEach((el) => (el.textContent = fmt.num(s.block)));
+    $$("[data-blockline]").forEach((el) => (el.innerHTML = `<i class="dot"></i>live · block ${fmt.num(s.block)}`));
     M.status = s;
     document.dispatchEvent(new CustomEvent("mirai:status", { detail: s }));
-  } catch { $("#live")?.classList.remove("on"); }
+  } catch {
+    $("#live")?.classList.remove("on");
+    $$("[data-blockline]").forEach((el) => (el.innerHTML = `<i class="dot off"></i>chain unreachable right now`));
+  }
 }
 
 // ── wallet (EIP-6963) ──
@@ -233,7 +218,7 @@ function chrome() {
   live();
   setInterval(live, 8000);
   autoReconnect();
-  if (S.dev) devBar();
+  if (S.dev && !document.body.classList.contains("studio")) devBar(); // the studio pages do not follow the palettes
 }
 
 function devBar() {

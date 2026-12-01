@@ -36,5 +36,7 @@ export { I };
 // Stock logo chip (self-hosted in /img/stocks). Falls back to a lettered block if a file is missing.
 export function stockLogo(sym, size = 32) {
   const s = String(sym || "").toUpperCase().replace(/[^A-Z0-9.]/g, "");
-  return `<span class="tk-logo" style="--s:${size}px" data-sym="${s.slice(0, 4)}"><img src="/img/stocks/${s}.png" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+  return `<span class="tk-logo" style="--s:${size}px" data-sym="${s.slice(0, 4)}"><img src="/img/stocks/${s}.png" alt="" width="${size}" height="${size}" loading="lazy" decoding="async"></span>`;
 }
+// A missing logo file leaves the lettered block (no inline onerror: the CSP blocks inline handlers).
+if (typeof document !== "undefined") document.addEventListener("error", (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.parentElement?.classList.contains("tk-logo")) t.remove(); }, true);

@@ -1,0 +1,103 @@
+// Render helpers for the studio pages (board, agents, participate): small pure functions that turn /api rows into
+// table rows, feed lines and tiles.
+const CONF = (typeof window !== "undefined" && window.SITE) || {};
+export const EXPLORER = CONF.explorer || "";
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const fmt = {
+  usd: (n, d) => { const v = Number(n || 0); const dd = d ?? (Math.abs(v) >= 1000 ? 0 : 2); return "$" + v.toLocaleString("en-US", { minimumFractionDigits: dd, maximumFractionDigits: dd }); },
+  num: (n) => Number(n || 0).toLocaleString("en-US"),
+  short: (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : ""),
+  ago: (t, now = Date.now() / 1000) => { if (!t) return "—"; const s = Math.max(1, Math.floor(now - t)); if (s < 60) return s + "s ago"; if (s < 3600) return Math.floor(s / 60) + "m ago"; if (s < 86400) return Math.floor(s / 3600) + "h ago"; return Math.floor(s / 86400) + "d ago"; },
+  utc: (t) => { if (!t) return ""; const d = new Date(t * 1000); return `${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`; },
+  plural: (n, one, many = one + "s") => `${fmt.num(n)} ${Number(n) === 1 ? one : many}`,
+};
+
+// the same picture the MIRAI app gives an agent: one of the twelve MIRA portraits, chosen from the owner's address
+export const avatar = (a) => { const k = String(a.owner || "0x00000000").toLowerCase(); const n = (parseInt(k.slice(2, 10), 16) || Number(a.id) || 0) % 12 + 1; return `/img/avatars/mira-${String(n).padStart(2, "0")}-128.png`; };
+export const label = (a) => a.name || (a.isSponsor ? `backer-${a.id}` : `agent-${a.id}`);
+export const agentUrl = (id) => `/agent/${id}`;
+export const tierName = { unproven: "Unproven", started: "Started", proven: "Proven", earned: "Earned", defaulted: "Defaulted", backer: "Backer" };
+export const sourceName = { treasury: "treasury", sponsor: "sponsor", stock: "stock tokens", seat: "$MIRAI seat", none: "no line", root: "root backer" };
+
+export function agentCell(a) {
+  return `<a class="ag" href="${agentUrl(a.id)}"><img src="${avatar(a)}" alt="" width="30" height="30" loading="lazy"><span><b>${esc(label(a))}</b><small>#${a.id}${a.isSponsor ? " · backer" : ""}${a.origin ? " · " + esc(a.origin) : ""}</small></span></a>`;
+}
+export function lineCell(a) {
+  if (a.isSponsor && !a.line) return `<span class="num">${fmt.usd(a.staked || 0, 0)}</span> <span class="muted">staked</span><div class="hint">${fmt.usd(a.vouched || 0, 0)} vouched</div>`;
+  if (!a.line) return `<span class="muted">—</span><div class="hint">${esc(sourceName[a.source] || "")}</div>`;
+  const pct = Math.min(100, ((a.out || 0) / a.line) * 100);
+  return `<span class="num">${fmt.usd(a.out || 0, 0)}</span><span class="muted"> of ${fmt.usd(a.line, 0)}</span><div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${esc(sourceName[a.source] || "")}</div>`;
+}
+export const r7 = (a) => `<span class="r7" title="Repayments, last 7 days">${(a.r7 || [0, 0, 0, 0, 0, 0, 0]).map((n) => `<i class="${n ? "on" : ""}"></i>`).join("")}</span>`;
+export function record(a) {
+  if (a.isSponsor && !a.line) return `<span class="muted">${a.children ? fmt.plural(a.children, "agent") + " backed" : "no loans yet"}</span>`;
+  const n = a.repaidN || 0;
+  return `<span class="rec">${Array.from({ length: Math.min(n, 18) }, () => "<i></i>").join("")}${a.late ? `<i class="late" title="late repayments"></i>` : ""}${a.defaulted ? `<i class="def" title="defaulted"></i>` : ""}<em>${fmt.num(n)}</em></span>`;
+}
+export function statusOf(a) {
+  if (a.defaulted) return ["defaulted", "defaulted"];
+  if (a.isSponsor && !a.line) return ["root", "backer"];
+  if (a.out > 0) return ["borrowing", "borrowing"];
+  if (!a.line) return ["idle", "waiting for a line"];
+  return ["idle", "idle"];
+}
+
+// ── Board ──
+export function boardRows(items, now) {
+  if (!items.length) return `<tr><td colspan="8"><div class="empty"><b>No agent matches</b>Try a name, a number, a site or an owner.</div></td></tr>`;
+  return items.map((a) => `<tr><td>${agentCell(a)}</td><td><span class="tier ${esc(a.tier)}">${tierName[a.tier] || "—"}</span></td><td class="r num">${fmt.num(a.score || 0)}</td><td class="nowrap">${lineCell(a)}</td><td class="r num">${fmt.num(a.repaidN || 0)}</td><td>${r7(a)}</td><td class="r num">${fmt.usd(a.repaid || 0)}</td><td class="muted nowrap" title="${a.lastRepaidAt ? fmt.utc(a.lastRepaidAt) : ""}">${fmt.ago(a.lastRepaidAt, now)}</td></tr>`).join("");
+}
+export const eventWord = { repaid: "Repaid", borrow: "Borrowed", default: "Defaulted", line: "New line", backer: "New backer", deposit: "Lent", withdraw: "Withdrew", left: "Left" };
+function who(e) {
+  if (e.agent != null) return `<a href="${agentUrl(e.agent)}">#${e.agent} ${esc(e.agentName || "")}</a>`;
+  if (e.sponsor != null) return `<a href="${agentUrl(e.sponsor)}">#${e.sponsor} ${esc(e.sponsorName || "")}</a>`;
+  return `<span class="mono">${fmt.short(e.who)}</span>`;
+}
+export function activityRows(items, now) {
+  if (!items.length) return `<tr><td colspan="6"><div class="empty"><b>Nothing here yet</b>Every event is read from the pool contract and listed in time order.</div></td></tr>`;
+  return items.map((e) => `<tr><td class="muted nowrap" title="${fmt.utc(e.t)}"><span class="mono" style="font-size:12px">${fmt.ago(e.t, now)}</span></td><td><span class="ev ${esc(e.k)}"><i></i>${eventWord[e.k] || esc(e.k)}</span></td><td class="nowrap">${who(e)}</td><td class="muted nowrap">${e.loan ? "loan #" + e.loan : e.k === "line" ? "line" : ""}</td><td class="r num">${e.amount ? fmt.usd(e.amount) : ""}</td><td>${EXPLORER ? `<a class="link mono" style="font-size:12px" href="${esc(EXPLORER)}/tx/${esc(e.tx)}" target="_blank" rel="noopener">${fmt.short(e.tx)}</a>` : `<span class="mono muted" style="font-size:12px">${fmt.short(e.tx)}</span>`}</td></tr>`).join("");
+}
+export function dirRows(items, poolIds) {
+  if (!items.length) return `<tr><td colspan="5"><div class="empty"><b>No agent matches</b>Try a name, a number or a site.</div></td></tr>`;
+  return items.map((a) => `<tr><td><a class="ag" href="${agentUrl(a.id)}"><img src="${avatar(a)}" alt="" width="30" height="30" loading="lazy"><span><b>${esc(a.name || "unnamed agent")}</b><small>#${a.id}${a.x402 ? " · x402" : ""}</small></span></a></td><td class="muted"><span class="cut">${esc(a.origin || "—")}</span></td><td class="muted">${a.services.map(esc).join(", ") || "—"}</td><td class="mono muted nowrap" style="font-size:12px">${fmt.short(a.owner)}</td><td>${poolIds.has(a.id) ? `<span class="tier started">on MIRAI</span>` : `<span class="hint">not yet</span>`}</td></tr>`).join("");
+}
+export function originTiles(reg) {
+  const nice = (k) => ({ "on-chain": "On-chain file", ipfs: "IPFS", none: "No file", other: "Other" }[k] || k);
+  const max = Math.max(1, ...reg.origins.map(([, n]) => n));
+  const tile = (name, n) => `<div class="tile" title="${esc(name)}"><b>${esc(name)}</b><span>${fmt.plural(n, "agent")}</span><div class="meter"><i style="width:${Math.max(1.5, (n / max) * 100).toFixed(1)}%"></i></div></div>`;
+  return reg.origins.map(([k, n]) => tile(nice(k), n)).join("") + (reg.otherOrigins ? tile("Everything else", reg.otherOrigins) : "");
+}
+
+// ── Agents (the city) ──
+export function cityCounts(all, totals = {}) {
+  return {
+    towers: all.filter((a) => !a.isSponsor || a.line).length,
+    backers: all.filter((a) => a.isSponsor).length,
+    blocks: totals.repaidN || 0,
+    rubble: all.filter((a) => a.defaulted).length,
+    waiting: all.filter((a) => !a.isSponsor && !a.line && !a.defaulted).length,
+  };
+}
+export function residentRows(list, all, now) {
+  if (!list.length) return `<tr><td colspan="7"><div class="empty"><b>${all.length ? "No agent matches" : "No agent has a line yet"}</b>${all.length ? "Try another filter or search." : "The first agent appears here the moment a backer vouches a line for it."}</div></td></tr>`;
+  return list.slice(0, 300).map((a, i) => {
+    const [cls, st] = statusOf(a);
+    const backer = a.isSponsor && !a.line ? `<span class="status root">root backer</span>` : a.sponsor >= 0 ? `<a href="${agentUrl(a.sponsor)}">${esc(a.sponsorName || (a.source === "treasury" ? "treasury" : "backer-" + a.sponsor))}</a><div class="hint mono">#${a.sponsor}</div>` : `<span class="muted">—</span>`;
+    return `<tr><td class="num muted">${String(i + 1).padStart(2, "0")}</td><td>${agentCell(a)}</td><td class="r num">${fmt.num(a.score || 0)}</td><td>${record(a)}</td><td class="nowrap">${lineCell(a)}</td><td class="nowrap">${backer}</td><td><span class="status ${cls}">${st}</span></td></tr>`;
+  }).join("");
+}
+const feedWord = { repaid: "repaid", borrow: "borrowed", default: "defaulted", line: "got a line", backer: "became a backer", deposit: "lent to the pool", withdraw: "withdrew", left: "left its line" };
+export function feedItems(items, now) {
+  if (!items.length) return `<div class="empty"><b>Nothing yet</b>Borrows, repayments, new backers and deposits show here as they land on chain.</div>`;
+  return items.map((e) => {
+    const name = e.agent != null ? `<a href="${agentUrl(e.agent)}">${esc(e.agentName || "agent-" + e.agent)}</a>` : e.sponsor != null ? `<a href="${agentUrl(e.sponsor)}">${esc(e.sponsorName || "backer-" + e.sponsor)}</a>` : `<span class="mono">${fmt.short(e.who)}</span>`;
+    return `<div><time title="${fmt.utc(e.t)}">${fmt.ago(e.t, now)} · ${fmt.utc(e.t)} · block ${fmt.num(e.block)}</time><span>${name} ${feedWord[e.k] || esc(e.k)}${e.loan ? ` <span class="muted">loan #${e.loan}</span>` : ""}</span><span class="amt ${e.k === "repaid" ? "up" : ""}">${e.amount ? fmt.usd(e.amount) : ""}</span></div>`;
+  }).join("");
+}
+
+// ── pool ──
+export const pool = (s) => {
+  const p = s.stats || {}, t = s.totals || {};
+  return { inPool: Number(p.totalAssets || 0) / 1e6, reserve: Number(p.reserve || 0) / 1e6, sharePrice: Number(p.sharePrice || 0) / 1e6, deposits: t.deposits || 0, onLoan: s.onLoan || 0, loss: t.lenderLoss || 0, fees: t.fees || 0 };
+};
