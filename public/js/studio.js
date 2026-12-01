@@ -55,4 +55,7 @@ export function put(el, html) {
   if (!reduce && el.animate) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
 }
 
-export const A = { $, $$, M, S: M.S, api, toast, onEnter, put, reduce, phone };
+// the right edge of the glass reading column (0 on phones, where the world is a band above the page)
+const inset = () => { const g = $(".glass"); return !phone() && g ? g.getBoundingClientRect().right : 0; };
+
+export const A = { $, $$, M, S: M.S, api, toast, onEnter, put, reduce, phone, inset };

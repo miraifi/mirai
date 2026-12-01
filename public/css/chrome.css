@@ -59,7 +59,7 @@ html { background: #0b0b0c; }
 .studio .hdr { position: fixed; left: 0; right: 0; padding: 0; display: grid; grid-template-columns: var(--colw) 1fr; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
 .studio .hdr::after { display: none; }
 .studio .hdr > * { pointer-events: auto; }
-.studio .hdr-l { height: 100%; padding: 0 var(--gut); background: var(--c-panel); }
+.studio .hdr-l { height: 100%; padding: 0 var(--gut); background: transparent; } /* the glass column (studio.css) lies beneath */
 .studio .hdr-l::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, rgba(241, 240, 236, .16) 0%, rgba(241, 240, 236, .1) 55%, rgba(159, 214, 166, .32) 100%); }
 .studio .hdr-r { padding: 0 18px; pointer-events: none; }
@@ -115,12 +115,12 @@ html { background: #0b0b0c; }
   .hdr .burger[aria-expanded="true"] i:nth-child(2) { opacity: 0; }
   .hdr .burger[aria-expanded="true"] i:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg); }
   .hdr .nav { position: fixed; top: var(--hdr); left: 0; right: 0; height: calc(100svh - var(--hdr)); overflow-y: auto; overscroll-behavior: contain; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 12px 24px; background: #0b0b0c;
-    opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .2s var(--c-ease), transform .2s var(--c-ease), visibility 0s .2s; }
-  .hdr .nav.open { display: flex; opacity: 1; visibility: visible; transform: none; transition: opacity .2s var(--c-ease), transform .2s var(--c-ease); }
+    opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-6px); transition: opacity .2s var(--c-ease), transform .2s var(--c-ease), visibility 0s .2s; }
+  .hdr .nav.open { display: flex; opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity .2s var(--c-ease), transform .2s var(--c-ease); }
   .hdr .nav > a, .hdr .more > button { height: 48px; width: 100%; padding: 0 6px; font-size: 16px; color: var(--c-ink2); border-bottom: 1px solid #1a1a1d; }
   .navmark { left: auto; right: 8px; bottom: 23px; margin: 0; view-transition-name: none; }
   .hdr .more > button svg { display: none; }
-  .hdr .drop { position: static; width: auto; max-height: none; overflow: visible; opacity: 1; visibility: visible; transform: none; background: transparent; border: 0; box-shadow: none; padding: 4px 0 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .hdr .drop { position: static; width: auto; max-height: none; overflow: visible; opacity: 1; visibility: inherit; transform: none; background: transparent; border: 0; box-shadow: none; padding: 4px 0 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .hdr .drop a { padding: 9px 6px; }
   .hdr .nav-soc { display: flex; gap: 6px; padding: 12px 2px 0; }
   .hdr .nav-soc a { width: 40px; height: 40px; border: 1px solid var(--c-line); }

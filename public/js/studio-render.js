@@ -46,7 +46,7 @@ export function statusOf(a) {
 // ── Board ──
 export function boardRows(items, now) {
   if (!items.length) return `<tr><td colspan="8"><div class="empty"><b>No agent matches</b>Try a name, a number, a site or an owner.</div></td></tr>`;
-  return items.map((a) => `<tr><td>${agentCell(a)}</td><td><span class="tier ${esc(a.tier)}">${tierName[a.tier] || "—"}</span></td><td class="r num">${fmt.num(a.score || 0)}</td><td class="nowrap">${lineCell(a)}</td><td class="r num">${fmt.num(a.repaidN || 0)}</td><td>${r7(a)}</td><td class="r num">${fmt.usd(a.repaid || 0)}</td><td class="muted nowrap" title="${a.lastRepaidAt ? fmt.utc(a.lastRepaidAt) : ""}">${fmt.ago(a.lastRepaidAt, now)}</td></tr>`).join("");
+  return items.map((a) => `<tr><td class="lead">${agentCell(a)}</td><td data-label="Tier"><span class="tier ${esc(a.tier)}">${tierName[a.tier] || "—"}</span></td><td class="r num" data-label="Score">${fmt.num(a.score || 0)}</td><td class="nowrap" data-label="Line">${lineCell(a)}</td><td class="r num" data-label="Loans repaid">${fmt.num(a.repaidN || 0)}</td><td data-label="7 days">${r7(a)}</td><td class="r num" data-label="Total repaid">${fmt.usd(a.repaid || 0)}</td><td class="muted nowrap" data-label="Last repaid" title="${a.lastRepaidAt ? fmt.utc(a.lastRepaidAt) : ""}">${fmt.ago(a.lastRepaidAt, now)}</td></tr>`).join("");
 }
 export const eventWord = { repaid: "Repaid", borrow: "Borrowed", default: "Defaulted", line: "New line", backer: "New backer", deposit: "Lent", withdraw: "Withdrew", left: "Left" };
 function who(e) {
@@ -56,11 +56,11 @@ function who(e) {
 }
 export function activityRows(items, now) {
   if (!items.length) return `<tr><td colspan="6"><div class="empty"><b>Nothing here yet</b>Every event is read from the pool contract and listed in time order.</div></td></tr>`;
-  return items.map((e) => `<tr><td class="muted nowrap" title="${fmt.utc(e.t)}"><span class="mono" style="font-size:12px">${fmt.ago(e.t, now)}</span></td><td><span class="ev ${esc(e.k)}"><i></i>${eventWord[e.k] || esc(e.k)}</span></td><td class="nowrap">${who(e)}</td><td class="muted nowrap">${e.loan ? "loan #" + e.loan : e.k === "line" ? "line" : ""}</td><td class="r num">${e.amount ? fmt.usd(e.amount) : ""}</td><td>${EXPLORER ? `<a class="link mono" style="font-size:12px" href="${esc(EXPLORER)}/tx/${esc(e.tx)}" target="_blank" rel="noopener">${fmt.short(e.tx)}</a>` : `<span class="mono muted" style="font-size:12px">${fmt.short(e.tx)}</span>`}</td></tr>`).join("");
+  return items.map((e) => `<tr><td class="muted nowrap" data-label="Time" title="${fmt.utc(e.t)}"><span class="mono" style="font-size:12px">${fmt.ago(e.t, now)}</span></td><td data-label="Event"><span class="ev ${esc(e.k)}"><i></i>${eventWord[e.k] || esc(e.k)}</span></td><td class="nowrap" data-label="Agent">${who(e)}</td><td class="muted nowrap" data-label="Loan or line">${e.loan ? "loan #" + e.loan : e.k === "line" ? "line" : "—"}</td><td class="r num" data-label="Amount">${e.amount ? fmt.usd(e.amount) : "—"}</td><td data-label="Transaction">${EXPLORER ? `<a class="link mono" style="font-size:12px" href="${esc(EXPLORER)}/tx/${esc(e.tx)}" target="_blank" rel="noopener">${fmt.short(e.tx)}</a>` : `<span class="mono muted" style="font-size:12px">${fmt.short(e.tx)}</span>`}</td></tr>`).join("");
 }
 export function dirRows(items, poolIds) {
   if (!items.length) return `<tr><td colspan="5"><div class="empty"><b>No agent matches</b>Try a name, a number or a site.</div></td></tr>`;
-  return items.map((a) => `<tr><td><a class="ag" href="${agentUrl(a.id)}"><img src="${avatar(a)}" alt="" width="30" height="30" loading="lazy"><span><b>${esc(a.name || "unnamed agent")}</b><small>#${a.id}${a.x402 ? " · x402" : ""}</small></span></a></td><td class="muted"><span class="cut">${esc(a.origin || "—")}</span></td><td class="muted">${a.services.map(esc).join(", ") || "—"}</td><td class="mono muted nowrap" style="font-size:12px">${fmt.short(a.owner)}</td><td>${poolIds.has(a.id) ? `<span class="tier started">on MIRAI</span>` : `<span class="hint">not yet</span>`}</td></tr>`).join("");
+  return items.map((a) => `<tr><td class="lead"><a class="ag" href="${agentUrl(a.id)}"><img src="${avatar(a)}" alt="" width="30" height="30" loading="lazy"><span><b>${esc(a.name || "unnamed agent")}</b><small>#${a.id}${a.x402 ? " · x402" : ""}</small></span></a></td><td class="muted" data-label="Comes from"><span class="cut">${esc(a.origin || "—")}</span></td><td class="muted" data-label="Services">${a.services.map(esc).join(", ") || "—"}</td><td class="mono muted nowrap" data-label="Owner" style="font-size:12px">${fmt.short(a.owner)}</td><td data-label="On MIRAI">${poolIds.has(a.id) ? `<span class="tier started">on MIRAI</span>` : `<span class="hint">not yet</span>`}</td></tr>`).join("");
 }
 export function originTiles(reg) {
   const nice = (k) => ({ "on-chain": "On-chain file", ipfs: "IPFS", none: "No file", other: "Other" }[k] || k);
@@ -84,7 +84,7 @@ export function residentRows(list, all, now) {
   return list.slice(0, 300).map((a, i) => {
     const [cls, st] = statusOf(a);
     const backer = a.isSponsor && !a.line ? `<span class="status root">root backer</span>` : a.sponsor >= 0 ? `<a href="${agentUrl(a.sponsor)}">${esc(a.sponsorName || (a.source === "treasury" ? "treasury" : "backer-" + a.sponsor))}</a><div class="hint mono">#${a.sponsor}</div>` : `<span class="muted">—</span>`;
-    return `<tr><td class="num muted">${String(i + 1).padStart(2, "0")}</td><td>${agentCell(a)}</td><td class="r num">${fmt.num(a.score || 0)}</td><td>${record(a)}</td><td class="nowrap">${lineCell(a)}</td><td class="nowrap">${backer}</td><td><span class="status ${cls}">${st}</span></td></tr>`;
+    return `<tr><td class="num muted idx">${String(i + 1).padStart(2, "0")}</td><td class="lead">${agentCell(a)}</td><td class="r num" data-label="Score">${fmt.num(a.score || 0)}</td><td data-label="Record">${record(a)}</td><td class="nowrap" data-label="Line in use">${lineCell(a)}</td><td class="nowrap" data-label="Backer">${backer}</td><td data-label="Status"><span class="status ${cls}">${st}</span></td></tr>`;
   }).join("");
 }
 const feedWord = { repaid: "repaid", borrow: "borrowed", default: "defaulted", line: "got a line", backer: "became a backer", deposit: "lent to the pool", withdraw: "withdrew", left: "left its line" };

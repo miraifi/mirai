@@ -8,7 +8,8 @@ export function park(frame) {
   const wrap = document.getElementById("still");
   const from = A.reduce ? null : handoff();
   const start = A.reduce ? frame : from ?? frame - 18;
-  const o = orbitScene(document.getElementById("orbitCanvas"), { start });
+  const hint = document.getElementById("worldHint");
+  const o = orbitScene(document.getElementById("orbitCanvas"), { start, world: document.getElementById("panel"), inset: A.inset, onInput: () => hint?.classList.add("gone") });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // start the move once a coarse pass of the path is in (cached frames take a few ms); the rest fills in as it goes
   const warmed = Promise.race([o.warm(start, frame, [24, 8]), sleep(320)]);

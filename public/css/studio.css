@@ -1,10 +1,10 @@
 /* MIRAI public pages (home, board, agents, participate), concept A "One studio". The header, footer, menus, toast
    and wallet modal are shared with every page in /css/chrome.css; this file is the frame and the pages.
-   Every page keeps the home frame: a reading column on the left that scrolls, and a studio panel on the right that
-   stays put and changes its scene per page (the clearing from the homepage's camera orbit: the bench on Home, the
-   professor's telescope on Board, the sea on Participate; the 3D Block City on Agents). Header, panel and
-   the panel's caption plate persist through cross-page view transitions; only the column's content cross-fades.
-   Phone: the panel becomes a short band under the header. No light sweeps, no glints, no emoji. */
+   Every page keeps the home frame: the world fills the whole window behind the page (the clearing from the homepage's
+   camera move: the bench on Home, the professor's telescope on Board, the sea on Participate; the 3D Block City on
+   Agents), and the reading column is a dark glass column on the left that scrolls. The world, the glass, the header
+   and the world's caption plate persist through cross-page view transitions; only the column's content cross-fades.
+   Phone: the world becomes a band under the header. No light sweeps, no glints, no emoji. */
 
 @font-face { font-family: "Chakra Petch"; src: url(/fonts/chakra-petch-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Chakra Petch"; src: url(/fonts/chakra-petch-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
@@ -19,7 +19,7 @@
   --f-title: "Chakra Petch", "Inter", system-ui, sans-serif;
   --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "Plex Mono", ui-monospace, Menlo, monospace;
-  --colw: clamp(560px, 46.5vw, 720px); --gut: 40px;
+  --colw: clamp(460px, 36vw, 520px); --gut: 34px;
   --ease: cubic-bezier(.22, .61, .36, 1);
   /* colours the 3D kit (/js/blocks.js) reads for the city and the vault: graphite stone, bone towers, brass, live green */
   --accent: #9fd6a6; --accent-2: #d8c08a; --accent-3: #bcdcc1;
@@ -44,15 +44,22 @@ h1, h2, h3, p { margin: 0; }
 
 /* ── the frame ─────────────────────────────────────────────── */
 
-.panel { position: fixed; z-index: 1; top: 0; right: 0; bottom: 0; left: var(--colw); overflow: hidden; background: #0d0d0f; view-transition-name: panel; }
-.panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 1px 0 0 rgba(255, 255, 255, .045);
-  background: linear-gradient(180deg, rgba(8, 8, 9, .42), transparent 120px), linear-gradient(0deg, rgba(8, 8, 9, .55), transparent 36%); }
+/* the world: full-bleed behind everything; its subject is framed in the area right of the glass column */
+.panel { position: fixed; z-index: 0; inset: 0; overflow: hidden; background: #0d0d0f; view-transition-name: panel; }
+.panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: linear-gradient(180deg, rgba(8, 8, 9, .4), transparent 120px), linear-gradient(0deg, rgba(8, 8, 9, .5), transparent 34%); }
+/* the reading column's glass: under it the world is drawn blurred and dimmed (see /js/studio-orbit.js), so the glass
+   reads the same inside a view transition as outside it */
+.glass { position: fixed; z-index: 1; top: 0; bottom: 0; left: 0; width: var(--colw); pointer-events: none;
+  background: linear-gradient(90deg, rgba(10, 10, 12, .72), rgba(12, 12, 14, .6)); box-shadow: inset -1px 0 0 rgba(255, 255, 255, .07), 18px 0 40px -24px rgba(0, 0, 0, .55);
+  view-transition-name: glass; }
+.p-agents .glass { background: linear-gradient(90deg, rgba(10, 10, 12, .9), rgba(12, 12, 14, .82)); }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene canvas.gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
 .scene.night { background: radial-gradient(120% 80% at 50% 62%, #19191c 0%, #111113 46%, #0b0b0c 100%); }
 
 /* the caption plate: one per scene, it glides and resizes between pages */
-.plate { position: absolute; z-index: 5; left: 24px; bottom: 24px; max-width: min(440px, calc(100% - 48px)); padding: 15px 18px 16px; border-radius: 16px;
+.plate { position: absolute; z-index: 5; left: calc(var(--colw) + 24px); bottom: 24px; max-width: min(440px, calc(100% - var(--colw) - 48px)); padding: 15px 18px 16px; border-radius: 16px;
   background: rgba(13, 13, 15, .76); border: 1px solid rgba(255, 255, 255, .075); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
   box-shadow: 0 20px 50px rgba(0, 0, 0, .35); view-transition-name: plate; }
 .plate-c { view-transition-name: plate-c; }
@@ -72,11 +79,9 @@ h1, h2, h3, p { margin: 0; }
 .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px rgba(159, 214, 166, .14); margin-right: 7px; vertical-align: 1px; }
 .blk { white-space: nowrap; }
 
-/* the column's paper stays put under the cross-fade (only its content is captured and faded) */
-body::before { content: ""; position: fixed; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--colw); background: var(--panel); }
 .col { position: fixed; z-index: 2; top: var(--hdr); left: 0; bottom: 0; width: var(--colw); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: #2a2a2f transparent; view-transition-name: col; }
-.col-in { padding: 46px var(--gut) 0; }
+.col-in { padding: 46px var(--gut) 0; container-type: inline-size; }
 
 /* ── type ─────────────────────────────────────────────────── */
 .kick { display: flex; align-items: center; gap: 10px; font: 500 11.5px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
@@ -289,7 +294,8 @@ html.pre .plate { opacity: 0; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 ::view-transition-group(*) { animation-duration: .56s; animation-timing-function: var(--ease); }
-::view-transition-group(panel), ::view-transition-group(hdr) { animation: none; }
+::view-transition-group(panel), ::view-transition-group(hdr), ::view-transition-group(glass) { animation: none; }
+::view-transition-old(glass), ::view-transition-new(glass) { animation: none; }
 ::view-transition-old(panel) { animation: .78s var(--ease) both vt-out; }
 ::view-transition-new(panel) { animation: .78s var(--ease) both vt-in; }
 ::view-transition-old(col) { animation: .24s ease-in both vt-col-out; }
@@ -311,11 +317,11 @@ html.pre .plate { opacity: 0; }
 @media (max-width: 960px) {
   :root { --gut: 18px; }
   body { overflow-x: hidden; }
-  .panel { position: relative; left: 0; height: clamp(230px, 37svh, 340px); margin-top: var(--hdr); view-transition-name: none; }
+  .panel { position: relative; inset: auto; height: clamp(290px, 50svh, 460px); margin-top: var(--hdr); view-transition-name: none; touch-action: pan-y; }
+  .glass { display: none; }
   .panel::after { background: linear-gradient(0deg, rgba(8, 8, 9, .6), transparent 55%); }
   .plate { left: 14px; bottom: 14px; right: 14px; max-width: none; padding: 12px 14px 13px; border-radius: 14px; view-transition-name: none; }
   .plate-c { view-transition-name: none; }
-  body::before { display: none; }
   .plate-big { font-size: 30px; margin-top: 8px; }
   .plate-p { display: none; }
   .plate-foot { margin-top: 9px; padding-top: 8px; }
@@ -354,8 +360,15 @@ html.pre .scene { opacity: 0; }
 /* the clearing (orbit frames on a canvas). Board and Participate settle into a calm grade (--k 0 → 1) once the camera
    has arrived, so the plate reads clearly; Home stays in full daylight */
 .orbitwrap { --k: 0; background: #0d0d0f; }
-.orbitwrap canvas.orbit { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0;
-  filter: brightness(calc(1 - var(--k) * .2)) saturate(calc(1 - var(--k) * .16)); }
+.orbitwrap canvas.orbit { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
+.orbitwrap canvas.orbit { filter: brightness(calc(1 - var(--k) * .2)) saturate(calc(1 - var(--k) * .16)); }
+.worldhint { position: absolute; z-index: 5; right: 22px; bottom: 24px; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 13px; border-radius: 999px;
+  background: rgba(14, 14, 16, .58); border: 1px solid rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font: 500 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); pointer-events: none; transition: opacity .6s var(--ease); }
+.worldhint svg { width: 14px; height: 14px; }
+.worldhint.gone { opacity: 0; }
+.worldhint .t-touch { display: none; }
+@media (hover: none) { .worldhint .t-mouse { display: none; } .worldhint .t-touch { display: inline; } }
 .orbitwrap canvas.orbit.on { opacity: 1; }
 .orbitwrap .tone { position: absolute; inset: 0; pointer-events: none; opacity: var(--k);
   background: linear-gradient(180deg, rgba(11, 11, 12, .18), transparent 30%, transparent 52%, rgba(11, 11, 12, .5)); }
@@ -395,7 +408,58 @@ html.pre .scene { opacity: 0; }
 /* live bits */
 .dot.off { background: var(--dim); box-shadow: none; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
-.city-empty { position: absolute; z-index: 4; left: 24px; right: 24px; top: calc(var(--hdr) + 22px); display: grid; gap: 4px; max-width: 420px; padding: 14px 16px; border-radius: 14px;
+.city-empty { position: absolute; z-index: 4; left: calc(var(--colw) + 24px); right: 24px; top: calc(var(--hdr) + 22px); display: grid; gap: 4px; max-width: 420px; padding: 14px 16px; border-radius: 14px;
   background: rgba(13, 13, 15, .76); border: 1px solid rgba(255, 255, 255, .075); font-size: 13.5px; color: var(--mute); }
 .city-empty b { color: var(--ink); font-weight: 500; }
 @media (max-width: 960px) { .city-empty { top: 12px; left: 12px; right: 12px; } }
+
+/* data tables in the narrow glass column: each row becomes a small record, its cells labelled (data-label) */
+@container (max-width: 620px) {
+  .tbl-wrap { overflow: visible; margin: 0; padding: 0; }
+  .tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tbl, .tbl tbody { display: block; }
+  .tbl tbody tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 18px; padding: 14px 0; border-bottom: 1px solid #1c1c1f; }
+  .tbl tbody tr:hover td { background: none; }
+  .tbl td { display: block; padding: 0 !important; border: 0; min-width: 0; text-align: left !important; }
+  .tbl td.lead { flex: 1 1 100%; }
+  .tbl td.idx { display: none; }
+  .tbl td .hint { margin-top: 2px; }
+  .tbl td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font: 500 9.5px/1.2 var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); }
+  .tbl td .empty, .tbl td[colspan] { flex: 1 1 100%; }
+  .tbl .ag b, .tbl .ag small { max-width: 260px; }
+  .tbl .cut { max-width: 200px; }
+}
+/* the rest of the column's pieces, at the glass column's width */
+@container (max-width: 560px) {
+  .stats:not(.three) { grid-template-columns: 1fr 1fr; }
+  .stats.two .stat { display: block; }
+  .stats.two .stat .v { font-size: 27px; }
+  .stats.two .stat .s { margin-top: 6px; text-align: left; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .counts { grid-template-columns: repeat(6, 1fr); }
+  .counts > div { grid-column: span 2; }
+  .counts > div:nth-child(n+4) { grid-column: span 3; }
+  .rows > div { grid-template-columns: 118px 1fr; gap: 14px; }
+  .tower { grid-template-columns: 210px 1fr; }
+  .city3d { width: 210px; height: 260px; }
+  .tower ol { gap: 24px; }
+  .tower li::before { width: 24px; }
+}
+@media (max-width: 960px) {
+  .plate { left: 12px; }
+  .city-empty { left: 12px; }
+  .worldhint { right: 12px; top: 12px; bottom: auto; height: 28px; padding: 0 11px; font-size: 10px; }
+}
+@container (max-width: 420px) {
+  .tower { grid-template-columns: 160px 1fr; }
+  .city3d { width: 160px; height: 220px; }
+  .tower ol { gap: 18px; }
+  .tower li::before { width: 16px; }
+  .rows > div { grid-template-columns: 1fr; gap: 4px; }
+}
+
+/* inside the glass column, sections are tints of the glass, not solid slabs */
+.teaser { background: rgba(255, 255, 255, .025); border-top: 1px solid rgba(255, 255, 255, .05); }
+.studio .foot { background: rgba(10, 10, 12, .35); border-top: 1px solid rgba(255, 255, 255, .06); }
+@media (max-width: 960px) { .teaser { background: #121214; } .studio .foot { background: var(--panel); } }

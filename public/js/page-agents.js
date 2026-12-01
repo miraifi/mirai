@@ -16,6 +16,7 @@ const tip = $("#tip"), canvas = $("#cityCanvas");
 import("/js/studio-city.js").then(({ mountWorld }) => {
   city = mountWorld(canvas, {
     view: "city",
+    inset: A.inset,
     onReady() {
       const g = window.gsap;
       if (g && !A.reduce) g.to(canvas, { opacity: 1, duration: 1.1, ease: "power2.out" }); else canvas.style.opacity = 1;

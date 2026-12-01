@@ -13,7 +13,7 @@ import { createMira } from "/js/mira.js";
 const MAXB = 30, H = 0.5;
 const BRASS = new THREE.Color(0xd8c08a);
 
-export function mountWorld(canvas, { view = "city", onHover, onPick, onReady } = {}) {
+export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, inset = () => 0 } = {}) {
   const P = palette();
   const touch = matchMedia("(hover: none)").matches;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -168,7 +168,7 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady } =
   // framing: fit the whole island in a tall panel (city) or sit close to the castle (vault)
   const aim = { d: 30, ty: 1.4, from: 1 };
   function frame(R = built?.maxR || 6, intro = false) {
-    const a = cam.aspect || 1, tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const a = visAspect || cam.aspect || 1, tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     if (view === "vault") { aim.d = 27 / Math.min(1, a / 0.85); aim.ty = 1.4; }
     else { const need = (R * 1.7) / (tanV * Math.min(1, a)); aim.d = Math.max(26, need); aim.ty = -1.6; }
     controls.target.set(0, aim.ty, 0);
@@ -217,12 +217,20 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady } =
     canvas.addEventListener("pointerup", (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { const ai = pick(e), t = ai >= 0 ? ai : hoverIdx; if (t >= 0) onPick?.(built.agents[t]); } down = null; });
   }
 
-  function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  // the canvas fills the window behind the glass column: shift the view so the city is centred in the area right of it
+  let visAspect = 0;
+  function size() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    const vx0 = Math.max(0, Math.min(w - 200, inset()));
+    r.setSize(w, h, false); cam.aspect = w / h; visAspect = (w - vx0) / h;
+    if (vx0) cam.setViewOffset(w, h, -vx0 / 2, 0, w, h); else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+  }
   let lastAspect = 0;
   const ro = new ResizeObserver(() => {
     size();
-    if (built && aim.from === 1 && Math.abs(cam.aspect - lastAspect) > 0.04) frame(built.maxR); // keep the fit when the panel changes shape
-    lastAspect = cam.aspect;
+    if (built && aim.from === 1 && Math.abs(visAspect - lastAspect) > 0.04) frame(built.maxR); // keep the fit when the window changes shape
+    lastAspect = visAspect;
   });
   ro.observe(canvas);
   let run = true, dead = false, last = performance.now(), t = 0, first = true;
