@@ -17,7 +17,7 @@ export const X402_TOOLS = Object.freeze([
     inputSchema: { type: "object", properties: {
       query: { type: "string", description: "words to look for in the URL or the seller's description" },
       max_price: { type: "number", minimum: 0, description: "highest price per call, in USDG" },
-      method: { type: "string", enum: ["GET", "POST"] },
+      http_verb: { type: "string", enum: ["GET", "POST"], description: "only endpoints called with this HTTP verb" },
       limit: { type: "integer", minimum: 1, maximum: 50 },
     } },
     annotations: RO,
@@ -28,7 +28,7 @@ export const X402_TOOLS = Object.freeze([
     description: "Reads one URL's 402 without paying and says what paying it would take: the price in USDG, the address it pays, whether a USDG wallet on Robinhood Chain can pay it, the payer's balance and shortfall, and whether the agent's MIRAI line can cover the shortfall. Returns the code to pay it with @miraifi/x402. Nothing is signed, paid or borrowed.",
     inputSchema: { type: "object", properties: {
       url: { type: "string", description: "the https URL of the paid endpoint" },
-      method: { type: "string", enum: ["GET", "POST"], description: "how the endpoint is called (POST is probed with an empty JSON object)" },
+      http_verb: { type: "string", enum: ["GET", "POST"], description: "the HTTP verb the endpoint is called with (POST is probed with an empty JSON object)" },
       payer: { type: "string", description: "the paying wallet, to read its USDG balance" },
       agent: { type: "integer", minimum: 0, description: "ERC-8004 agent id whose MIRAI line could cover a shortfall" },
     }, required: ["url"] },
@@ -52,7 +52,8 @@ export async function callX402Tool(name, args = {}, ctx = {}) {
       const q = new URLSearchParams({ limit: String(Math.max(1, Math.min(50, Number(args.limit) || 15))) });
       if (args.query) q.set("q", String(args.query).slice(0, 80));
       if (args.max_price != null && Number.isFinite(Number(args.max_price))) q.set("max", String(args.max_price));
-      if (args.method) q.set("method", String(args.method).toUpperCase());
+      const verb = args.http_verb || args.method;   // "method" was the name up to 0.1.0, still accepted
+      if (verb) q.set("method", String(verb).toUpperCase());
       const r = await fetchImpl(`${base}/api/sellers?${q}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `seller directory answered HTTP ${r.status}`);
@@ -67,7 +68,7 @@ export async function callX402Tool(name, args = {}, ctx = {}) {
     }
     case "pay_brief": {
       const url = String(args.url || "");
-      const method = String(args.method || "GET").toUpperCase() === "POST" ? "POST" : "GET";
+      const method = String(args.http_verb || args.method || "GET").toUpperCase() === "POST" ? "POST" : "GET";
       const r = await probe402(url, { method, fetchImpl, guard: ctx.guard === undefined ? checkPublicHttps : ctx.guard });
       const brief = { url, method, nothingSent: "Nothing was signed, paid or borrowed.", checkedAt: r.at };
       if (!r.ok) return { ...brief, payable: false, status: r.status, reason: r.reason };

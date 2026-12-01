@@ -45,6 +45,8 @@ const ROUTES = {
   "/x402/agents": "/x402-agents.html",
   "/x402-agents": "/x402-agents.html",
   "/lab": "/lab.html",
+  "/privacy": "/privacy.html",
+  "/terms": "/terms.html",
 };
 
 function csp(path, data) {

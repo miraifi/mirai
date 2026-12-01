@@ -126,3 +126,5 @@ h2 { font: 500 23px/1.2 Inter, sans-serif; letter-spacing: -.01em; margin: 56px 
   .tower li::before { width: 18px; }
   .foot, .legal { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
 }
+.legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.legal a:hover { color: var(--ink, #fff); }

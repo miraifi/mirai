@@ -404,3 +404,5 @@ h1, h2, h3, .fl-title, .hero-title { font-family: var(--f-display); font-weight:
 /* navbar edge: a thick white-to-green line (owner, 30 Nov) */
 .hdr.hdr-simple { border-bottom: 0; background: rgba(11, 11, 12, .55); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); }
 .hdr.hdr-simple::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, rgba(241, 240, 236, .5) 0%, rgba(207, 233, 210, .35) 45%, rgba(159, 214, 166, .6) 100%); box-shadow: 0 0 10px rgba(159, 214, 166, .18); pointer-events: none; }
+.ftr-base a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.ftr-base a:hover { color: var(--ink); }

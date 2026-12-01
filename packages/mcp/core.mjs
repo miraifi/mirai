@@ -40,6 +40,8 @@ export const TOOLS = [
   ...X402_TOOLS,
   ...WORK_TOOLS,
 ];
+// Clients and directories that read the human-readable name from annotations.title get the same title.
+for (const t of TOOLS) t.annotations = { title: t.title, ...(t.annotations || RO) };
 
 const big = (_, v) => (typeof v === "bigint" ? v.toString() : v);
 const fence = (s) => (s ? `<data>${String(s).slice(0, 300)}</data>` : "");

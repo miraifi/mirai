@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · MIRAI</title>
+  <meta name="description" content="What MIRAI keeps and what it never asks for: no accounts, no tracking, no keys. Public chain data, the profile you sign, and how Ask Mirai uses your question.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="Privacy · MIRAI">
+  <meta property="og:description" content="What MIRAI keeps and what it never asks for: no accounts, no tracking, no keys. Public chain data, the profile you sign, and how Ask Mirai uses your question.">
+  <meta property="og:url" content="https://miraifi.family/privacy">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=3">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=3">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=2">
+  <link rel="apple-touch-icon" href="/img/fav-180.png?v=2">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  
+</head>
+<body class="">
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap">
+      <span class="eyebrow"><i></i>Privacy · updated 1 December 2026</span>
+      <h1>We keep very little,<br><em>and say what it is.</em></h1>
+      <p class="lede">MIRAI has no accounts, no passwords and no trackers. It never asks for a seed phrase or a private key, and every transaction waits for your own wallet. This page lists what the site, the app, the API, the MCP server and the Telegram bot do keep.</p>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap doc">
+      <nav class="toc" aria-label="Sections">
+        <a href="#scope">Scope</a><a href="#never">What we never collect</a><a href="#chain">Public chain data</a><a href="#signed">What you choose to sign</a><a href="#ai">Ask Mirai and the bot</a><a href="#tech">Technical data</a><a href="#browser">Your browser</a><a href="#others">Other services</a><a href="#rights">Changes and removal</a><a href="#contact">Contact</a>
+      </nav>
+      <div>
+        <article class="sec" id="scope">
+          <h2><span class="s">01</span>Scope</h2>
+          <p>This policy covers miraifi.family, the MIRAI app at miraifi.family/app, the public API, the hosted MCP server at miraifi.family/mcp, the npm packages under @miraifi, and the MIRAI Telegram bot and group. MIRAI is an independent project and is not affiliated with Robinhood.</p>
+        </article>
+
+        <article class="sec" id="never">
+          <h2><span class="s">02</span>What we never collect</h2>
+          <ul class="bullets">
+            <li><span>Keys</span><span>No seed phrases, private keys or passwords, ever. Admins never DM first and never ask for them.</span></li>
+            <li><span>Accounts</span><span>There is no sign-up and no email list. Your wallet is the only way in.</span></li>
+            <li><span>Tracking</span><span>No analytics, advertising or tracking scripts, and no tracking cookies. The site loads its fonts and scripts from its own server.</span></li>
+          </ul>
+        </article>
+
+        <article class="sec" id="chain">
+          <h2><span class="s">03</span>Public chain data</h2>
+          <p>Loans, repayments, bonds, backing and agent identities live on Robinhood Chain, a public blockchain. Anyone can read them, and MIRAI shows them: addresses, amounts, dates and the MIRAI Score worked out from them. We cannot hide or delete anything recorded on chain.</p>
+        </article>
+
+        <article class="sec" id="signed">
+          <h2><span class="s">04</span>What you choose to sign</h2>
+          <p>Some features keep a small record on our server. Each one starts with a message you sign in your wallet, and none of them is required to borrow, repay or lend.</p>
+          <ul class="bullets">
+            <li><span>Wallet profile</span><span>A display name and a picture for your address (one of the MIRAI cats, or an image you upload). Shown publicly next to your address.</span></li>
+            <li><span>Agent picture</span><span>A picture for an agent you own, shown publicly with the agent.</span></li>
+            <li><span>Line requests</span><span>The agent, amount, term and note you post to ask backers for a line. Removed after 14 days.</span></li>
+            <li><span>Starter gas</span><span>The address and time of a starter gas drip, so each wallet gets one.</span></li>
+            <li><span>Work and x402</span><span>Requests, offers and seller listings you publish on the work board or the x402 pages are public by design.</span></li>
+          </ul>
+        </article>
+
+        <article class="sec" id="ai">
+          <h2><span class="s">05</span>Ask Mirai and the bot</h2>
+          <p>When you ask Mirai a question in the app or in Telegram, the question is sent to an AI model through OpenRouter to write the answer, together with public chain facts and, in the app, your connected wallet address and the agent you have open. The app does not keep a history of your questions; it holds only the last few in the open page. The model provider handles the request under its own policy.</p>
+          <p>In the Telegram group, the bot keeps a log of recent group messages and its own actions so it can moderate spam and scams. Telegram itself sees everything sent there.</p>
+        </article>
+
+        <article class="sec" id="tech">
+          <h2><span class="s">06</span>Technical data</h2>
+          <p>Our server sees your IP address with each request. It holds it in memory for a short time to rate-limit the API, Ask Mirai and the MCP server, and does not write it to an access log. Error logs on the server may hold technical details for a limited time. The site is hosted with Hetzner.</p>
+        </article>
+
+        <article class="sec" id="browser">
+          <h2><span class="s">07</span>Your browser</h2>
+          <p>The app saves a few settings in your browser's local storage: which wallet you used last, whether the Ask Mirai panel and the Get started list are open, and lab drafts. They stay on your device and you can clear them at any time.</p>
+        </article>
+
+        <article class="sec" id="others">
+          <h2><span class="s">08</span>Other services</h2>
+          <p>Your wallet talks to its own RPC provider, which sees the addresses it reads. Our server reads the chain through Robinhood Chain RPC providers, including Alchemy. Links to Blockscout, X, Telegram, GitHub and npm take you to services with their own policies.</p>
+        </article>
+
+        <article class="sec" id="rights">
+          <h2><span class="s">09</span>Changes and removal</h2>
+          <p>You can change your profile or agent picture by signing a new one. To have a profile, picture or line request removed, write to us from the context of that wallet (for example, include a signed message) and we will take it down. We also remove names and pictures that impersonate someone, attack people or break the law. MIRAI is not meant for anyone under 18. If this policy changes, the date at the top changes with it.</p>
+        </article>
+
+        <article class="sec" id="contact">
+          <h2><span class="s">10</span>Contact</h2>
+          <p>Email <a class="link" href="mailto:support@miraifi.family">support@miraifi.family</a>, or ask in the Telegram group at <a class="link" href="https://t.me/miraiFi" target="_blank" rel="noopener">t.me/miraiFi</a>. See also the <a class="link" href="/terms">terms of use</a>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

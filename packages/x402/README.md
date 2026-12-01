@@ -174,9 +174,9 @@ answers 503 `settlement_unavailable`.
 import { X402_TOOLS, callX402Tool } from "@miraifi/x402/mcp-tools";
 ```
 
-- `find_sellers { query?, max_price?, method?, limit? }`: endpoints from MIRAI's seller directory (`/api/sellers`):
+- `find_sellers { query?, max_price?, http_verb?, limit? }`: endpoints from MIRAI's seller directory (`/api/sellers`):
   named by public x402 lists, their 402 read every hour without paying, kept when they take exact USDG on 4663.
-- `pay_brief { url, method?, payer?, agent? }`: reads one URL's 402 without paying and returns the price, payTo,
+- `pay_brief { url, http_verb?, payer?, agent? }`: reads one URL's 402 without paying and returns the price, payTo,
   the payer's balance and shortfall, whether the agent's line covers it, and the code to pay it.
 
 Both are read-only. Text written by sellers comes back fenced as `<data>…</data>`.

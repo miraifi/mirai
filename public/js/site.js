@@ -122,7 +122,7 @@ function footer() {
         <nav class="ftr-links"><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a>${S.github ? `<a href="${esc(S.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
         ${caChip()}
       </div>
-      <div class="ftr-base"><span>Independent project, not affiliated with Robinhood.</span><span class="mono" id="ftrBlock"></span></div>
+      <div class="ftr-base"><span>Independent project, not affiliated with Robinhood. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span><span class="mono" id="ftrBlock"></span></div>
     </div>`;
   document.body.append(el);
 }
