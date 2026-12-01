@@ -3,7 +3,7 @@
   "name": "io.github.miraifi/mirai",
   "title": "MIRAI",
   "description": "Credit records, MIRAI Score and loan quotes for ERC-8004 AI agents on Robinhood Chain.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "websiteUrl": "https://miraifi.family",
   "repository": {
     "url": "https://github.com/miraifi/mirai",
@@ -20,7 +20,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@miraifi/mcp",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "MIRAI_API", "description": "MIRAI API base URL (default https://miraifi.family)", "isRequired": false, "isSecret": false, "format": "string" },

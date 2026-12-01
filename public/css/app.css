@@ -704,3 +704,14 @@ a.go-row:hover { background: rgba(255, 255, 255, .015); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Soft page changes between the site and the app (same rules as site.css) */
+@view-transition { navigation: auto; types: page; }
+html { background: #0b0b0c; }
+@keyframes mirai-vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes mirai-vt-in { from { opacity: 0; transform: translateY(10px); } }
+html:active-view-transition-type(page)::view-transition-old(root) { animation: 200ms cubic-bezier(.4, 0, .2, 1) both mirai-vt-out; }
+html:active-view-transition-type(page)::view-transition-new(root) { animation: 340ms cubic-bezier(.2, 0, 0, 1) 40ms both mirai-vt-in; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

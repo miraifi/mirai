@@ -406,3 +406,14 @@ h1, h2, h3, .fl-title, .hero-title { font-family: var(--f-display); font-weight:
 .hdr.hdr-simple::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, rgba(241, 240, 236, .5) 0%, rgba(207, 233, 210, .35) 45%, rgba(159, 214, 166, .6) 100%); box-shadow: 0 0 10px rgba(159, 214, 166, .18); pointer-events: none; }
 .ftr-base a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 .ftr-base a:hover { color: var(--ink); }
+
+/* Soft page changes: same-origin navigations cross-fade instead of flashing (Chrome 126+, Safari 18.2+; others navigate normally) */
+@view-transition { navigation: auto; types: page; }
+html { background: var(--bg, #0b0b0c); }
+@keyframes mirai-vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes mirai-vt-in { from { opacity: 0; transform: translateY(10px); } }
+html:active-view-transition-type(page)::view-transition-old(root) { animation: 200ms cubic-bezier(.4, 0, .2, 1) both mirai-vt-out; }
+html:active-view-transition-type(page)::view-transition-new(root) { animation: 340ms cubic-bezier(.2, 0, 0, 1) 40ms both mirai-vt-in; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

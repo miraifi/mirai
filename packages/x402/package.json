@@ -1,6 +1,6 @@
 {
   "name": "@miraifi/x402",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "x402 payments in USDG on Robinhood Chain: a payer with spending caps that can borrow the shortfall from a MIRAI credit line, and a paywall for sellers that settles through a facilitator.",
   "type": "module",
   "main": "./index.mjs",
