@@ -43,6 +43,20 @@ h1 { font: 500 46px/1.06 Inter, sans-serif; letter-spacing: -.02em; margin: 34px
 .pill:hover { border-color: #3a3a40; }
 .ca { margin-top: 18px; display: inline-flex; gap: 10px; align-items: center; font: 500 12.5px/1 "Plex Mono", ui-monospace, monospace; color: var(--dim); }
 .ca b { color: var(--brass); font-weight: 500; letter-spacing: .06em; }
+.ca.set { display: flex; max-width: 100%; padding: 8px 8px 8px 14px; border: 1px solid #2a2a2e; border-radius: 12px; background: #131315; color: var(--ink); font-size: 13.5px; }
+.ca.set .addr { flex: 1; min-width: 0; letter-spacing: .01em; user-select: all; white-space: nowrap; }
+.ca.set button { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid #2a2a2e; background: transparent; color: var(--mute); cursor: pointer; transition: color .15s, border-color .15s; }
+.ca.set button:hover { color: var(--ink); border-color: #3a3a40; }
+.ca.set button.ok { color: var(--live); border-color: rgba(159, 214, 166, .5); }
+@media (max-width: 520px) { .ca.set { font-size: clamp(9.5px, 2.75vw, 13px); padding-left: 11px; gap: 8px; } }
+@media (max-width: 359px) {
+  .tower { grid-template-columns: 132px minmax(0, 1fr); }
+  .city3d { width: 132px; height: 200px; }
+  .tower ol { gap: 14px; }
+  .tower li { font-size: 13.5px; gap: 10px; min-width: 0; }
+  .tower li span { display: none; }
+}
+@media (max-width: 370px) { .ca.set { font-size: 11px; line-height: 1.35; } .ca.set .addr { white-space: normal; word-break: break-all; } }
 h2 { font: 500 23px/1.2 Inter, sans-serif; letter-spacing: -.01em; margin: 56px 0 18px; }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .card { display: flex; gap: 14px; align-items: center; padding: 17px 16px; background: var(--card); border-radius: 12px; min-height: 66px; font-size: 14.5px; line-height: 1.38; }

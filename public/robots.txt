@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /x402/verify
+Disallow: /x402/settle
+
+Sitemap: https://miraifi.family/sitemap.xml

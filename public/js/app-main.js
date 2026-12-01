@@ -66,14 +66,114 @@ function chainPill(s) {
 }
 chainPill(null);
 document.addEventListener("mirai:status", (e) => chainPill(e.detail));
+// the wallet's public profile (server/names.mjs): a name and a picture (a MIRAI cat or the owner's own image), set
+// with one free signature; a wallet with no profile shows the MIRAI cat its address picks
+const profiles = new Map();
+const autoPic = (a) => `/img/avatars/mira-${String((parseInt(a.toLowerCase().slice(2, 10), 16) % 12) + 1).padStart(2, "0")}.png`;
+const small = (u) => (/^\/img\/avatars\/mira-\d\d\.png$/.test(u) ? u.replace(/\.png$/, "-128.png") : u);
+const picImg = (u, size) => `<img class="av-pic" src="${esc(small(u))}" alt="" width="${size}" height="${size}">`;
+function profileFor(addr) {
+  const a = addr.toLowerCase();
+  if (!profiles.has(a)) profiles.set(a, M.api(`/api/names?address=${a}`).catch(() => ({ name: null, picture: autoPic(a), pictureKind: "auto" })));
+  return profiles.get(a);
+}
 function walletBox() {
   const box = $("#walletBox");
   if (!wallet.connected) { box.innerHTML = `<button class="btn primary sm" type="button" id="connect">Connect wallet</button>`; $("#connect").onclick = () => wallet.connect().catch(() => {}); return; }
-  box.innerHTML = `<button class="app-addr" type="button" id="addrBtn" aria-haspopup="true" aria-expanded="false">${g.avatar(parseInt(wallet.address.slice(2, 8), 16) % 997, "W", 22)}<span class="mono">${fmt.short(wallet.address)}</span></button><div class="app-menu" id="addrMenu" hidden><span class="note">${esc(wallet.name || "Wallet")} · ${esc(S.chainName)}</span><button type="button" data-copy="${esc(wallet.address)}">Copy address</button><button type="button" id="disc">Disconnect</button></div>`;
+  const addr = wallet.address;
+  box.innerHTML = `<button class="app-addr" type="button" id="addrBtn" aria-haspopup="true" aria-expanded="false"><span id="addrPic">${picImg(autoPic(addr), 22)}</span><span class="mono" id="addrLabel">${fmt.short(addr)}</span></button><div class="app-menu" id="addrMenu" hidden><span class="note" id="addrNote">${esc(wallet.name || "Wallet")} · ${esc(S.chainName)}</span><button type="button" id="nameBtn">Name and picture</button><button type="button" data-copy="${esc(addr)}">Copy address</button><button type="button" id="disc">Disconnect</button></div>`;
   $("#addrBtn").onclick = () => { const m = $("#addrMenu"); m.hidden = !m.hidden; $("#addrBtn").setAttribute("aria-expanded", String(!m.hidden)); };
   $("#disc").onclick = () => wallet.disconnect();
+  $("#nameBtn").onclick = () => { $("#addrMenu").hidden = true; editProfile(); };
+  profileFor(addr).then((p) => {
+    if (wallet.address !== addr || !p) return;
+    $("#addrPic").innerHTML = picImg(p.picture || autoPic(addr), 22);
+    if (p.name) { $("#addrLabel").textContent = p.name; $("#addrLabel").classList.remove("mono"); $("#addrNote").textContent = `${fmt.short(addr)} · ${S.chainName}`; }
+  });
 }
 walletBox();
+
+const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const toDataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("Couldn't read the picture.")); r.readAsDataURL(blob); });
+/** The picked file, cropped to its centre square and shrunk to 256×256 (WebP, else JPEG), under 150 KB. */
+async function squarePic(file) {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error("Pick a PNG, JPEG or WebP picture.");
+  if (file.size > 15_000_000) throw new Error("That file is over 15 MB.");
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error("That picture couldn't be opened."); });
+  const s = Math.min(bmp.width, bmp.height), c = document.createElement("canvas"); c.width = c.height = 256;
+  c.getContext("2d").drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 256, 256);
+  for (const [type, q] of [["image/webp", 0.88], ["image/webp", 0.7], ["image/jpeg", 0.85], ["image/jpeg", 0.65]]) {
+    const b = await new Promise((ok) => c.toBlob(ok, type, q));
+    if (b && b.type === type && b.size <= 150_000) return b;
+  }
+  throw new Error("That picture is too big even after shrinking.");
+}
+
+async function editProfile() {
+  const addr = wallet.address, cur = (await profileFor(addr)) || {};
+  const curName = cur.name || "", curDefault = cur.pictureKind === "default" ? Number(/mira-(\d\d)/.exec(cur.picture || "")?.[1]) : 0;
+  const st = { kind: cur.pictureKind || "auto", id: curDefault, blob: null, url: cur.picture || autoPic(addr), changed: false };
+  const cats = Array.from({ length: 12 }, (_, i) => i + 1);
+  const m = M.modal(`<h3>Your wallet profile</h3>
+    <p class="note">A public name and picture for ${esc(fmt.short(addr))}, shown in the MIRAI app instead of the address.</p>
+    <div class="prof-pv"><span id="pvPic">${picImg(st.url, 56)}</span><div><b id="pvName">${esc(curName || fmt.short(addr))}</b><span class="mono">${esc(fmt.short(addr))}</span></div></div>
+    <div class="field"><label for="wName">Name <span class="muted">(optional)</span></label><input class="input" id="wName" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(curName)}" placeholder="e.g. mira.builder"></div>
+    <p class="hint" id="wHint">3 to 20 letters, numbers, dot, dash or underscore.</p>
+    <div class="field"><label>Picture</label><div class="pic-grid" id="wPics">${cats.map((n) => `<button type="button" data-cat="${n}" aria-pressed="${st.kind === "default" && st.id === n}" title="MIRAI cat ${n}">${picImg(`/img/avatars/mira-${String(n).padStart(2, "0")}.png`, 44)}</button>`).join("")}<button type="button" class="pic-up" id="wUp" aria-pressed="${st.kind === "upload"}" title="Upload your own"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 13V4M6.5 7.5 10 4l3.5 3.5M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button></div>
+      <input type="file" id="wFile" accept="image/png,image/jpeg,image/webp" hidden></div>
+    <p class="hint" id="wPicHint">Pick a MIRAI cat or upload your own picture (PNG, JPEG or WebP; it is cropped to a square). With none picked, your address picks a cat.</p>
+    <p class="note">Free: one signature in your wallet, no gas, no funds move. Names that could pass for MIRAI, its team or an address are reserved.</p>
+    <div class="input-row" style="flex-wrap:wrap"><button class="btn primary" type="button" id="wSave" disabled>Sign and save</button>${curName || cur.pictureKind === "default" || cur.pictureKind === "upload" ? `<button class="btn ghost" type="button" id="wClear">Remove profile</button>` : ""}<button class="btn ghost" type="button" id="wCancel">Cancel</button></div>`);
+  const root = m, close = () => m.remove();
+  const inp = $("#wName", root), hint = $("#wHint", root), save = $("#wSave", root), picHint = $("#wPicHint", root);
+  let nameOk = true, seq = 0, timer = null;
+  const ready = () => { save.disabled = !(nameOk && (st.changed || inp.value.trim() !== curName)); };
+  const preview = () => { $("#pvPic", root).innerHTML = picImg(st.url, 56); $("#pvName", root).textContent = inp.value.trim() || fmt.short(addr); };
+  inp.oninput = () => {
+    const v = inp.value.trim(); clearTimeout(timer); preview();
+    if (!v || v === curName) { nameOk = true; hint.textContent = "3 to 20 letters, numbers, dot, dash or underscore."; return ready(); }
+    nameOk = false; ready(); const my = ++seq;
+    timer = setTimeout(async () => {
+      const j = await M.api(`/api/names?name=${encodeURIComponent(v)}`).catch(() => null);
+      if (my !== seq) return;
+      if (!j) { hint.textContent = "Can't check the name right now."; return; }
+      nameOk = !!j.ok; hint.textContent = j.ok ? `${v} is free.` : (j.reason || "That name can't be used.").replace(/^./, (c) => c.toUpperCase()) + "."; ready();
+    }, 350);
+  };
+  const press = (el) => root.querySelectorAll("#wPics button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+  root.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { const n = Number(b.dataset.cat); Object.assign(st, { kind: "default", id: n, blob: null, url: `/img/avatars/mira-${String(n).padStart(2, "0")}.png`, changed: true }); press(b); preview(); ready(); }));
+  $("#wUp", root).onclick = () => $("#wFile", root).click();
+  $("#wFile", root).onchange = async (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    try { const blob = await squarePic(f); Object.assign(st, { kind: "upload", id: 0, blob, url: URL.createObjectURL(blob), changed: true }); press($("#wUp", root)); picHint.textContent = `Your picture, ${Math.round(blob.size / 1024)} KB.`; preview(); ready(); }
+    catch (err) { picHint.textContent = err.message; }
+  };
+  const sign = async (name, clear = false) => {
+    save.disabled = true; hint.textContent = "Confirm the signature in your wallet…";
+    try {
+      let picture = "", image;
+      if (!clear) {
+        let blob = st.blob;
+        if (st.kind === "upload" && !blob) blob = await fetch(cur.picture).then((r) => (r.ok ? r.blob() : null));   // keep the current own picture
+        if (st.kind === "upload" && blob) { picture = `upload:${hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))}`; image = await toDataUrl(blob); }
+        else if (st.kind === "default" && st.id) picture = `default:${st.id}`;
+      }
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const { message } = await M.api(`/api/names/message?${new URLSearchParams({ address: addr, name, picture, issuedAt: String(issuedAt) })}`);
+      const signature = await (await g.connect()).signMessage(message);
+      const r = await fetch("/api/names", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: addr, name, picture, ...(image ? { image } : {}), issuedAt, signature }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `It failed (${r.status}).`);
+      profiles.set(addr.toLowerCase(), Promise.resolve(j));
+      close(); M.toast(clear ? "Profile removed." : "Profile saved."); walletBox();
+    } catch (e) { const w = await g.why(e); hint.textContent = w.text; ready(); }
+  };
+  save.onclick = () => sign(inp.value.trim());
+  $("#wClear", root)?.addEventListener("click", () => sign("", true));
+  $("#wCancel", root).onclick = close;
+  m.addEventListener("click", (e) => { if (e.target === m) close(); });
+  inp.focus();
+}
 
 // ── panel (an agent record, a work request…) opens beside the section, not on a new page
 function openPanel(title, html) { $("#panelTitle").textContent = title; $("#panelBody").innerHTML = html; $("#panel").hidden = false; document.body.classList.add("panel-open"); return $("#panelBody"); }

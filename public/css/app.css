@@ -103,7 +103,7 @@ select.input { padding-right: 28px; }
 .app { min-height: 100vh; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
 .app-side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 18px 14px; background: #0e0e10; border-right: 1px solid var(--line); overflow-y: auto; z-index: 40; }
 .app-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 10px; }
-.app-brand img { width: 30px; height: 30px; }
+.app-brand img { height: 30px; width: auto; display: block; object-fit: contain; }
 .app-brand b { font: 700 19px/1 "Chakra Petch", var(--f-body); letter-spacing: .04em; }
 .app-nav { display: grid; gap: 2px; }
 .app-nav a { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 9px; color: var(--muted); font-size: 14px; }
@@ -198,3 +198,18 @@ select.input { padding-right: 28px; }
   .action-box, .acard { padding: 16px; }
   .app-addr .mono { display: none; }
 }
+
+/* wallet profile: picture in the chip, the profile modal's preview and picture grid */
+.av-pic { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; flex: none; background: #151517; }
+.prof-pv { display: flex; align-items: center; gap: 12px; margin: 6px 0 14px; padding: 10px 12px; border: 1px solid var(--line, #232327); border-radius: 12px; }
+.prof-pv .av-pic { width: 56px; height: 56px; }
+.prof-pv b { display: block; font-size: 15px; }
+.prof-pv span.mono { color: var(--mute, #9a9993); font-size: 12.5px; }
+.pic-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 6px; }
+.pic-grid button { aspect-ratio: 1; padding: 0; border-radius: 50%; border: 2px solid transparent; background: none; cursor: pointer; overflow: hidden; display: grid; place-items: center; transition: border-color .15s, transform .15s; }
+.pic-grid button .av-pic { width: 100%; height: 100%; }
+.pic-grid button:hover { transform: translateY(-1px); }
+.pic-grid button[aria-pressed="true"] { border-color: var(--live, #9fd6a6); }
+.pic-grid .pic-up { border: 1px dashed #3a3a40; color: var(--mute, #9a9993); }
+.pic-grid .pic-up[aria-pressed="true"] { border: 2px solid var(--live, #9fd6a6); color: var(--live, #9fd6a6); }
+@media (max-width: 520px) { .pic-grid { grid-template-columns: repeat(5, 1fr); } }

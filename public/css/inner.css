@@ -160,6 +160,8 @@
 
 /* agent page */
 .agent-head { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; }
+.agent-head > div { min-width: 0; }
+.agent-head .hint .mono { word-break: break-all; }
 .agent-av { width: 96px; height: 96px; display: grid; place-items: center; font: 700 36px var(--f-pixel); color: var(--accent-ink); }
 .score-big { text-align: right; }
 .score-big b { display: block; font: 800 64px/1 var(--f-num); letter-spacing: -.04em; color: var(--accent); }

@@ -23,12 +23,12 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${desc}">
   <meta property="og:url" content="https://miraifi.family${f === "index.html" ? "/" : "/" + f.replace(/\.html$/, "")}">
-  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@MiraiFi">
-  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=2">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=3">
   <meta name="theme-color" content="#0b0b0c">
   <script>document.documentElement.dataset.theme="dark"</script>
   <link rel="icon" href="/favicon.ico" sizes="any">

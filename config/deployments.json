@@ -11,17 +11,17 @@
     "seatVault": "0xBC27dE7eBff0D912049c98725a7d5169b1d2080e",
     "fromBlock": 114065398,
     "v2": {
-      "autoRepay": "",
-      "lineKey": "",
-      "agentLease": "",
-      "incomeRouter": "",
+      "autoRepay": "0xF525142725C29b62E26a0Bee9B7EC1449c0F5308",
+      "lineKey": "0xBcb61173F04bCa5bafa95559C478Ed9b11105B54",
+      "agentLease": "0x961c777C1F32530b997d0C92DE5489ec6BF87641",
+      "incomeRouter": "0xcEc17FE842A6840edFf9b9437ee0492143cddE91",
       "ethosLane": "",
       "tokenSeatVault": "",
       "poolSteward": "",
       "revenueRouter": "",
       "buyAndBack": "",
       "timelock": "",
-      "fromBlock": 0
+      "fromBlock": 126585904
     }
   }
 }

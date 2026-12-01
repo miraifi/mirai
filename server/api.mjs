@@ -9,11 +9,24 @@ import { initStocks, stocks } from "./stocks.mjs";
 import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds } from "./pool.mjs";
 import { handleInvite, initInvite } from "./invite.mjs";
 import { initKeeper, keeperStatus } from "./keeper.mjs";
-import { initRecords, handleRecords } from "./records.mjs";
+import { initRecords, handleRecords, scoreOf } from "./records.mjs";
 import { handleV2 } from "./v2config.mjs";
+import { initNames, handleNames } from "./names.mjs";
 import { initDrip, handleDrip } from "./drip/index.mjs";
 import { initX402, handleX402 } from "./x402/index.mjs";
 import { initWork, handleWork } from "./work/index.mjs";
+
+// Lists and pages show the MIRAI Score (the public, recomputable one at /api/score); the lens contract's own number
+// stays beside it as onchainScore. Sorting by "score" follows the MIRAI Score.
+function withMirai(a) {
+  let m = null; try { m = scoreOf(a.id); } catch {}
+  return { ...a, onchainScore: a.score ?? 0, score: m?.score ?? 0, floor: m?.floor || "lot" };
+}
+function miraiList(list, sort) {
+  const out = list.map(withMirai);
+  if ((sort || "score") === "score") out.sort((x, y) => (y.score || 0) - (x.score || 0) || (y.repaid || 0) - (x.repaid || 0));
+  return out;
+}
 
 let ROOT = "";
 const head = { block: 0, at: 0 };
@@ -34,6 +47,7 @@ export async function initApi({ dataDir, root }) {
   await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
   await initWork(dataDir);   // the work board (M7)
+  await initNames(dataDir);  // wallet display names (one free signature)
 }
 
 const hits = new Map();
@@ -81,7 +95,7 @@ export async function handleApi(req, res, url) {
       return true;
     }
     if (p === "/api/agents") {
-      const all = poolAgents({ filter: q.get("filter") || "all", q: q.get("q") || "", sort: q.get("sort") || "score" });
+      const all = miraiList(poolAgents({ filter: q.get("filter") || "all", q: q.get("q") || "", sort: q.get("sort") || "score" }), q.get("sort"));
       const off = int(q.get("offset"), 0), lim = int(q.get("limit"), 100, 1, 500);
       send(res, 200, { total: all.length, items: all.slice(off, off + lim) });
       return true;
@@ -91,14 +105,15 @@ export async function handleApi(req, res, url) {
       const id = +m[1];
       const v = agentView(id);
       if (!v.owner && !v.inPool) { send(res, 200, { id, unknown: true }); return true; }
-      send(res, 200, { ...v, activity: feed(400).filter((e) => e.agent === id || e.sponsor === id).slice(0, 40) });
+      let mirai = null; try { mirai = v.inPool ? scoreOf(id) : null; } catch {}
+      send(res, 200, { ...v, mirai, activity: feed(400).filter((e) => e.agent === id || e.sponsor === id).slice(0, 40) });
       return true;
     }
     if (p === "/api/check") {
       const raw = q.get("agent"); const id = int(raw, -1, 0);
       const v = raw != null && id >= 0 ? agentView(id) : null;
       if (!v || (!v.owner && !v.inPool)) { send(res, 404, { error: "unknown agent", agent: id }); return true; }
-      send(res, 200, { agent: id, name: v.name, owner: v.owner, inPool: v.inPool, score: v.score ?? 0, tier: v.tier ?? "unproven", loansRepaid: v.repaidN ?? 0, repaidUsdg: v.repaid ?? 0, late: v.late ?? 0, defaulted: Boolean(v.defaulted), line: v.line ?? 0, owed: v.out ?? 0, source: v.source ?? "none", block: poolState().block, chainId: c.chainId });
+      send(res, 200, { agent: id, name: v.name, owner: v.owner, inPool: v.inPool, score: v.score ?? 0, tier: v.tier ?? "unproven", miraiScore: (() => { try { return v.inPool ? scoreOf(id).score : 0; } catch { return 0; } })(), floor: (() => { try { return v.inPool ? scoreOf(id).floor : "lot"; } catch { return "lot"; } })(), loansRepaid: v.repaidN ?? 0, repaidUsdg: v.repaid ?? 0, late: v.late ?? 0, defaulted: Boolean(v.defaulted), line: v.line ?? 0, owed: v.out ?? 0, source: v.source ?? "none", block: poolState().block, chainId: c.chainId });
       return true;
     }
     if (p === "/api/activity") { send(res, 200, { deployed: c.deployed, items: feed(int(q.get("limit"), 20, 1, 200), q.get("kind") || "") }); return true; }
@@ -114,12 +129,12 @@ export async function handleApi(req, res, url) {
       const addr = getAddress(a);
       const reg = ownedBy(addr).map((x) => agentView(x.id));
       const extra = knownAgentIds().filter((id) => !reg.some((r) => r.id === id) && (agentInfo(id)?.owner || "").toLowerCase() === addr.toLowerCase()).map(agentView);
-      send(res, 200, { addr, items: [...reg, ...extra] });
+      send(res, 200, { addr, items: [...reg, ...extra].map((a) => (a.inPool ? withMirai(a) : a)) });
       return true;
     }
     if (p === "/api/devlog") { const j = JSON.parse(await readFile(join(ROOT, "data", "devlog.json"), "utf8").catch(() => "[]")); send(res, 200, { items: j }); return true; }
     if (p === "/api/board") {
-      const list = poolAgents({ sort: q.get("sort") || "score" });
+      const list = miraiList(poolAgents({ sort: q.get("sort") || "score" }), q.get("sort"));
       const off = int(q.get("offset"), 0), lim = int(q.get("limit"), 50, 1, 200);
       send(res, 200, { chainId: c.chainId, block: poolState().block, totals: poolState().totals, tiers: tiers(list), sources: sources(list), registry: registryStats(), activity: feed(20), total: list.length, offset: off, agents: list.slice(off, off + lim) });
       return true;
@@ -129,6 +144,7 @@ export async function handleApi(req, res, url) {
     if (await handleV2(req, res, url, send)) return true;
     if (await handleDrip(req, res, url, send)) return true;
     if (await handleWork(req, res, url, send)) return true;
+    if (await handleNames(req, res, url, send)) return true;
     send(res, 404, { error: "not found" });
   } catch (e) {
     console.error("[api]", p, e);

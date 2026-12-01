@@ -49,10 +49,15 @@ test("reads the v2 block; a missing or bad address is empty", () => {
   assert.equal(p.ethosLane, LANE);
 });
 
-test("mainnet today: no v2 block, every feature not live", () => {
+test("mainnet today: Phase 1 contracts live, Phase 2 still empty", () => {
   process.env.CHAIN_ID = "4663"; v2Reset();
   const p = v2Public();
-  for (const k of V2_KEYS) assert.equal(p[k], "", k);
+  const PHASE1 = ["autoRepay", "lineKey", "agentLease", "incomeRouter"];
+  for (const k of V2_KEYS) {
+    if (PHASE1.includes(k)) assert.match(p[k], /^0x[0-9a-fA-F]{40}$/, k);
+    else assert.equal(p[k], "", k);
+  }
+  assert.ok(p.fromBlock > 0);
 });
 
 test("GET /api/ethos/attest describes the route and says it is not open", async () => {

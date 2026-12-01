@@ -80,6 +80,10 @@ export async function why(e) {
   if (!name) { const d = revertData(e); if (d) { try { const p = (await errors()).parseError(d); if (p) { name = p.name; args = p.args; } } catch {} } }
   if (name && WORDS[name]) { try { return { text: WORDS[name](args), name }; } catch {} }
   if (name) return { text: `The contract refused it (${name}).`, name };
+  // the wallet's own RPC did not answer (an ISP blocking the chain's RPC, a dead endpoint): say how to fix it
+  const raw = `${e?.shortMessage || ""} ${e?.message || ""} ${e?.info?.error?.message || ""}`;
+  if (!/revert/i.test(raw) && /could not coalesce|internal json-rpc|failed to fetch|network error|networkerror|request timed out|timeout|missing response|bad gateway|rpc endpoint|ERR_NAME|ENOTFOUND|-32603|-32002/i.test(raw))
+    return { text: `Your wallet could not reach ${S.chainName}. In the wallet, edit the ${S.chainName} network and set its RPC URL to ${S.walletRpc || "https://robinhood-rpc.publicnode.com"}, then try again. Nothing was sent.` };
   const r = String(e?.shortMessage || e?.reason || e?.message || "It failed").replace(/^execution reverted:?\s*/i, "");
   return { text: r.length > 220 ? r.slice(0, 220) + "…" : r };
 }
