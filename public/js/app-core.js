@@ -19,19 +19,35 @@ export async function api(path, opt) {
   if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; try { e.body = await r.json(); } catch {} throw e; }
   return r.json();
 }
+const INFO = '<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M10 9v4.5M10 6.5v.1"/></svg>';
 export function toast(msg) {
   let t = $(".toast");
-  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
-  t.textContent = msg; t.classList.add("show");
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); t.innerHTML = INFO + "<span></span>"; document.body.append(t); }
+  t.querySelector("span").textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), Math.max(2600, Math.min(6000, String(msg).length * 55)));
 }
 export async function copy(text, label = "Copied") { try { await navigator.clipboard.writeText(text); toast(label); } catch { toast("Copy failed: select it by hand"); } }
 export function modal(html) {
   const m = document.createElement("div");
   m.className = "modal open";
   m.innerHTML = `<div class="modal-box" role="dialog" aria-modal="true">${html}</div>`;
+  const opener = document.activeElement;
   document.body.append(m);
-  m.addEventListener("keydown", (e) => { if (e.key === "Escape") m.remove(); });
+  m.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { m.remove(); return; }
+    if (e.key !== "Tab") return;   // keep the focus inside the dialog
+    const f = [...m.querySelectorAll("button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, a[href]")].filter((x) => x.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  // back to where the person was once the dialog goes, whoever removes it
+  new MutationObserver((_, o) => { if (!m.isConnected) { o.disconnect(); if (opener?.isConnected && !document.querySelector(".modal")) opener.focus?.(); } }).observe(document.body, { childList: true });
+  const G = window.gsap;
+  if (G && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    G.fromTo(m, { opacity: 0 }, { opacity: 1, duration: .4, ease: "power2.out" });
+    G.fromTo(m.firstElementChild, { opacity: 0, scale: .94, y: 14, filter: "blur(8px)" }, { opacity: 1, scale: 1, y: 0, filter: "blur(0px)", duration: .6, ease: "expo.out", clearProps: "filter,transform" });
+  }
   setTimeout(() => m.querySelector("button")?.focus(), 30);
   return m;
 }

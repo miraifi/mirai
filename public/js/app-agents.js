@@ -35,7 +35,7 @@ export async function open(ctx, id) {
   ]);
   if (!rec) {
     let v = null; try { v = await api(`/api/agent/${id}`); } catch {}
-    body.innerHTML = v && !v.unknown ? `<div class="ag">${g.avatar(id, v.name)}<span><b>${esc(v.name || "agent-" + id)}</b><small>#${id} · owner ${fmt.short(v.owner)}</small></span></div><p class="note">An ERC-8004 agent with no MIRAI record yet.</p>${v.description ? `<p class="note">${esc(v.description)}</p>` : ""}` : `<p class="note">No agent #${id} in the registry.</p>`;
+    body.innerHTML = v && !v.unknown ? `<div class="ag">${g.avatar(id, v.name, 48)}<span><b>${esc(v.name || "agent-" + id)}</b><small>#${id} · owner ${fmt.short(v.owner)}</small></span></div><p class="note">An ERC-8004 agent with no MIRAI record yet.</p>${v.description ? `<p class="note">${esc(v.description)}</p>` : ""}` : `<p class="note">No agent #${id} in the registry.</p>`;
     return;
   }
   const own = g.same(rec.owner, M.wallet.address);
@@ -43,13 +43,13 @@ export async function open(ctx, id) {
   const open_ = loans.filter((l) => l.status === "open").sort((a, b) => a.dueAt - b.dueAt);
   const done = loans.filter((l) => l.status !== "open").slice(0, 8);
   const lst = lease?.items?.[0];
-  body.innerHTML = `<div class="ag">${g.avatar(id, rec.name)}<span><b>${esc(rec.name || "agent-" + id)}</b><small>#${id} · owner ${fmt.short(rec.owner)}${own ? " (you)" : ""}</small></span></div>
+  body.innerHTML = `<div class="ag">${g.avatar(id, rec.name, 48)}<span><b>${esc(rec.name || "agent-" + id)}</b><small>#${id} · owner ${fmt.short(rec.owner)}${own ? " (you)" : ""}</small></span></div>
     ${desk.scoreBlock({ ...rec, agent: id })}
     <dl class="kv"><dt>Line</dt><dd>${rec.line ? U(rec.line) : "—"}</dd><dt>Owed now</dt><dd>${U(rec.owed)}</dd><dt>Free</dt><dd>${U(rec.available)}</dd><dt>Backer</dt><dd>${rec.backer ? `${esc(rec.backer.name || "#" + rec.backer.id)} (${esc(rec.backer.kind)})` : "—"}</dd>${hub ? `<dt>Paid jobs, 30 days</dt><dd>${fmt.num(hub.paidJobs30 || 0)}</dd>` : ""}</dl>
     ${rec.backer?.hookNote ? `<p class="hint">${esc(rec.backer.hookNote)}</p>` : ""}
     ${open_.length ? `<span class="k">Open loans</span><div class="go-rows">${open_.map((l) => `<div class="go-row"><div><span class="mono">#${l.id} · ${U(l.principal)} + ${U(l.fee)} fee</span><small>${l.overdue ? `overdue · grace ends ${g.when(l.graceEndsAt)} (${g.rel(l.graceEndsAt)})` : `due ${g.when(l.dueAt)} (${g.rel(l.dueAt)})`}</small></div></div>`).join("")}</div>` : ""}
     ${done.length ? `<span class="k">Recent loans</span><div class="go-rows">${done.map((l) => `<div class="go-row"><div><span class="mono">#${l.id} · ${U(l.principal)}</span><small>${esc(l.status)}${l.late ? ", late" : ""} · ${l.repaidAt ? g.when(l.repaidAt) : g.when(l.dueAt)}</small></div></div>`).join("")}</div>` : ""}
     ${lst ? `<p class="go-ok">${lst.lease ? `Rented until ${g.when(lst.lease.end)}.` : `Offered for rent at ${U(lst.listing.dayPrice)} a day, ${lst.listing.minDays} to ${lst.listing.maxDays} days.`} <a class="link" href="#settings/lease">Lease</a></p>` : ""}
-    <div class="input-row" style="flex-wrap:wrap">${own ? `<a class="btn sm primary" href="#overview">On your Overview</a>` : ""}<a class="btn sm ghost" href="/api/agent-record?agent=${id}" target="_blank" rel="noopener">Raw record (API)</a></div>
+    <div class="input-row" style="flex-wrap:wrap">${own ? `<a class="btn sm primary" href="#overview">On your Overview</a><button class="btn sm" type="button" data-agent-pic="${id}">Change picture</button>` : ""}<a class="btn sm ghost" href="/api/agent-record?agent=${id}" target="_blank" rel="noopener">Raw record (API)</a></div>
     <p class="hint">Read from ${esc(S.chainName)} through MIRAI's index at block ${fmt.num(rec.asOf?.block || 0)}. Not an endorsement.</p>`;
 }

@@ -21,11 +21,13 @@ const RULE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,18}[A-Za-z0-9]$/;
 // anything that could pass for MIRAI, its team or its contracts, or for an address
 const RESERVED = /mirai|admin|official|support|moderat|^mods?$|team|staff|founder|^devs?$|developer|treasury|robinhood|security|airdrop|claim|helpdesk|^help$|^owner$|^system$|^bot$|telegram|^null$|^undefined$|^0x[0-9a-f]/i;
 
-let FILE = "", PICS = "", db = { byAddr: {}, byName: {} }, chain = Promise.resolve();
-export async function initNames(dataDir) {
+let FILE = "", PICS = "", db = { byAddr: {}, byName: {}, agents: {} }, chain = Promise.resolve(), ownerOf = () => "";
+/** ownerOf(agentId) -> the agent's owner address from the registry cache (for agent pictures). */
+export async function initNames(dataDir, opts = {}) {
   FILE = join(dataDir, "wallet-names.json"); PICS = join(dataDir, "avatars");
+  if (typeof opts.ownerOf === "function") ownerOf = opts.ownerOf;
   await mkdir(PICS, { recursive: true, mode: 0o700 }).catch(() => {});
-  try { const j = JSON.parse(await readFile(FILE, "utf8")); if (j?.byAddr && j?.byName) db = j; } catch {}
+  try { const j = JSON.parse(await readFile(FILE, "utf8")); if (j?.byAddr && j?.byName) db = { agents: {}, ...j }; } catch {}
 }
 const save = () => (chain = chain.then(async () => { if (!FILE) return; await writeFile(FILE + ".tmp", JSON.stringify(db), { mode: 0o600 }); await rename(FILE + ".tmp", FILE); }).catch((e) => console.warn("[names]", e.message)));
 
@@ -39,6 +41,17 @@ const pictureOk = (p) => p === "" || /^default:([1-9]|1[0-2])$/.test(p) || /^upl
 export function nameMessage({ address, name, picture = "", issuedAt }) {
   const pic = !picture ? "none" : picture.startsWith("default:") ? `MIRAI cat ${picture.slice(8)}` : `my own image, sha256 ${picture.slice(7)}`;
   return `MIRAI wallet profile\nAddress: ${String(address).toLowerCase()}\nName: ${name || "(none)"}\nPicture: ${pic}\nChain: ${CHAIN}\nIssued at: ${issuedAt}\nThis signature only sets a public name and picture on miraifi.family. It costs nothing and moves no funds.`;
+}
+export function agentPictureMessage({ agent, address, picture = "", issuedAt }) {
+  const pic = !picture ? "MIRAI's default for this agent" : picture.startsWith("default:") ? `MIRAI cat ${picture.slice(8)}` : `my own image, sha256 ${picture.slice(7)}`;
+  return `MIRAI agent picture\nAgent: #${agent}\nOwner: ${String(address).toLowerCase()}\nPicture: ${pic}\nChain: ${CHAIN}\nIssued at: ${issuedAt}\nThis signature only sets a public picture for this agent on miraifi.family. It costs nothing and moves no funds.`;
+}
+const agentDefault = (id) => (Number(id) % DEFAULTS) + 1;
+export function agentPictureOf(id) {
+  const p = db.agents?.[String(id)], pic = p?.picture || "";
+  if (pic.startsWith("upload:")) return { picture: `/api/agent-picture/${id}?v=${pic.slice(7, 15)}`, pictureKind: "upload" };
+  if (pic.startsWith("default:")) return { picture: defaultUrl(pic.slice(8)), pictureKind: "default" };
+  return { picture: defaultUrl(agentDefault(id)), pictureKind: "auto" };
 }
 export const defaultFor = (address) => (parseInt(String(address).toLowerCase().slice(2, 10), 16) % DEFAULTS) + 1;
 const defaultUrl = (n) => `/img/avatars/mira-${String(n).padStart(2, "0")}.png`;
@@ -75,6 +88,7 @@ async function body(req, max = 260_000) {
 
 export async function handleNames(req, res, url, send) {
   const p = url.pathname, q = url.searchParams;
+  if (p.startsWith("/api/agent-picture")) return agentPicture(req, res, url, send);
   if (p !== "/api/names" && p !== "/api/names/message" && !p.startsWith("/api/names/picture/")) return false;
   if (p.startsWith("/api/names/picture/")) {
     const a = p.slice(19).toLowerCase(), pic = db.byAddr[a]?.picture || "";
@@ -151,6 +165,68 @@ export async function handleNames(req, res, url, send) {
   } else delete db.byAddr[a];
   await save();
   send(res, 200, { address: a, ...profileOf(a) });
+  return true;
+}
+
+// agent pictures: GET /api/agent-picture/<id> always answers with an image (the upload, or a redirect to the MIRAI cat);
+// GET /api/agent-picture/<id>/info -> { agent, picture, pictureKind, owner }; GET /api/agent-picture/message?…;
+// POST /api/agent-picture { agent, address, picture, image?, issuedAt, signature } (the agent's owner signs)
+async function agentPicture(req, res, url, send) {
+  const q = url.searchParams, rest = url.pathname.slice("/api/agent-picture".length);
+  if (rest === "/message") {
+    const agent = Number(q.get("agent")), address = q.get("address") || "", picture = String(q.get("picture") || ""), issuedAt = Number(q.get("issuedAt"));
+    if (!Number.isSafeInteger(agent) || agent < 0 || !isAddress(address) || !Number.isSafeInteger(issuedAt) || !pictureOk(picture)) { send(res, 400, { error: "agent, address, picture and issuedAt are needed" }); return true; }
+    send(res, 200, { message: agentPictureMessage({ agent, address, picture, issuedAt }) });
+    return true;
+  }
+  const m = /^\/(\d{1,9})(\/info)?$/.exec(rest);
+  if (req.method === "GET" && m) {
+    const id = Number(m[1]);
+    if (m[2]) { send(res, 200, { agent: id, ...agentPictureOf(id), owner: (ownerOf(id) || "").toLowerCase() || null }, "public, max-age=15"); return true; }
+    const p = db.agents?.[String(id)];
+    if (p?.picture?.startsWith("upload:") && p.file) {
+      const buf = await readFile(join(PICS, p.file)).catch(() => null), t = buf && imageType(buf);
+      if (t) { res.writeHead(200, { "content-type": t.type, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'", "access-control-allow-origin": "*" }); res.end(buf); return true; }
+    }
+    const big = q.get("size") === "512", u = agentPictureOf(id).picture;
+    res.writeHead(302, { location: big ? u : u.replace(/\.png$/, "-128.png"), "cache-control": "public, max-age=300" }); res.end();
+    return true;
+  }
+  if (req.method !== "POST" || rest !== "") { send(res, 405, { error: "GET /api/agent-picture/<id> or POST /api/agent-picture" }); return true; }
+  if (tooMany(req)) { send(res, 429, { error: "too many picture changes from here, try again later" }); return true; }
+  let b;
+  try { b = await body(req); } catch (e) { send(res, e.code || 400, { error: e.message }); return true; }
+  const agent = Number(b.agent), address = String(b.address || ""), picture = String(b.picture ?? ""), issuedAt = Number(b.issuedAt), now = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(agent) || agent < 0) { send(res, 400, { error: "agent is the agent id" }); return true; }
+  if (!isAddress(address)) { send(res, 400, { error: "address is a 0x address" }); return true; }
+  if (!Number.isSafeInteger(issuedAt) || Math.abs(now - issuedAt) > FRESH_S) { send(res, 400, { error: "issuedAt (unix seconds) must be within 10 minutes of now" }); return true; }
+  if (!pictureOk(picture)) { send(res, 400, { error: "picture is default:1 to default:12, upload:<sha256 of the image> or empty" }); return true; }
+  const a = address.toLowerCase(), owner = String(ownerOf(agent) || "").toLowerCase();
+  if (!owner) { send(res, 404, { error: "this agent isn't known yet; try again in a minute" }); return true; }
+  if (owner !== a) { send(res, 403, { error: "only the agent's owner can change its picture" }); return true; }
+  let img = null;
+  if (picture.startsWith("upload:")) {
+    const buf = typeof b.image === "string" ? Buffer.from(b.image.replace(/^data:image\/[a-z]+;base64,/, ""), "base64") : null;
+    if (!buf?.length) { send(res, 400, { error: "image (base64 PNG, JPEG or WebP) is needed with an uploaded picture" }); return true; }
+    if (buf.length > MAX_IMAGE) { send(res, 413, { error: "the picture is over 150 KB" }); return true; }
+    const t = imageType(buf);
+    if (!t) { send(res, 400, { error: "the picture must be a PNG, JPEG or WebP image" }); return true; }
+    if (createHash("sha256").update(buf).digest("hex") !== picture.slice(7)) { send(res, 400, { error: "the picture's sha256 does not match the signed one" }); return true; }
+    img = { buf, ...t };
+  }
+  let who = "";
+  try { who = typeof b.signature === "string" && /^0x[0-9a-fA-F]{130}$/.test(b.signature) ? verifyMessage(agentPictureMessage({ agent, address: a, picture, issuedAt }), b.signature).toLowerCase() : ""; } catch {}
+  if (who !== a) { send(res, 401, { error: "the signature must be the owner's personal_sign of the agent picture message", message: agentPictureMessage({ agent, address: a, picture, issuedAt }) }); return true; }
+  db.agents ||= {};
+  const prev = db.agents[String(agent)];
+  if (prev && prev.issuedAt >= issuedAt) { send(res, 409, { error: "a newer picture was already saved for this agent" }); return true; }
+  let file = "";
+  if (img) { file = `agent-${agent}.${img.ext}`; await writeFile(join(PICS, file), img.buf, { mode: 0o600 }); }
+  if (prev?.file && prev.file !== file) await unlink(join(PICS, prev.file)).catch(() => {});
+  if (picture) db.agents[String(agent)] = { picture, ...(file ? { file } : {}), by: a, issuedAt, at: new Date().toISOString() };
+  else delete db.agents[String(agent)];
+  await save();
+  send(res, 200, { agent, ...agentPictureOf(agent) });
   return true;
 }
 

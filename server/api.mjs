@@ -36,6 +36,7 @@ async function block() {
   return head.block;
 }
 
+let ASK = null;
 export async function initApi({ dataDir, root }) {
   ROOT = root;
   await initRegistry(dataDir);
@@ -47,7 +48,10 @@ export async function initApi({ dataDir, root }) {
   await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
   await initWork(dataDir);   // the work board (M7)
-  await initNames(dataDir);  // wallet display names (one free signature)
+  await initNames(dataDir, { ownerOf: (id) => agentInfo(id)?.owner || "" });  // wallet profiles and agent pictures (one free signature)
+  // Ask Mirai for the app (server/ask.mjs builds on the bot's private modules, so the public repo runs without it)
+  ASK = await import("./ask.mjs").catch(() => null);
+  ASK?.initAsk(dataDir);
 }
 
 const hits = new Map();
@@ -145,6 +149,7 @@ export async function handleApi(req, res, url) {
     if (await handleDrip(req, res, url, send)) return true;
     if (await handleWork(req, res, url, send)) return true;
     if (await handleNames(req, res, url, send)) return true;
+    if (ASK && (await ASK.handleAsk(req, res, url, send))) return true;
     send(res, 404, { error: "not found" });
   } catch (e) {
     console.error("[api]", p, e);

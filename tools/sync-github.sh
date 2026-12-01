@@ -9,7 +9,7 @@ OUT="$HERE/_github"
 mkdir -p "$OUT"
 R=(rsync -a --delete --delete-excluded --exclude '.DS_Store')
 "${R[@]}" --exclude 'lib/' --exclude 'out/' --exclude 'cache/' --exclude 'out-*/' --exclude 'cache-*/' --exclude 'broadcast/' --exclude 'deployments/' --exclude 'test/fork/' "$HERE/contracts/" "$OUT/contracts/"
-"${R[@]}" --exclude 'tg*.mjs' --exclude 'buybot*.mjs' --exclude 'botfacts*.mjs' --exclude 'llm.mjs' --exclude 'lessons*.json' --exclude 'robinhood.mjs' --exclude 'data/' --exclude 'INTEGRATION.md' "$HERE/server/" "$OUT/server/"
+"${R[@]}" --exclude 'tg*.mjs' --exclude 'buybot*.mjs' --exclude 'botfacts*.mjs' --exclude 'llm.mjs' --exclude 'ask.mjs' --exclude 'lessons*.json' --exclude 'robinhood.mjs' --exclude 'data/' --exclude 'INTEGRATION.md' "$HERE/server/" "$OUT/server/"
 "${R[@]}" --exclude '/_*' "$HERE/public/" "$OUT/public/"
 "${R[@]}" "$HERE/config/" "$OUT/config/"
 # packages: sdk, mcp, x402, agentkit, plugin-elizaos

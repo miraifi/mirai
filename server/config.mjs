@@ -31,7 +31,8 @@ export function config() {
     explorer: local ? "" : (site.explorer || "").replace(/\/+$/, ""),
     chainId, local,
     chainName: process.env.CHAIN_NAME || (chainId === 4663 ? "Robinhood Chain" : local ? "Local test chain" : `Chain ${chainId}`),
-    rpc: local ? [process.env.LOCAL_RPC || "http://127.0.0.1:8545"] : site.rpc || [],
+    // MIRAI_RPC (server .env only, never in site.json or the browser): a keyed endpoint tried first for reads; logs stay on logsRpc
+    rpc: local ? [process.env.LOCAL_RPC || "http://127.0.0.1:8545"] : [...String(process.env.MIRAI_RPC || "").split(",").map((u) => u.trim()).filter((u) => /^https:\/\//.test(u)), ...(site.rpc || [])],
     logsRpc: local ? [process.env.LOCAL_RPC || "http://127.0.0.1:8545"] : site.logsRpc || site.rpc || [],
     logsChunk: local ? 50000 : Number(site.logsChunk || 9500),
     contracts: c,

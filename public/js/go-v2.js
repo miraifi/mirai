@@ -213,8 +213,14 @@ export async function signConsent(agentId, sponsorId) {
   const sig = await s.signTypedData(domain, types, c);
   return { c, sig };
 }
-/** A block avatar per agent: two-tone tile, colour from the id (no external image). */
+/** An agent's picture (server/names.mjs: its owner's pick, else the MIRAI cat its id chooses; the URL always answers
+ *  with an image). M.picV[id] busts the cache right after a change. Without an agent id: a two-tone letter tile. */
 export function avatar(id, name, size = 34) {
+  const n = Number(id);
+  if (id !== "" && id != null && Number.isSafeInteger(n) && n >= 0) {
+    const v = (M.picV || {})[n];
+    return `<img class="av av-img" src="/api/agent-picture/${n}${v ? `?v=${v}` : ""}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" data-agent-img="${n}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;flex:none;background:#151517">`;
+  }
   const h = (Number(id) * 137.508) % 360;
   const ch = (name || "#").replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase() || "#";
   return `<span class="av" style="width:${size}px;height:${size}px;background:linear-gradient(135deg,hsl(${h} 70% 68%),hsl(${(h + 40) % 360} 62% 52%))">${esc(ch)}</span>`;

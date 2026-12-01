@@ -5,30 +5,92 @@ css: go, app
 js: app-main
 desc: The MIRAI app for agent owners and lenders: your agents' lines, loans and MIRAI Score, borrow and repay, lend to the pool, back a line, find paid work, an income box, repay on time, line keys and leases, in one page. Every step is shown before your wallet signs.
 -->
-<div class="app" id="app">
-  <aside class="app-side" id="side" aria-label="App">
-    <a class="app-brand" href="/" title="miraifi.family home"><img src="/img/mira-mark-white-256.png" alt="" width="22" height="30"><b>MIRAI</b></a>
-    <nav class="app-nav" id="nav"></nav>
-    <div class="app-side-foot">
-      <a href="/" class="app-home">Home page</a>
-      <a href="/devlog">Dev log</a>
-      <span class="app-chain" id="sideChain"><i></i><span></span></span>
-    </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gChrome" x1="0" y1="0" x2=".3" y2="1">
+      <stop offset="0" stop-color="#fdfcf8"/><stop offset=".3" stop-color="#d6d3cb"/><stop offset=".48" stop-color="#7a7872"/><stop offset=".56" stop-color="#a9a69f"/><stop offset=".8" stop-color="#ebe7dd"/><stop offset="1" stop-color="#c3ab76"/>
+    </linearGradient>
+    <linearGradient id="gArc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf0d2"/><stop offset="1" stop-color="#c8aa6b"/></linearGradient>
+    <symbol id="helm" viewBox="0 0 32 32">
+      <path fill="url(#gChrome)" d="M8.2 10.4 9.9 4.3c.2-.8 1.2-1 1.7-.4l3.9 4.4h1l3.9-4.4c.5-.6 1.5-.4 1.7.4l1.7 6.1c2.3.5 3.8 2.5 3.8 4.9v8.1c0 2.8-2.3 5.1-5.1 5.1H9.6c-2.8 0-5.1-2.3-5.1-5.1v-8.1c0-2.4 1.5-4.4 3.7-4.9Z"/>
+      <path fill="url(#gChrome)" d="M4.5 14.2H3.4c-.8 0-1.4.6-1.4 1.4v4.8c0 .8.6 1.4 1.4 1.4h1.1ZM27.5 14.2h1.1c.8 0 1.4.6 1.4 1.4v4.8c0 .8-.6 1.4-1.4 1.4h-1.1Z"/>
+      <path fill="none" stroke="rgba(255,255,255,.7)" stroke-width=".55" stroke-linecap="round" d="M7.4 11.6c-1.4.7-2.2 2-2.2 3.6M11 4.6l3 3.4"/>
+    </symbol>
+    <symbol id="helmV" viewBox="0 0 32 32">
+      <use href="#helm"/>
+      <rect x="7.2" y="13.6" width="17.6" height="9.8" rx="4.2" fill="#101012"/>
+      <rect x="7.2" y="13.6" width="17.6" height="9.8" rx="4.2" fill="none" stroke="rgba(216,192,138,.6)" stroke-width=".5"/>
+      <path d="M11.3 18.7h2.5M18.2 18.7h2.5" stroke="#efe4c8" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="shell" id="app">
+  <aside class="rail" id="rail" aria-label="App sections">
+    <a class="rail-logo" href="/" aria-label="miraifi.family home"><span class="bm-wrap"><span class="brand-mark"></span></span></a>
+    <span class="rind" id="rind"></span>
+    <div class="tip" id="tip"></div>
   </aside>
-  <div class="app-scrim" id="scrim" hidden></div>
-  <div class="app-main">
-    <header class="app-top">
-      <button class="app-burger" type="button" id="burger" aria-label="Menu" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
-      <div class="app-title"><h1 id="title">Overview</h1><p id="subtitle"></p></div>
-      <div class="app-top-right">
-        <span class="app-chain" id="topChain" title=""><i></i><span></span></span>
-        <div class="app-wallet" id="walletBox"><button class="btn primary sm" type="button" id="connect">Connect wallet</button></div>
+
+  <div class="main">
+    <header class="top" id="top">
+      <a class="tb-logo" href="/" aria-label="miraifi.family home"><span class="bm-wrap"><span class="brand-mark"></span></span></a>
+      <div class="wbox" id="walletBox"></div>
+      <div class="readout" id="readout" aria-label="Balances" hidden>
+        <div class="ro"><span>ETH for gas</span><b id="roEth">—</b></div>
+        <div class="ro"><span>USDG</span><b id="roUsdg">—</b></div>
       </div>
+      <a class="btn" href="#funds" id="addFunds" hidden></a>
+      <span class="top-sp"></span>
+      <div class="search" id="search">
+        <label class="sbox"><span class="sr">Search</span><span id="sIc"></span><input id="sIn" type="text" placeholder="Search or ask Mirai" autocomplete="off" spellcheck="false" maxlength="600" role="combobox" aria-expanded="false" aria-controls="sRes" aria-autocomplete="list"><span class="kbd" id="sKbd">⌘</span><span class="kbd">K</span></label>
+        <div class="sres" id="sRes" role="listbox" aria-label="Sections and Ask Mirai"></div>
+      </div>
+      <button class="ai-tog" type="button" id="aiTog" aria-controls="ai" aria-expanded="false" aria-label="Ask Mirai" title="Ask Mirai"></button>
+      <div class="chain" id="chain" title="Robinhood Chain, latest block"><span class="dot" id="chainDot"><i></i></span><b class="cn" id="chainName">Robinhood Chain</b><span class="sep">·</span><span class="mono" id="chainBlock">reading…</span></div>
     </header>
-    <main class="app-view" id="main" tabindex="-1">
-      <div class="empty"><b>Loading the app…</b></div>
-    </main>
+
+    <div class="body">
+      <div class="page" id="page">
+        <div class="view" id="view">
+          <header class="phead" id="phead"><div><h1 id="title">Overview</h1><p id="subtitle"></p></div><div class="phead-r" id="pheadR"></div></header>
+          <main class="sec" id="main" tabindex="-1">
+            <div class="empty"><b>Loading the app…</b></div>
+          </main>
+        </div>
+      </div>
+
+      <aside class="ai" id="ai" aria-label="Ask Mirai">
+        <div class="ai-in">
+          <div class="ai-h">
+            <span class="ai-t" id="aiT">Ask Mirai</span>
+            <span class="ctx" id="aiCtx"></span>
+            <span class="ai-sp"></span>
+            <button class="ib" type="button" id="aiNew" aria-label="New chat" title="New chat"></button>
+            <button class="ib" type="button" id="aiClose" aria-label="Close Ask Mirai" title="Close"></button>
+          </div>
+          <div class="thread" id="thread" aria-live="polite"></div>
+          <form class="composer" id="composer" autocomplete="off">
+            <div class="cbox"><label class="sr" for="cIn">Ask Mirai</label><input id="cIn" maxlength="600" placeholder="Ask about your agent, line or the pool"><button class="send" type="submit" id="cSend" aria-label="Send"></button></div>
+            <p class="cnote">Mirai reads, it never signs. Every step waits for your wallet.</p>
+          </form>
+        </div>
+      </aside>
+    </div>
   </div>
-  <nav class="app-tabbar" id="tabbar" aria-label="Sections"></nav>
-  <aside class="app-panel" id="panel" hidden aria-label="Details"><div class="app-panel-head"><b id="panelTitle"></b><button class="btn ghost sm" type="button" id="panelClose">Close</button></div><div class="app-panel-body" id="panelBody"></div></aside>
 </div>
+
+<nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="dr-scrim" id="drScrim"></div>
+  <div class="dr-sheet" role="dialog" aria-modal="true" aria-label="All sections" tabindex="-1">
+    <div class="dr-grab"></div>
+    <nav class="dr-grid" id="drGrid"></nav>
+    <div class="dr-foot" id="drFoot"></div>
+  </div>
+</div>
+
+<aside class="app-panel" id="panel" hidden aria-label="Details"><div class="app-panel-head"><b id="panelTitle"></b><button class="ib" type="button" id="panelClose" aria-label="Close" title="Close"></button></div><div class="app-panel-body" id="panelBody"></div></aside>
+
+<script src="/vendor/gsap.min.js"></script>
