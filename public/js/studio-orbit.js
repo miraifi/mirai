@@ -19,6 +19,9 @@
 // identical), and fades out the moment the camera moves. Loops load only when their station is near. Reduced
 // motion: stills only.
 export const ORBIT = { count: 257, kite: 126, professor: 200, sea: 248 };
+// Owner, 2 Dec: only three views, in this order: 1 the mechanic with MIRA, 2 the professor, 3 the friend with the kite.
+export const STOPS = [0, 200, 126];
+export const stopGlide = (from, to) => 700 + Math.abs(from - to) * 5;
 // fx: the subject's x in the frame. fit: how each loop's picture sits on the sequence frame (scale, shift x, shift y as
 // fractions of the frame), measured against frames 0, 126 and 200
 export const STATIONS = [
@@ -151,7 +154,7 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
   // ── live loops ──
   const vids = {};      // station frame → { v, ok }
   const fmt = (() => { const t = document.createElement("video"); return t.canPlayType('video/webm; codecs="vp9"') || t.canPlayType("video/webm") ? "webm" : "mp4"; })();
-  const REST = [...STATIONS.map((x) => x.f), ORBIT.sea];   // where a camera that stops settles
+  const REST = STOPS;   // where a camera that stops settles: the three views only
   let live = null, lastInput = 0, restT = 0, loopRaf = 0;   // live: { f, v, a (opacity 0…1), to (fading to), t0, from }
   function nearLoops() {
     if (reduce) return;
@@ -200,19 +203,26 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
   }
   function hideLoop() { if (live && live.to !== 0) fade(0, 140); }
 
-  // ── input over the world: wheel / trackpad, and a sideways drag ──
-  let acc = 0;
-  function input(df) {
-    const base = glide ? cur : target;
-    df *= base > 18 && base < 96 ? 2.2 : 1;
-    if (live && live.to === 1) { acc += df; if (Math.abs(acc) < 4) return; df = acc; }  // small jitters keep the scene alive
-    acc = 0;
-    const next = clamp(base + df);
-    if (!glide && Math.abs(next - target) < 0.05) return;   // pinned at 0 or 256: nothing moves, so nothing stops
-    lastInput = performance.now();
-    target = next; glide = null; rate = 0.2;
+  // ── input over the world: wheel / trackpad, and a sideways drag, step between the three views ──
+  // One gesture moves one view. Trackpad momentum after a step is swallowed by a short cooldown, and pushing past the
+  // first or last view does nothing (so a playing scene keeps playing).
+  let acc = 0, coolUntil = 0;
+  const stopIndex = () => { const t = glide ? glide.to : target; let k = 0; STOPS.forEach((f, i) => { if (Math.abs(f - t) < Math.abs(STOPS[k] - t)) k = i; }); return k; };
+  function stepBy(dir) {
+    const i = stopIndex(), j = Math.max(0, Math.min(STOPS.length - 1, i + dir));
+    if (j === i) return;
+    const to = STOPS[j], dur = stopGlide(cur, to);
+    lastInput = performance.now(); coolUntil = lastInput + dur + 450;
     onInput?.();
-    kick();
+    hideLoop(); clearTimeout(restT);
+    target = to; glide = { from: cur, to, t0: performance.now(), dur };
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  function nudge(d, need) {
+    const now = performance.now();
+    if (now < coolUntil) { coolUntil = Math.max(coolUntil, now + 180); acc = 0; return; }  // momentum of the last step
+    acc += d;
+    if (Math.abs(acc) >= need) { const dir = Math.sign(acc); acc = 0; stepBy(dir); }
   }
   if (!reduce) {
     world.addEventListener("wheel", (e) => {
@@ -220,7 +230,7 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
       const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * px;
       if (!d) return;
       e.preventDefault();
-      input(d / 8);
+      nudge(d, 40);
     }, { passive: false });
     let drag = null;
     world.addEventListener("pointerdown", (e) => { if (e.button === 0 && !e.target.closest("a, button")) drag = { x: e.clientX, id: e.pointerId }; });
@@ -229,9 +239,9 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) < 2) return;
       drag.x = e.clientX;
-      input(-dx / (e.pointerType === "mouse" ? 5 : 3));
+      nudge(-dx, 60);
     });
-    const end = () => (drag = null);
+    const end = () => { drag = null; acc = 0; };
     world.addEventListener("pointerup", end); world.addEventListener("pointercancel", end); world.addEventListener("pointerleave", end);
   }
 

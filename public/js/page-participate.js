@@ -12,7 +12,7 @@ const fmt = A.M.fmt;
 const ch = () => import("/js/chain.js");
 $$("[data-sym]").forEach((e) => (e.textContent = S.tokenSymbol || "MIRAI"));
 
-park(ORBIT.sea);
+park(ORBIT.kite);
 
 async function pool() {
   try {
