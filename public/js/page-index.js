@@ -12,7 +12,10 @@ const fmt = A.M.fmt;
 const col = $(".col");
 const desk = () => matchMedia("(min-width: 961px)").matches;
 const progress = () => (desk() ? col.scrollTop / Math.max(1, col.scrollHeight - col.clientHeight) : scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
-const want = () => (A.reduce ? 0 : Math.max(0, Math.min(1, progress())) * ORBIT.kite);
+// the column's path, warped: a calm start on the mechanic, a quick pass behind his back (frames 18–96 are his blurred
+// shoulder), then a slow reveal of the friend with the kite at the end
+const warp = (p) => (p < 0.35 ? (p / 0.35) * 18 : p < 0.55 ? 18 + ((p - 0.35) / 0.2) * 78 : 96 + ((p - 0.55) / 0.45) * (ORBIT.kite - 96));
+const want = () => (A.reduce ? 0 : warp(Math.max(0, Math.min(1, progress()))));
 const from = A.reduce ? null : handoff();
 const hint = $("#worldHint");
 const o = orbitScene($("#orbitCanvas"), { start: from ?? want(), world: $("#panel"), inset: A.inset, onInput: () => hint?.classList.add("gone") });

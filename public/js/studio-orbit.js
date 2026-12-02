@@ -151,6 +151,7 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
   // ── live loops ──
   const vids = {};      // station frame → { v, ok }
   const fmt = (() => { const t = document.createElement("video"); return t.canPlayType('video/webm; codecs="vp9"') || t.canPlayType("video/webm") ? "webm" : "mp4"; })();
+  const REST = [...STATIONS.map((x) => x.f), ORBIT.sea];   // where a camera that stops settles
   let live = null, lastInput = 0, restT = 0, loopRaf = 0;   // live: { f, v, a (opacity 0…1), to (fading to), t0, from }
   function nearLoops() {
     if (reduce) return;
@@ -167,10 +168,10 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
     clearTimeout(restT);
     restT = setTimeout(() => {
       if (raf || glide || performance.now() - lastInput < 240) return;
-      const s = STATIONS.find((x) => x.loop && Math.abs(cur - x.f) <= 2);
-      if (!s) return;
-      if (cur !== s.f) { target = s.f; rate = 0.2; if (!raf) raf = requestAnimationFrame(tick); return; } // settle on the station frame itself
-      showLoop(s.f);
+      // the camera always comes to rest on a view: the nearest friend (mechanic, kite, professor) or the sea
+      const f = REST.reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a));
+      if (cur !== f) { target = f; rate = Math.abs(cur - f) > 3 ? 0.08 : 0.2; if (!raf) raf = requestAnimationFrame(tick); return; }
+      if (STATIONS.some((x) => x.f === f && x.loop)) showLoop(f);
     }, 260);
   }
   function fade(to, ms) { if (!live) return; live.from = live.a; live.to = to; live.t0 = performance.now(); live.ms = ms; if (!loopRaf) loopRaf = requestAnimationFrame(loopTick); }
@@ -200,9 +201,16 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
   function hideLoop() { if (live && live.to !== 0) fade(0, 140); }
 
   // ── input over the world: wheel / trackpad, and a sideways drag ──
+  let acc = 0;
   function input(df) {
+    const base = glide ? cur : target;
+    df *= base > 18 && base < 96 ? 2.2 : 1;
+    if (live && live.to === 1) { acc += df; if (Math.abs(acc) < 4) return; df = acc; }  // small jitters keep the scene alive
+    acc = 0;
+    const next = clamp(base + df);
+    if (!glide && Math.abs(next - target) < 0.05) return;   // pinned at 0 or 256: nothing moves, so nothing stops
     lastInput = performance.now();
-    target = clamp((glide ? cur : target) + df); glide = null; rate = 0.2;
+    target = next; glide = null; rate = 0.2;
     onInput?.();
     kick();
   }
@@ -245,7 +253,7 @@ export function orbitScene(canvas, { base = "/img/orbit", count = ORBIT.count, s
   return {
     get frame() { return cur; },
     get target() { return target; },
-    follow(f, r = 0.16) { target = clamp(f); rate = r; glide = null; kick(); },      // eased chase (column scroll)
+    follow(f, r = 0.16) { const t = clamp(f); if (!glide && Math.abs(t - target) < 0.05) return; target = t; rate = r; glide = null; kick(); },      // eased chase (column scroll); no move, no interruption
     glideTo(f, dur = 1600) { target = clamp(f); glide = { from: cur, to: target, t0: performance.now(), dur }; kick(); },
     jump(f) { cur = target = clamp(f); glide = null; load(cur).then(() => { draw(cur, true); rested(); }); },
     warm,

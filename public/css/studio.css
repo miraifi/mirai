@@ -463,3 +463,6 @@ html.pre .scene { opacity: 0; }
 .teaser { background: rgba(255, 255, 255, .025); border-top: 1px solid rgba(255, 255, 255, .05); }
 .studio .foot { background: rgba(10, 10, 12, .35); border-top: 1px solid rgba(255, 255, 255, .06); }
 @media (max-width: 960px) { .teaser { background: #121214; } .studio .foot { background: var(--panel); } }
+
+/* owner, 2 Dec: no caption plate over the world */
+.plate { display: none !important; }
