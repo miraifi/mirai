@@ -31,7 +31,6 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
     body = body.includes("<!--footer-->") ? body.replace("<!--footer-->", ftr) : `${body}\n${ftr}`;
   }
   const studioHead = studio ? `
-  <link rel="preload" href="/fonts/chakra-petch-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>${meta.frame ? `
   <link rel="preload" as="image" href="/img/orbit/1600/f${meta.frame}.webp" media="(min-width: 961px)">
   <link rel="preload" as="image" href="/img/orbit/960/f${meta.frame}.webp" media="(max-width: 960px)">` : ""}
@@ -62,8 +61,9 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=3">
   <link rel="apple-touch-icon" href="/img/fav-180.png?v=3">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/pixelify-sans-400-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>${studioHead}
+  <link rel="preload" href="/fonts/chakra-petch-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/vt-safe.js"></script>${studioHead}
   ${bare ? "" : '<link rel="stylesheet" href="/css/site.css">'}
   ${chrome ? '<link rel="stylesheet" href="/css/chrome.css">' : ""}
   ${css}
