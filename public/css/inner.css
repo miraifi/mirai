@@ -194,3 +194,63 @@
   .city { height: 70vh; }
   .city-legend { display: none; }
 }
+
+/* ── 5 Dec 2026: inner pages read like the studio pages (Home, Board, Agents, Participate) ──
+   Chakra Petch titles with the second line in grey, mono labels with a brass mark, rounded cards and pill buttons,
+   the same 34px gutter as the header so nothing shifts between pages. Live green stays for live and good numbers. */
+@font-face { font-family: "Chakra Petch"; src: url(/fonts/chakra-petch-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Chakra Petch"; src: url(/fonts/chakra-petch-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root, :root[data-theme="dark"], :root[data-theme="dark"]:is([data-palet="A"], :not([data-palet])) {
+  --gut: 34px;
+  --f-display: "Chakra Petch", "Inter", system-ui, sans-serif; --display-wt: 500; --display-track: -0.012em;
+  --f-num: "Chakra Petch", "Inter", system-ui, sans-serif;
+  --f-pixel: "Plex Mono", ui-monospace, Menlo, monospace;
+  --surface: #151517; --surface-2: #1a1a1d; --line: #232327; --line-2: #2e2e33;
+  --brass: #d8c08a;
+}
+@media (max-width: 960px) { :root, :root[data-theme="dark"], :root[data-theme="dark"]:is([data-palet="A"], :not([data-palet])) { --gut: 16px; } }
+
+/* titles */
+h1, h2, h3, .fl-title, .hero-title { font-family: var(--f-display); font-weight: 500; letter-spacing: -0.012em; }
+.phero h1 { font-weight: 500; font-size: clamp(40px, 5.2vw, 76px); line-height: 1.02; }
+.phero h1 em, .fl-title em { color: var(--muted); }
+.phero .sky { background: radial-gradient(60% 80% at 88% 0%, rgba(216, 192, 138, .07), transparent 62%), linear-gradient(180deg, #0f0f11, var(--bg)); }
+
+/* labels: mono, quiet grey, a brass mark */
+.eyebrow { font: 500 11.5px/1 var(--f-mono); letter-spacing: .1em; color: var(--muted); }
+.eyebrow i { width: 22px; height: 1px; background: var(--brass); box-shadow: none; opacity: .8; }
+.fl-tag { font: 500 11.5px/1 var(--f-mono); letter-spacing: .1em; color: var(--brass); border-bottom-color: var(--line-2); }
+.fl-tag .cube { display: none; }
+.sec h2 .s, .steps3 .n, .inv b, .roles b, .lane .no { color: var(--brass); font-family: var(--f-mono); font-weight: 500; }
+.lane .no { font: 500 28px/1 var(--f-display); }
+.stat .k, .tbl th, .dash .k, .field label, .tiers th { font-weight: 500; letter-spacing: .1em; }
+.stat .v, .dash .v { font-family: var(--f-num); font-weight: 700; letter-spacing: .005em; }
+.score-big b { font-family: var(--f-num); font-weight: 700; letter-spacing: 0; }
+.agent-av { font-family: var(--f-display); border-radius: 18px; }
+.tok b { font-family: var(--f-mono); font-weight: 500; }
+.faq summary::after { font-family: var(--f-mono); color: var(--brass); }
+.ca .lab { color: var(--brass); }
+
+/* cards: rounded, no notches, quiet borders */
+.notch { clip-path: none; border-radius: 14px; }
+.side-card, .lane, .inv > div, .action-box, .panel-box, .acard, .tok, .card, .panel, .tile, .box, .notice { border-radius: 14px; }
+.side-card, .action-box, .panel-box, .acard { background: var(--surface); border-color: var(--line); }
+.side-card .mira { width: 56px; height: 56px; margin: -4px -4px 0 10px; }
+.steps3, .dash, .roles { border-radius: 14px; overflow: hidden; }
+.code { border-radius: 12px; }
+.wiz-steps li, .choice label { border-radius: 12px; }
+.wiz-steps li b { border-radius: 8px; font-family: var(--f-mono); }
+.wiz-steps li.on { border-color: var(--brass); }
+.wiz-steps li.on b { background: var(--brass); border-color: var(--brass); color: #121213; }
+.toc a:hover, .toc a.on { border-left-color: var(--brass); }
+
+/* buttons and tabs: pills like the studio pages */
+.btn { border-radius: 999px; box-shadow: none; font-weight: 500; }
+.btn:hover { filter: none; transform: none; }
+.btn:active { transform: none; box-shadow: none; }
+.btn.primary { box-shadow: none; }
+.btn.ghost { box-shadow: inset 0 0 0 1px var(--line-2); }
+.btn.ghost:hover { box-shadow: inset 0 0 0 1px #47474d; background: #161618; }
+.tabs button, .tabs a { border-radius: 999px; }
+.input, input.input, select.input { border-radius: 10px; }
+.pill { border-radius: 999px; font-weight: 500; }

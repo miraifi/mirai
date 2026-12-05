@@ -64,6 +64,7 @@ html { background: #0b0b0c; }
   background: linear-gradient(90deg, rgba(241, 240, 236, .16) 0%, rgba(241, 240, 236, .1) 55%, rgba(159, 214, 166, .32) 100%); }
 .studio .hdr-r { padding: 0 18px; pointer-events: none; }
 .studio .hdr-r > * { pointer-events: auto; }
+@media (min-width: 961px) { body:not(.studio) .hdr { padding-right: 18px; } } /* the right-hand buttons sit where they do on the studio pages */
 
 /* ── footer ── */
 .foot { position: relative; margin-top: 80px; border-top: 1px solid #1b1b1e; background: var(--c-panel); color: var(--c-mute); font: 400 13.5px/1.5 var(--c-body); }
