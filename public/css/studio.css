@@ -125,6 +125,12 @@ h2 { font: 500 23px/1.2 var(--f-title); letter-spacing: -.005em; }
 .step { display: flex; gap: 14px; align-items: center; padding: 16px; min-height: 70px; font-size: 14.5px; line-height: 1.38; }
 .step .n { flex: none; width: 30px; height: 30px; border-radius: 9px; background: #1e1e21; display: grid; place-items: center; }
 .step .n svg { width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.what { display: flex; flex-direction: column; gap: 9px; padding: 18px 18px 16px; color: var(--ink2); font-size: 14.5px; line-height: 1.5; transition: background .2s; }
+.what b { color: var(--ink); font-size: 17px; font-weight: 600; }
+.what i { margin-top: auto; padding-top: 6px; display: inline-flex; align-items: center; gap: 7px; font-style: normal; color: var(--ink); font-size: 14px; transition: gap .2s var(--ease); }
+.what i svg { width: 12px; height: 12px; }
+.what:hover { background: #1b1b1e; }
+.what:hover i { gap: 10px; }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
 .stats.three { grid-template-columns: repeat(3, 1fr); }

@@ -1,7 +1,7 @@
 {
   "name": "@miraifi/mcp",
-  "version": "0.2.1",
-  "description": "MIRAI MCP server: credit records, MIRAI Score and unsigned loan transactions for ERC-8004 AI agents on Robinhood Chain.",
+  "version": "0.3.0",
+  "description": "MIRAI MCP server: credit records, MIRAI Score, unsigned loan transactions and GPU hour prices for ERC-8004 AI agents on Robinhood Chain.",
   "type": "module",
   "main": "./core.mjs",
   "exports": { ".": "./core.mjs" },

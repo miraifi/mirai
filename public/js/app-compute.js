@@ -45,7 +45,7 @@ export async function render(main, ctx, parts) {
     : `<div class="go-why notice">${I("warn")}<div><p>Compute's contract is not deployed yet, so no hours are sold. The prices below are live and the quote is indicative: it shows what a lock would cost at today's price.</p></div></div>`;
   main.innerHTML = `${notice}
     <div class="app-stats cp-top">${D.gpus.filter((x) => x.lock).map((x) => `<div><span class="k">${esc(x.name)} today</span><b>${usd(x.price)}<small class="cp-per">/hr</small></b><span class="cp-chg ${x.change30d > 0 ? "up" : x.change30d < 0 ? "dn" : ""}">${x.change30d == null ? "" : `${x.change30d > 0 ? "+" : ""}${(x.change30d * 100).toFixed(1)}% in 30 days`}</span></div>`).join("")}
-      <div><span class="k">Reserve held</span><b>${D.totals ? usd(D.totals.reserve) : "—"}</b><span class="cp-chg">${D.totals ? `${hrs(D.totals.outstanding)} outstanding` : "shows once hours are sold"}</span></div></div>
+      <div id="cpRes"><span class="k">Reserve held</span><b>${D.totals ? usd(D.totals.reserve) : "—"}</b><span class="cp-chg">${D.totals ? `${hrs(D.totals.outstanding)} outstanding` : "shows once hours are sold"}</span></div></div>
     <div class="fgrid">
       <section class="card" aria-label="Lock hours" id="buyBox"></section>
       <div class="fcol">
@@ -55,7 +55,7 @@ export async function render(main, ctx, parts) {
       </div>
     </div>`;
   buyBox(ctx);
-  mine(ctx);
+  mine(ctx); watchTops();
 }
 
 // ── lock hours
@@ -153,7 +153,22 @@ function buyBox(ctx) {
 }
 
 // ── your hours and sessions
+function tops() {
+  const el = document.getElementById("cpRes");
+  if (!el || !D?.totals) return;
+  el.querySelector("b").textContent = usd(D.totals.reserve);
+  el.querySelector(".cp-chg").textContent = `${hrs(D.totals.outstanding)} outstanding`;
+}
+function watchTops() {
+  clearInterval(st.tops);
+  st.tops = setInterval(async () => {
+    if (!document.getElementById("cpRes")) return clearInterval(st.tops);
+    if (document.hidden) return;
+    try { D = { ...D, totals: (await api("/api/compute")).totals }; tops(); } catch {}
+  }, 30_000);
+}
 async function mine(ctx) {
+  tops();
   const box = $("#mineBox"); if (!box) return;
   const head = `<div class="card-h"><h2>Your hours</h2></div>`;
   if (!D.live.desk) { box.innerHTML = `${head}<div class="cb"><p class="cp-empty">Hour tokens show here once the contract is deployed and you hold some.</p></div>`; return; }

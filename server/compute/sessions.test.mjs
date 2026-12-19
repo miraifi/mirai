@@ -31,19 +31,28 @@ test("the sign-in message names the session, the wallet and an expiry", () => {
   assert.equal(openMessage(7, "0xAbC", 123), "MIRAI Compute session\nsession: 7\nwallet: 0xabc\nexpiry: 123");
 });
 
-test("runpod: launch sends the user's key, falls to the next GPU type when one has no capacity", async () => {
+const CAT = { gpus: [
+  { id: "NVIDIA H100 80GB HBM3", community: true, secure: true, price: { community: 2.69, secure: 4.39 } },
+  { id: "NVIDIA H100 PCIe", community: true, secure: true, price: { community: 1.99, secure: 2.89 } },
+  { id: "NVIDIA H100 NVL", community: false, secure: true, price: { community: 0.5, secure: 3.19 } },
+] };
+
+test("runpod: launch tries the cheapest offer first, sends the user's key, moves on when one has no capacity", async () => {
   const calls = [];
   const fetchFn = async (url, o) => {
+    if (url.endsWith("/catalog/gpus")) return res(200, CAT);
     calls.push({ url, method: o.method, headers: o.headers, body: o.body ? JSON.parse(o.body) : null });
     if (calls.length === 1) return res(400, { title: "Bad Request", status: 400, detail: "no capacity" });
     return res(201, { id: "pod1", status: "PROVISIONING", cost: 2.69 });
   };
   const p = runpod({ apiKey: "k", image: "img", fetchFn });
+  assert.deepEqual((await p.offers("h100")).map((o) => `${o.type.slice(-4)} ${o.cloud} ${o.price}`), ["PCIe COMMUNITY 1.99", "HBM3 COMMUNITY 2.69", "PCIe SECURE 2.89", " NVL SECURE 3.19", "HBM3 SECURE 4.39"]);
   const m = await p.launch({ gpu: "h100", name: "mirai-1", sshKey: "ssh-ed25519 AAAA", stopAt: 1_800_000_000_000, idem: "x" });
-  assert.deepEqual(m, { id: "pod1", costPerHour: 2.69, gpuType: "NVIDIA H100 PCIe" });
+  assert.deepEqual(m, { id: "pod1", costPerHour: 2.69, gpuType: "NVIDIA H100 80GB HBM3", cloud: "COMMUNITY" });
   assert.equal(calls[0].url, "https://api.runpod.io/v2/pods");
   assert.equal(calls[0].headers.authorization, "Bearer k");
-  assert.equal(calls[0].body.gpu.id, "NVIDIA H100 80GB HBM3");
+  assert.equal(calls[0].body.gpu.id, "NVIDIA H100 PCIe");
+  assert.equal(calls[0].body.cloud, "COMMUNITY");
   assert.equal(calls[1].body.env.PUBLIC_KEY, "ssh-ed25519 AAAA");
   assert.equal(calls[1].body.startSsh, true);
   assert.ok(calls[1].body.ports.includes("22/tcp"));
@@ -51,11 +60,23 @@ test("runpod: launch sends the user's key, falls to the next GPU type when one h
   assert.notEqual(calls[0].headers["idempotency-key"], calls[1].headers["idempotency-key"]);
 });
 
+test("runpod: a price limit leaves out dearer offers, and refuses when nothing fits", async () => {
+  const bodies = [];
+  const fetchFn = async (url, o) => { if (url.endsWith("/catalog/gpus")) return res(200, CAT); bodies.push(JSON.parse(o.body)); return res(400, { detail: "no capacity" }); };
+  const p = runpod({ apiKey: "k", image: "i", fetchFn });
+  await assert.rejects(() => p.launch({ gpu: "h100", name: "n", sshKey: "s", maxCost: 2.7 }), (e) => e.capacity === true);
+  assert.equal(bodies.length, 2);                                              // only the two offers at or under 2.70
+  await assert.rejects(() => p.launch({ gpu: "h100", name: "n", sshKey: "s", maxCost: 1.5 }), (e) => e.price === true);
+  assert.equal(bodies.length, 2);                                              // nothing was asked of the provider
+  const sec = runpod({ apiKey: "k", image: "i", cloud: "SECURE", fetchFn });
+  assert.ok((await sec.offers("h100")).every((o) => o.cloud === "SECURE"));
+});
+
 test("runpod: no capacity anywhere and no funds are told apart", async () => {
   const none = runpod({ apiKey: "k", image: "i", fetchFn: async () => res(400, { detail: "no capacity" }) });
   await assert.rejects(() => none.launch({ gpu: "a100", name: "n", sshKey: "s" }), (e) => e instanceof ProviderError && e.capacity);
   let n = 0;
-  const broke = runpod({ apiKey: "k", image: "i", fetchFn: async () => { n++; return res(402, { detail: "insufficient balance" }); } });
+  const broke = runpod({ apiKey: "k", image: "i", fetchFn: async (url) => { if (url.endsWith("/catalog/gpus")) return res(500, {}); n++; return res(402, { detail: "insufficient balance" }); } });
   await assert.rejects(() => broke.launch({ gpu: "h100", name: "n", sshKey: "s" }), (e) => e.funds === true);
   assert.equal(n, 1);                                                          // no point trying other types
   await assert.rejects(() => none.launch({ gpu: "b200", name: "n", sshKey: "s" }), /not offered/);

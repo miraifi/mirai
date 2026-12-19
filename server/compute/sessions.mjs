@@ -190,8 +190,8 @@ export async function launchSession({ sessionId, token, sshKey }) {
   try {
     const hoursMs = Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
     const hardStop = Math.min(Date.now() + hoursMs + T.launch, r.reclaimAt * 1000 - T.margin) + 5 * 60_000;
-    const m = await provider.launch({ gpu: r.gpu, name: `mirai-${config().chainId}-${r.id}`, sshKey: sshKey.trim(), stopAt: hardStop, idem: `mirai-${config().chainId}-${r.id}-${sha(sshKey).slice(0, 8)}` });
     const ref = priceOf(r.gpu), cap = ref > 0 ? ref * (1 + num("COMPUTE_MAX_OVER_BPS", 2500) / 10000) : 0;
+    const m = await provider.launch({ gpu: r.gpu, name: `mirai-${config().chainId}-${r.id}`, sshKey: sshKey.trim(), stopAt: hardStop, idem: `mirai-${config().chainId}-${r.id}-${sha(sshKey).slice(0, 8)}`, maxCost: cap });
     if (cap && m.costPerHour > cap) {
       await provider.terminate(m.id).catch(() => {});
       throw new Refuse(503, "No machine is on offer near the board price right now. Try again later, or cancel to get the hours back.");
@@ -201,7 +201,7 @@ export async function launchSession({ sessionId, token, sshKey }) {
   } catch (e) {
     if (e instanceof Refuse) throw e;
     console.warn(`[compute] launch #${r.id}:`, e.message);
-    throw new Refuse(503, e.capacity ? "No machine of this model is free right now. Try again in a few minutes, or cancel to get the hours back." : e.funds ? "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back." : "The GPU provider did not accept the launch. Try again, or cancel to get the hours back.");
+    throw new Refuse(503, e.price ? "No machine is on offer near the board price right now. Try again later, or cancel to get the hours back." : e.capacity ? "No machine of this model is free right now. Try again in a few minutes, or cancel to get the hours back." : e.funds ? "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back." : "The GPU provider did not accept the launch. Try again, or cancel to get the hours back.");
   } finally { r.pending = false; save(); sessionsStatus.active = count(); }
   soon();
   return view(r, true);

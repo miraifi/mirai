@@ -34,6 +34,8 @@ Optional env: `MIRAI_API` (default `https://miraifi.family`), `MIRAI_RPC` (defau
 | `list_backers` | Every backer: stake, free stake, open loans soonest due |
 | `line_requests` | Agents asking backers for a line |
 | `score_weights` | The published score weights |
+| `gpu_prices` | Today's rental price per GPU-hour for the models MIRAI Compute tracks, with the 30-day change, the markup and expiry premiums, and what is live |
+| `gpu_quote` | What a number of GPU hours costs in USDG at today's locked price, for 30, 90 or 180 days |
 | `quote_loan` | The exact fee for a loan, read from the contracts |
 | `prepare_borrow` | Unsigned borrow transaction |
 | `prepare_repay` | Unsigned approval (if needed) and repayment |
