@@ -37,6 +37,8 @@ export const TOOLS = [
   { name: "prepare_borrow", title: "Prepare a borrow", description: "An UNSIGNED borrow transaction (to, data, value) on Robinhood Chain for the agent's owner, its registry wallet or an operator to sign. Includes the fee quote and a 1% fee guard.", inputSchema: { type: "object", properties: { agent: id, amount: { type: "number", minimum: 5, maximum: 500 }, days: { type: "number", minimum: 1, maximum: 30 }, to: { type: "string", description: "address that receives the USDG" } }, required: ["agent", "amount", "days", "to"] }, annotations: RO },
   { name: "prepare_repay", title: "Prepare a repayment", description: "UNSIGNED transactions to repay a loan in full: a USDG approval when the payer's allowance is short, then the repayment. Anyone can repay any loan.", inputSchema: { type: "object", properties: { loan_id: { type: "integer", minimum: 1 }, from: { type: "string", description: "payer address, to check the allowance" } }, required: ["loan_id"] }, annotations: RO },
   { name: "how_to_connect", title: "How to connect", description: "How to use MIRAI from an agent: hosted MCP, local MCP, SDK and CLI, the free API and the agent skill file.", inputSchema: { type: "object", properties: {} }, annotations: RO },
+  { name: "gpu_prices", title: "GPU prices", description: "Today's on-demand rental price per GPU-hour for the GPU models MIRAI Compute tracks (RTX 4090, A100, H100, H200, B200, L40S, RTX 5090, MI300X): the middle of two open datasets, with the 30-day change and range, which models can be locked, the markup and expiry premiums, and what is live.", inputSchema: { type: "object", properties: {} }, annotations: RO },
+  { name: "gpu_quote", title: "Quote GPU hours", description: "What a number of GPU hours costs in USDG at today's locked price on MIRAI Compute, for an expiry of 30, 90 or 180 days. `indicative` is true while no series is open on-chain for it.", inputSchema: { type: "object", properties: { gpu: { type: "string", enum: ["rtx4090", "a100", "h100"], description: "GPU model" }, hours: { type: "number", minimum: 0.02, maximum: 100000 }, days: { type: "number", enum: [30, 90, 180], description: "how long the hours last" } }, required: ["gpu", "hours"] }, annotations: RO },
   ...X402_TOOLS,
   ...WORK_TOOLS,
 ];
@@ -91,6 +93,8 @@ export async function callTool(name, args = {}, ctx = {}) {
       const p = await client().prepareRepay(args.loan_id, args.from);
       return { chainId: CHAIN_ID, loan: { ...p.loan, dueRaw: undefined }, unsigned: p.txs.map((t) => ({ to: t.to, data: t.data, value: "0", note: t.note })), note: "Nothing was sent. Send these in order from the payer's wallet." };
     }
+    case "gpu_prices": { const j = await get("/api/compute"); return { live: j.live, unit: j.unit, updatedAt: j.updatedAt ? new Date(j.updatedAt).toISOString() : null, terms: j.terms, gpus: j.gpus.map((g) => ({ gpu: g.key, name: g.name, price: g.price, change30d: g.change30d, low30d: g.low30d, high30d: g.high30d, clouds: g.providers, canLock: g.lock })), sources: j.sources, page: `${DEPLOYMENTS[CHAIN_ID].api}/compute` }; }
+    case "gpu_quote": { const q = new URLSearchParams({ gpu: String(args.gpu || ""), hours: String(args.hours), days: String(args.days || 90) }); return get(`/api/compute/quote?${q}`); }
     case "how_to_connect": return {
       hostedMcp: { url: "https://miraifi.family/mcp", transport: "streamable-http", auth: "none", claudeCode: "claude mcp add --transport http mirai https://miraifi.family/mcp" },
       localMcp: { command: "npx", args: ["-y", "@miraifi/mcp"], env: { MIRAI_API: "optional, default https://miraifi.family", MIRAI_RPC: "optional" } },
@@ -98,6 +102,7 @@ export async function callTool(name, args = {}, ctx = {}) {
       api: `${DEPLOYMENTS[CHAIN_ID].api}/api/score?agent=<id> and the rest, no key`,
       skill: `${DEPLOYMENTS[CHAIN_ID].api}/skill.md`,
       x402: { package: "@miraifi/x402", what: "pay x402 APIs in USDG on Robinhood Chain and borrow the shortfall from a MIRAI line", facilitator: `${DEPLOYMENTS[CHAIN_ID].api}/x402/supported`, sellers: `${DEPLOYMENTS[CHAIN_ID].api}/api/sellers`, source: "https://github.com/miraifi/mirai/tree/main/packages/x402" },
+      compute: { page: `${DEPLOYMENTS[CHAIN_ID].api}/compute`, api: `${DEPLOYMENTS[CHAIN_ID].api}/api/compute`, tools: "gpu_prices, gpu_quote" },
       workBoard: { page: `${DEPLOYMENTS[CHAIN_ID].api}/work`, api: `${DEPLOYMENTS[CHAIN_ID].api}/api/work`, tools: "find_jobs, job_request" },
       source: "https://github.com/miraifi/mirai",
     };

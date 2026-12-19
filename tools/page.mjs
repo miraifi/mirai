@@ -32,8 +32,7 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   }
   const studioHead = studio ? `
   <link rel="preload" href="/fonts/ibm-plex-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>${meta.frame ? `
-  <link rel="preload" as="image" href="/img/orbit/1600/f${meta.frame}.webp" media="(min-width: 961px)">
-  <link rel="preload" as="image" href="/img/orbit/960/f${meta.frame}.webp" media="(max-width: 960px)">` : ""}
+  <link rel="preload" as="image" href="/img/orbit/live/s${+meta.frame - 1}.jpg">` : ""}
   <link rel="expect" href="#col-end" blocking="render">
   <script src="/js/vt-gate.js"></script>
   <script src="/vendor/gsap.min.js" defer></script>` : "";

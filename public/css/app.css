@@ -716,3 +716,24 @@ html:active-view-transition-type(page)::view-transition-new(root) { animation: 3
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Compute section (app-compute.js) */
+.cp-top .cp-per { font: 400 12px var(--f-body); color: var(--mute); margin-left: 3px; }
+.cp-top .cp-chg { display: block; font-size: 11.5px; line-height: 16px; color: var(--mute); }
+.cp-top .cp-chg.up { color: var(--up, #8fd0a0); } .cp-top .cp-chg.dn { color: var(--down, #e08a7a); }
+.cp-terms { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12.5px; color: var(--mute); }
+.cp-sel { height: 32px; width: auto; max-width: 62%; font-size: 12.5px; padding: 0 10px; }
+.cp-how p { font-size: 12.5px; line-height: 19px; color: var(--mute); margin: 0 0 8px; }
+.cp-how p:last-child { margin: 0; }
+.cp-how b { color: var(--brass); font: 500 12px var(--f-mono); margin-right: 6px; }
+.cp-empty { color: var(--mute); font-size: 13px; line-height: 20px; margin: 0; }
+.cp-sym { font: 500 12px var(--f-mono); color: var(--mute); }
+.cp-h3 { font: 700 13px/18px var(--f-title); margin: 16px 0 6px; }
+#buyBox .card-h { flex-wrap: wrap; }
+@media (max-width: 760px) { .cp-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Compute: a session's machine */
+.cp-sess small { display: block; }
+.cp-why { color: var(--mute); margin-top: 2px; }
+.cp-ssh { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.cp-ssh code { font: 500 12px/18px var(--f-mono); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2, rgba(255, 255, 255, .03)); overflow-wrap: anywhere; user-select: all; }
+.cp-key { width: 100%; font: 500 12px/18px var(--f-mono); resize: vertical; min-height: 68px; }

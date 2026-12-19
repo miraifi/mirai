@@ -1,0 +1,53 @@
+// The parts of ComputeDesk and its hour tokens that the site and the app call (human-readable ABI, used by the
+// browser and by server/compute/desk.mjs). The full ABI is in contracts/abi/compute/.
+export const DESK_ABI = [
+  "function usdg() view returns (address)",
+  "function paused() view returns (bool)",
+  "function markupBps() view returns (uint16)",
+  "function swapFeeBps() view returns (uint16)",
+  "function maxPriceAge() view returns (uint32)",
+  "function sessionTimeout() view returns (uint32)",
+  "function sweepDelay() view returns (uint32)",
+  "function totalReserve() view returns (uint256)",
+  "function gpuCount() view returns (uint256)",
+  "function gpuInfo(uint256 gpuId) view returns (tuple(bytes32 key, string name, string symbol, bool active, uint256 price, uint256 updatedAt, bool fresh))",
+  "function seriesCount() view returns (uint256)",
+  "function seriesInfo(uint256 seriesId) view returns (tuple(address token, uint256 gpuId, uint256 expiry, uint256 premiumBps, uint256 capHours, uint256 soldHours, uint256 outstanding, uint256 reserve, uint256 paidBase, bool open, uint256 escrowed, uint256 sweepAt))",
+  "function sessionInfo(uint256 sessionId) view returns (tuple(address user, uint32 seriesId, uint64 startedAt, uint64 reclaimAt, uint8 status, uint256 hoursWad, uint256 usedWad))",
+  "function sessionsOf(address user) view returns (uint256[])",
+  "function quote(uint256 seriesId, uint256 hoursWad) view returns (uint256 cost, uint256 pricePerHour)",
+  "function swapQuote(uint256 seriesId, uint256 hoursWad) view returns (uint256 payout, uint256 pricePerHour)",
+  "function coverageBps(uint256 seriesId) view returns (uint256)",
+  "function buy(uint256 seriesId, uint256 hoursWad, uint256 maxCost, address recipient, int256 agentId) returns (uint256 cost)",
+  "function start(uint256 seriesId, uint256 hoursWad) returns (uint256 sessionId)",
+  "function reclaim(uint256 sessionId)",
+  "function swapBack(uint256 seriesId, uint256 hoursWad, uint256 minPayout) returns (uint256 paid)",
+  "event HoursBought(uint256 indexed seriesId, address indexed buyer, address indexed recipient, int256 agentId, uint256 hoursWad, uint256 cost, uint256 pricePerHour)",
+  "event SessionStarted(uint256 indexed sessionId, address indexed user, uint256 indexed seriesId, uint256 hoursWad, uint256 reclaimAt)",
+  "error ZeroAddress()", "error ZeroAmount()", "error IsPaused()", "error OutOfRange()", "error UnknownGpu()", "error UnknownSeries()", "error UnknownSession()", "error PostTooSoon()",
+  "error GpuInactive()", "error PriceNotSet()", "error PriceStale()", "error SeriesClosed()", "error SeriesExpired()", "error NotExpired()", "error BelowMinimum()",
+  "error CapExceeded()", "error CostAboveMax()", "error PayoutBelowMin()", "error InsufficientHours()", "error SessionNotOpen()", "error NotSessionUser()", "error TooEarly()",
+];
+export const HOUR_ABI = [
+  "function name() view returns (string)", "function symbol() view returns (string)", "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)", "function totalSupply() view returns (uint256)",
+  "function transfer(address to, uint256 amount) returns (bool)",
+];
+// what a refusal from the desk means, in plain words
+export const DESK_WHY = {
+  IsPaused: "Buying and new sessions are paused right now.",
+  PriceStale: "The posted price for this GPU is too old to sell against. It reopens with the next price update.",
+  PriceNotSet: "This GPU has no posted price yet.",
+  SeriesClosed: "This series is closed to new buys.",
+  SeriesExpired: "This series has expired.",
+  NotExpired: "Hours can be swapped back only after their expiry date.",
+  BelowMinimum: "The smallest amount is one minute (0.0167 hours).",
+  CapExceeded: "That is more than this series still has for sale.",
+  CostAboveMax: "The price moved up since the quote. Ask for a fresh quote.",
+  PayoutBelowMin: "The swap-back price moved down since the quote. Ask for a fresh quote.",
+  InsufficientHours: "The wallet does not hold that many hours of this series.",
+  TooEarly: "The session can be reclaimed only after its timeout.",
+  NotSessionUser: "Only the wallet that started the session can reclaim it.",
+  SessionNotOpen: "This session is already closed.",
+  GpuInactive: "This GPU model is not sold right now.",
+};

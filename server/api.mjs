@@ -15,6 +15,7 @@ import { initNames, handleNames } from "./names.mjs";
 import { initDrip, handleDrip } from "./drip/index.mjs";
 import { initX402, handleX402 } from "./x402/index.mjs";
 import { initWork, handleWork } from "./work/index.mjs";
+import { initCompute, handleCompute } from "./compute/index.mjs";
 
 // Lists and pages show the MIRAI Score (the public, recomputable one at /api/score); the lens contract's own number
 // stays beside it as onchainScore. Sorting by "score" follows the MIRAI Score.
@@ -48,6 +49,7 @@ export async function initApi({ dataDir, root }) {
   await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
   await initWork(dataDir);   // the work board (M7)
+  await initCompute(dataDir); // prepaid GPU hours: open price board + the ComputeDesk contract
   await initNames(dataDir, { ownerOf: (id) => agentInfo(id)?.owner || "" });  // wallet profiles and agent pictures (one free signature)
   // Ask Mirai for the app (server/ask.mjs builds on the bot's private modules, so the public repo runs without it)
   ASK = await import("./ask.mjs").catch(() => null);
@@ -148,6 +150,7 @@ export async function handleApi(req, res, url) {
     if (await handleV2(req, res, url, send)) return true;
     if (await handleDrip(req, res, url, send)) return true;
     if (await handleWork(req, res, url, send)) return true;
+    if (await handleCompute(req, res, url, send)) return true;
     if (await handleNames(req, res, url, send)) return true;
     if (ASK && (await ASK.handleAsk(req, res, url, send))) return true;
     send(res, 404, { error: "not found" });

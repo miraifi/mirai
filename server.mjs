@@ -39,6 +39,7 @@ const ROUTES = {
   "/go": "/go.html",
   "/app": "/app.html",
   "/work": "/work.html",
+  "/compute": "/compute.html",
   "/x402": "/x402.html",
   "/x402/merchants": "/x402-merchants.html",
   "/x402-merchants": "/x402-merchants.html",

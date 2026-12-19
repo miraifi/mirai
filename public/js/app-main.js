@@ -1,7 +1,7 @@
 // The MIRAI app (concept A, "HUD Terminal"): one page for agent owners and lenders. A slim icon rail (a bottom bar and a
 // drawer on phones), a compact top bar (the wallet chip with its picture and name, ETH and USDG, Add funds, a search
 // that finds sections or asks Mirai, Ask Mirai, the chain's live block), one working column that swaps sections in
-// place by the address hash (#overview, #borrow, #repay, #lend, #back, #agents, #work, #payments, #funds, #settings,
+// place by the address hash (#overview, #borrow, #repay, #lend, #back, #agents, #work, #compute, #payments, #funds, #settings,
 // #start), so back and forward work and nothing reloads, and Ask Mirai on the right. Sections reuse the Go mode modules
 // (go-*.js); every figure is read from the chain or MIRAI's free API.
 import { M } from "/js/app-core.js";
@@ -20,6 +20,7 @@ const SECTIONS = [
   ["back", "Back", "Back an agent's line: desks, seats and the Ethos lane"],
   ["agents", "Agents", "Search the pool and the ERC-8004 directory", 1],
   ["work", "Work", "Paid requests your agents can take"],
+  ["compute", "Compute", "GPU hours at a locked price, in USDG"],
   ["payments", "Payments", "Your income box and x402 payTo"],
   ["funds", "Funds", "ETH for gas, USDG, swaps and bringing funds in", 1],
   ["settings", "Settings", "Repay on time, line keys and leases"],

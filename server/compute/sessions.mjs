@@ -1,0 +1,273 @@
+// MIRAI Compute sessions: the operator side. A holder puts hour tokens in escrow on-chain (ComputeDesk.start), then
+// asks this service to rent the machine. The service rents it at the GPU provider with the holder's own SSH key,
+// counts the minutes it ran, releases it, and settles the session on-chain: used hours are burned and paid to the
+// provider payout from the series' reserve, the rest returns to the holder.
+//
+//   POST /api/compute/session/open    { sessionId, expiry, sig }      → { token }   prove you are the session's wallet
+//   POST /api/compute/session/launch  { sessionId, token, sshKey }    → the session  rent the machine
+//   GET  /api/compute/session         ?id=&token=                     → the session  state, SSH command, minutes used
+//   POST /api/compute/session/stop    { sessionId, token }            → the session  release the machine and settle
+//
+// `sig` is a plain signed message (see openMessage). Runs only when a provider is configured (providers.mjs) and
+// COMPUTE_OPERATOR_KEY_FILE names the key of the desk's operator ({ address, privateKey }); that key needs a little
+// ETH for gas and can move no funds: it can only settle or cancel open sessions.
+//
+// What protects whom:
+//   holder  · a machine that never comes up, or a launch refused for any reason, is cancelled on-chain: every hour
+//             returns. Minutes count only while the machine is running. If this service vanishes the holder takes
+//             the whole escrow back after the contract's session timeout (reclaim).
+//   desk    · a machine is released when its escrow is used up, and well before the reclaim time; the provider is
+//             also told to stop it by itself (stopAt). A machine priced far above the board price is refused.
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { Contract, Wallet, verifyMessage, formatUnits } from "ethers";
+import { config } from "../config.mjs";
+import { withRpc } from "../chain.mjs";
+import { deskState, refreshDesk } from "./desk.mjs";
+import { priceOf } from "./prices.mjs";
+import { providerFromEnv } from "./providers.mjs";
+
+const ABI = [
+  "function operator() view returns (address)",
+  "function sessionInfo(uint256 sessionId) view returns (tuple(address user, uint32 seriesId, uint64 startedAt, uint64 reclaimAt, uint8 status, uint256 hoursWad, uint256 usedWad))",
+  "function settle(uint256 sessionId, uint256 usedWad)",
+  "function cancel(uint256 sessionId)",
+];
+const OPEN = 1;                                           // ComputeDesk.SessionStatus.Open
+const MINUTE_WAD = 10n ** 18n / 60n;
+const ACTIVE = new Set(["launching", "running", "closing"]);
+const num = (k, d) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : d; };
+
+export const sessionsStatus = { enabled: false, provider: "", operator: "", why: "not configured", active: 0, lastError: "" };
+let provider = null, key = null, FILE = "", DB = { sessions: {} }, busy = false, timer = null;
+let T = {};                                               // timings (ms), read once at start; tests shorten them
+
+export const openMessage = (sessionId, wallet, expiry) => `MIRAI Compute session\nsession: ${sessionId}\nwallet: ${String(wallet).toLowerCase()}\nexpiry: ${expiry}`;
+const SSH_RE = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]{40,2000}={0,3}( [\x20-\x7e]{0,100})?$/;
+export const sshKeyOk = (k) => typeof k === "string" && SSH_RE.test(k.trim());
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+
+function save() { if (!FILE) return; const tmp = FILE + ".tmp"; writeFileSync(tmp, JSON.stringify(DB), { mode: 0o600 }); renameSync(tmp, FILE); }
+const rec = (id) => DB.sessions[String(id)] || null;
+const count = () => Object.values(DB.sessions).filter((r) => ACTIVE.has(r.state)).length;
+
+// minutes used so far (whole minutes, rounded up, never above the escrow)
+export function usedWadOf(r, now = Date.now()) {
+  if (!r.runAt) return 0n;
+  const end = r.endAt || now;
+  const minutes = BigInt(Math.max(0, Math.ceil((end - r.runAt) / 60000 - 1e-9)));
+  const wad = (minutes / 60n) * 10n ** 18n + (minutes % 60n) * MINUTE_WAD;   // full hours stay exact
+  const cap = BigInt(r.hoursWad);
+  return wad > cap ? cap : wad;
+}
+// the wall-clock moment the machine must be released: escrow used up, or the margin before the holder could reclaim
+const escrowEnd = (r) => r.runAt + Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
+const limitOf = (r) => Math.min(escrowEnd(r), r.reclaimAt * 1000 - T.margin);
+
+function view(r, withSsh = false) {
+  const used = usedWadOf(r), left = BigInt(r.hoursWad) - used;
+  const o = {
+    id: r.id, state: r.state, gpu: r.gpu, gpuName: r.gpuName, series: r.series, hours: Number(formatUnits(BigInt(r.hoursWad), 18)),
+    usedMinutes: Number(used / MINUTE_WAD), leftMinutes: Number(left / MINUTE_WAD),
+    launchedAt: r.launchAt || 0, runningSince: r.runAt || 0, endsAt: r.runAt && !r.endAt ? limitOf(r) : 0, endedAt: r.endAt || 0,
+    reclaimAt: r.reclaimAt, machine: r.gpuType || "", tx: r.tx || "", why: r.why || "",
+  };
+  if (withSsh && r.state === "running" && r.ssh) o.ssh = r.ssh;
+  return o;
+}
+// what anyone may know about a session this service handles (no connection details)
+export const sessionPublic = (id) => { const r = rec(id); return r ? { state: r.state, usedMinutes: view(r).usedMinutes, why: r.why || "" } : null; };
+
+async function onchain(id) {
+  const d = deskState();
+  return withRpc(async (p) => { const x = await new Contract(d.address, ABI, p).sessionInfo(id); return { user: x.user, series: Number(x.seriesId), reclaimAt: Number(x.reclaimAt), status: Number(x.status), hoursWad: x.hoursWad }; });
+}
+async function send(fn, args) {
+  const d = deskState();
+  return withRpc(async (p) => {
+    const c = new Contract(d.address, ABI, new Wallet(key.privateKey, p));
+    await c[fn].staticCall(...args);
+    const tx = await c[fn](...args);
+    const rc = await tx.wait();
+    if (!rc || rc.status !== 1) throw new Error("the settlement failed on chain");
+    return tx.hash;
+  });
+}
+
+// close a session on-chain: settle what was used, or cancel when nothing was
+async function close(r) {
+  const used = usedWadOf(r);
+  const x = await onchain(r.id);
+  if (x.status !== OPEN) { r.state = "closed"; r.why ||= "closed on-chain by another path"; return; }
+  r.tx = used > 0n ? await send("settle", [r.id, used]) : await send("cancel", [r.id]);
+  r.usedWad = used.toString();
+  r.state = used > 0n ? "settled" : "cancelled";
+  console.log(`[compute] session #${r.id} ${r.state} · ${Number(used / MINUTE_WAD)} min · ${r.tx}`);
+  refreshDesk().catch(() => {});
+}
+
+async function step(r) {
+  const now = Date.now();
+  if (r.state === "launching") {
+    const p = await provider.get(r.podId);
+    if (p.status === "running") { r.state = "running"; r.runAt = now; r.ssh = p.ssh; r.costPerHour = p.costPerHour || r.costPerHour; console.log(`[compute] session #${r.id} running on ${r.gpuType}`); return; }
+    if (p.status !== "starting") { r.why = "The machine stopped before it came up. Nothing was used; your hours are back in your wallet."; r.state = "closing"; r.endAt = now; return; }
+    if (now - r.launchAt > T.launch) { r.why = "The machine did not come up in time. Nothing was used; your hours are back in your wallet."; r.state = "closing"; r.endAt = now; }
+    return;
+  }
+  if (r.state === "running") {
+    const limit = limitOf(r);
+    if (now >= limit) { r.endAt = limit; r.state = "closing"; r.why ||= limit < escrowEnd(r) ? "Closed at the session's time limit; unused hours returned." : "The hours in escrow were used up."; return; }
+    const p = await provider.get(r.podId);
+    if (p.status === "running") { if (p.ssh) r.ssh = p.ssh; return; }
+    r.endAt = now; r.state = "closing"; r.why ||= "The machine stopped at the provider. Only the minutes it ran are counted.";
+    return;
+  }
+  if (r.state === "closing") {
+    if (r.podId && !r.released) { await provider.terminate(r.podId); r.released = true; r.ssh = null; }
+    await close(r);
+  }
+}
+
+async function tick() {
+  if (busy || !sessionsStatus.enabled) return;
+  busy = true;
+  try {
+    for (const r of Object.values(DB.sessions)) {
+      if (!ACTIVE.has(r.state)) continue;
+      const before = r.state;
+      try { await step(r); if (r.state === "closing" && before !== "closing") await step(r); r.err = 0; sessionsStatus.lastError = ""; }
+      catch (e) { r.err = (r.err || 0) + 1; sessionsStatus.lastError = `#${r.id}: ${e.shortMessage || e.message}`; if (r.err === 1 || r.err % 20 === 0) console.warn("[compute] session", sessionsStatus.lastError); }
+      save();
+    }
+    sessionsStatus.active = count();
+  } finally { busy = false; }
+}
+const soon = () => setTimeout(() => tick().catch(() => {}), 50).unref?.();
+
+// ── requests
+class Refuse extends Error { constructor(code, message) { super(message); this.code = code; } }
+function auth(id, token) {
+  const r = rec(id);
+  if (!r || !r.tokenHash || !token || r.tokenExp < Date.now()) throw new Refuse(401, "Sign in to this session first.");
+  const a = Buffer.from(sha(String(token)), "hex"), b = Buffer.from(r.tokenHash, "hex");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) throw new Refuse(401, "Sign in to this session first.");
+  return r;
+}
+
+export async function openSession({ sessionId, expiry, sig }) {
+  if (!sessionsStatus.enabled) throw new Refuse(503, "GPU sessions are not connected yet.");
+  const id = Number(sessionId), exp = Number(expiry), now = Math.floor(Date.now() / 1000);
+  if (!Number.isInteger(id) || id < 0) throw new Refuse(400, "sessionId");
+  if (!(exp > now) || exp > now + 900) throw new Refuse(400, "expiry must be within the next 15 minutes");
+  const x = await onchain(id).catch(() => null);
+  if (!x || !x.status) throw new Refuse(404, "No such session on the contract.");
+  let who = ""; try { who = verifyMessage(openMessage(id, x.user, exp), String(sig)); } catch {}
+  if (who.toLowerCase() !== x.user.toLowerCase()) throw new Refuse(401, "The signature is not from the wallet that started this session.");
+  const s = deskState().series[x.series];
+  let r = rec(id);
+  if (!r) r = DB.sessions[String(id)] = { id, user: x.user, series: x.series, gpu: s?.gpu || "", gpuName: s?.gpuName || "", hoursWad: x.hoursWad.toString(), reclaimAt: x.reclaimAt, state: x.status === OPEN ? "new" : "closed", createdAt: Date.now() };
+  const token = randomBytes(32).toString("hex");
+  r.tokenHash = sha(token); r.tokenExp = Date.now() + 7 * 86400_000;
+  save();
+  return { token, session: view(r, true) };
+}
+
+export async function launchSession({ sessionId, token, sshKey }) {
+  const r = auth(sessionId, token);
+  if (r.state !== "new") { if (ACTIVE.has(r.state)) return view(r, true); throw new Refuse(409, "This session is already closed."); }
+  if (!sshKeyOk(sshKey)) throw new Refuse(400, "Give an SSH public key (one line, starting with ssh-ed25519 or ssh-rsa).");
+  if (r.pending) throw new Refuse(409, "A launch is already under way.");
+  const x = await onchain(r.id);
+  if (x.status !== OPEN) { r.state = "closed"; save(); throw new Refuse(409, "This session is already closed on the contract."); }
+  if (x.reclaimAt * 1000 - Date.now() < T.margin + 10 * 60_000) throw new Refuse(409, "This session is too close to its time limit. Cancel it to get the hours back and start a new one.");
+  if (!provider.gpus.includes(r.gpu)) throw new Refuse(409, "This GPU model has no machine behind it yet. Cancel to get the hours back.");
+  if (count() >= num("COMPUTE_MAX_SESSIONS", 4)) throw new Refuse(503, "Every machine slot is in use right now. Try again shortly, or cancel to get the hours back.");
+  const bal = await provider.balance();
+  if (bal != null && bal < num("COMPUTE_MIN_BALANCE", 5)) throw new Refuse(503, "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back.");
+  r.pending = true;
+  try {
+    const hoursMs = Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
+    const hardStop = Math.min(Date.now() + hoursMs + T.launch, r.reclaimAt * 1000 - T.margin) + 5 * 60_000;
+    const m = await provider.launch({ gpu: r.gpu, name: `mirai-${config().chainId}-${r.id}`, sshKey: sshKey.trim(), stopAt: hardStop, idem: `mirai-${config().chainId}-${r.id}-${sha(sshKey).slice(0, 8)}` });
+    const ref = priceOf(r.gpu), cap = ref > 0 ? ref * (1 + num("COMPUTE_MAX_OVER_BPS", 2500) / 10000) : 0;
+    if (cap && m.costPerHour > cap) {
+      await provider.terminate(m.id).catch(() => {});
+      throw new Refuse(503, "No machine is on offer near the board price right now. Try again later, or cancel to get the hours back.");
+    }
+    Object.assign(r, { state: "launching", podId: m.id, gpuType: m.gpuType, costPerHour: m.costPerHour, launchAt: Date.now(), why: "" });
+    console.log(`[compute] session #${r.id} launching ${m.gpuType} (${m.id})`);
+  } catch (e) {
+    if (e instanceof Refuse) throw e;
+    console.warn(`[compute] launch #${r.id}:`, e.message);
+    throw new Refuse(503, e.capacity ? "No machine of this model is free right now. Try again in a few minutes, or cancel to get the hours back." : e.funds ? "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back." : "The GPU provider did not accept the launch. Try again, or cancel to get the hours back.");
+  } finally { r.pending = false; save(); sessionsStatus.active = count(); }
+  soon();
+  return view(r, true);
+}
+
+export async function stopSession({ sessionId, token }) {
+  const r = auth(sessionId, token);
+  if (r.pending) throw new Refuse(409, "A launch is under way. Try again in a moment.");
+  if (r.state === "new") { r.state = "closing"; r.endAt = Date.now(); r.why = "Cancelled before a machine was rented. Every hour returned."; }
+  else if (r.state === "launching") { r.state = "closing"; r.endAt = Date.now(); r.why = "Cancelled while the machine was starting. Nothing was used."; }
+  else if (r.state === "running") { r.endAt = Math.min(Date.now(), limitOf(r)); r.state = "closing"; r.why = "Stopped by you."; }
+  else return view(r);
+  save();
+  for (let i = 0; i < 40 && busy; i++) await new Promise((res) => setTimeout(res, 250));
+  await tick();
+  return view(r);
+}
+
+export function getSession({ id, token }) { return view(auth(id, token), true); }
+
+async function body(req) {
+  let s = ""; for await (const c of req) { s += c; if (s.length > 8192) throw new Refuse(413, "too large"); }
+  try { return JSON.parse(s || "{}"); } catch { throw new Refuse(400, "JSON body expected"); }
+}
+export async function handleSessions(req, res, url, send) {
+  const p = url.pathname;
+  if (!p.startsWith("/api/compute/session")) return false;
+  try {
+    if (p === "/api/compute/session" && req.method === "GET") send(res, 200, getSession({ id: url.searchParams.get("id"), token: url.searchParams.get("token") }));
+    else if (req.method !== "POST") send(res, 405, { error: "POST" });
+    else if (p === "/api/compute/session/open") send(res, 200, await openSession(await body(req)));
+    else if (p === "/api/compute/session/launch") send(res, 200, await launchSession(await body(req)));
+    else if (p === "/api/compute/session/stop") send(res, 200, await stopSession(await body(req)));
+    else send(res, 404, { error: "not found" });
+  } catch (e) {
+    if (e instanceof Refuse) send(res, e.code, { error: e.message });
+    else { console.warn("[compute] session api:", e.shortMessage || e.message); send(res, 500, { error: "The session service hit an error. Your hours are safe on the contract." }); }
+  }
+  return true;
+}
+
+async function check() {
+  const d = deskState();
+  if (!d.deployed) { sessionsStatus.enabled = false; sessionsStatus.why = "the Compute contract is not deployed"; return; }
+  try {
+    const op = await withRpc((p) => new Contract(d.address, ABI, p).operator());
+    const ok = op.toLowerCase() === key.address.toLowerCase();
+    if (ok && !sessionsStatus.enabled) console.log(`[compute] sessions on · provider ${provider.name} · operator ${key.address}`);
+    sessionsStatus.enabled = ok; sessionsStatus.why = ok ? "" : "this key is not the desk's operator";
+  } catch (e) { sessionsStatus.lastError = e.shortMessage || e.message; }
+}
+
+export async function initSessions(dataDir, { provider: injected = null, timings = {} } = {}) {
+  T = { tick: num("COMPUTE_TICK_MS", 15_000), launch: num("COMPUTE_LAUNCH_TIMEOUT_MS", 15 * 60_000), margin: num("COMPUTE_RECLAIM_MARGIN_MS", 30 * 60_000), ...timings };
+  provider = injected || providerFromEnv({ local: config().local });
+  if (!provider) { sessionsStatus.why = "no GPU provider configured"; return; }
+  const f = process.env.COMPUTE_OPERATOR_KEY_FILE;
+  if (!f) { sessionsStatus.why = "no operator key configured"; console.warn("[compute] a provider is set but COMPUTE_OPERATOR_KEY_FILE is not: sessions stay off"); return; }
+  try { key = JSON.parse(readFileSync(f, "utf8")); if (!key.privateKey) throw new Error("no privateKey"); key.address ||= new Wallet(key.privateKey).address; }
+  catch (e) { sessionsStatus.why = "operator key not usable"; console.warn("[compute] operator key not usable:", e.message); key = null; return; }
+  FILE = join(dataDir, "compute-sessions.json");
+  if (existsSync(FILE)) { try { DB = JSON.parse(readFileSync(FILE, "utf8")); DB.sessions ||= {}; } catch { console.warn("[compute] compute-sessions.json unreadable; starting empty"); DB = { sessions: {} }; } }
+  for (const r of Object.values(DB.sessions)) r.pending = false;
+  sessionsStatus.provider = provider.name; sessionsStatus.operator = key.address;
+  await check();
+  timer = setInterval(() => { check().then(() => tick()).catch(() => {}); }, T.tick); timer.unref?.();
+}
+export const stopSessions = () => { if (timer) clearInterval(timer); timer = null; };
+export const tickSessions = tick;

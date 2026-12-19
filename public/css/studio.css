@@ -466,3 +466,6 @@ html.pre .scene { opacity: 0; }
 
 /* owner, 2 Dec: no caption plate over the world */
 .plate { display: none !important; }
+
+/* owner, 19 Dec: the world is a loop that plays by itself, so there is nothing to scroll or drag there */
+.worldhint { display: none; }

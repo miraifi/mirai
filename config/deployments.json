@@ -22,6 +22,7 @@
       "buyAndBack": "",
       "timelock": "",
       "fromBlock": 126585904
-    }
+    },
+    "computeDesk": "0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a"
   }
 }
