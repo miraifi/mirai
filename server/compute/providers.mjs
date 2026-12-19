@@ -40,14 +40,17 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, base = "https
       throw new ProviderError(`provider ${r.status}: ${detail}`, { status: r.status, retry: r.status >= 500 || r.status === 429, capacity: r.status === 400 || r.status === 409, funds: r.status === 402 });
     }
   }
+  // Only the direct endpoint (the machine's own sshd on its published port) accepts the holder's key; the provider's
+  // SSH proxy checks keys registered on the provider account instead. So a machine counts as running, and its
+  // minutes start, only once the direct endpoint is there. Until then it is still starting.
   const view = (p) => {
     const st = String(p?.status || "");
-    const d = p?.ssh?.direct, x = p?.ssh?.proxy;
-    const ssh = d?.host ? { host: d.host, port: Number(d.port) || 22, user: d.username || "root", command: d.command || `ssh ${d.username || "root"}@${d.host} -p ${d.port}`, kind: "direct" }
-      : x?.host ? { host: x.host, port: Number(x.port) || 22, user: x.username || "", command: x.command || "", kind: "proxy" } : null;
+    const d = p?.ssh?.direct;
+    const ssh = d?.host && d?.port ? { host: d.host, port: Number(d.port), user: d.username || "root", command: d.command || `ssh ${d.username || "root"}@${d.host} -p ${d.port}`, kind: "direct" } : null;
+    const up = st === "RUNNING" && !!ssh;
     return {
-      status: st === "RUNNING" ? "running" : st === "PROVISIONING" || st === "STARTING" ? "starting" : st === "TERMINATED" ? "gone" : "ended",
-      ssh: st === "RUNNING" ? ssh : null, costPerHour: Number(p?.cost) || 0, startedAt: p?.startedAt ? Date.parse(p.startedAt) : 0, raw: st,
+      status: up ? "running" : st === "RUNNING" || st === "PROVISIONING" || st === "STARTING" ? "starting" : st === "TERMINATED" ? "gone" : "ended",
+      ssh: up ? ssh : null, costPerHour: Number(p?.cost) || 0, startedAt: p?.startedAt ? Date.parse(p.startedAt) : 0, raw: st,
     };
   };
   const cat = { at: 0, gpus: null };

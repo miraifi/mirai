@@ -104,7 +104,7 @@ test("runpod: state, SSH details, terminate and balance", async () => {
 
 test("runpod: a rate limit is waited out and retried", async () => {
   let n = 0;
-  const p = runpod({ apiKey: "k", image: "i", fetchFn: async () => (++n === 1 ? res(429, { detail: "slow down" }, { "retry-after": "0.01" }) : res(200, { id: "p", status: "RUNNING" })) });
+  const p = runpod({ apiKey: "k", image: "i", fetchFn: async () => (++n === 1 ? res(429, { detail: "slow down" }, { "retry-after": "0.01" }) : res(200, { id: "p", status: "RUNNING", ssh: { proxy: null, direct: { host: "1.2.3.4", port: 40022, username: "root" } } })) });
   assert.equal((await p.get("p")).status, "running"); assert.equal(n, 2);
 });
 
@@ -116,4 +116,15 @@ test("mock: starting, then running, gone after terminate", async () => {
   assert.equal((await p.get(id)).status, "running");
   await p.terminate(id);
   assert.equal((await p.get(id)).status, "gone");
+});
+
+test("runpod: a machine with only the provider's SSH proxy is still starting, since the holder's key works on the direct port only", async () => {
+  const pod = { id: "p", status: "RUNNING", cost: 0.34, startedAt: "2026-12-19T00:00:00Z", ssh: { proxy: { host: "ssh.x", port: 22, username: "p-abc", command: "ssh p-abc@ssh.x" }, direct: null } };
+  let direct = false;
+  const p = runpod({ apiKey: "k", image: "i", fetchFn: async () => res(200, direct ? { ...pod, ssh: { ...pod.ssh, direct: { host: "1.2.3.4", port: 40022, username: "root" } } } : pod) });
+  const a = await p.get("p");
+  assert.equal(a.status, "starting"); assert.equal(a.ssh, null);
+  direct = true;
+  const b = await p.get("p");
+  assert.equal(b.status, "running"); assert.equal(b.ssh.command, "ssh root@1.2.3.4 -p 40022"); assert.equal(b.ssh.kind, "direct");
 });
