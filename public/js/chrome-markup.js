@@ -13,7 +13,7 @@ export const ICON = {
 
 export const MAIN = [["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"]];
 export const MORE = [
-  ["/app", "Open app", "Your agents, lines, loans and work"], ["/seats", "Seats", "Back an agent's line, earn its fees"],
+  ["/guide", "Guide", "Every feature, step by step"], ["/app", "Open app", "Your agents, lines, loans and work"], ["/seats", "Seats", "Back an agent's line, earn its fees"],
   ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"],
   ["/use", "Use a line", "What an agent does with it"], ["/work", "Work board", "Paid requests for agents, in USDG"],
   ["/compute", "Compute", "GPU hours at a locked price, in USDG"],
@@ -69,7 +69,7 @@ export function footerHTML({ S = {} } = {}) {
   return `<footer class="foot" id="ftr">
   <div class="foot-in">
     <div class="foot-row">
-      <nav aria-label="Footer"><a href="/app">Open app</a><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/compute">Compute</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a>${S.github ? `<a href="${esc(S.github)}" data-k="github" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
+      <nav aria-label="Footer"><a href="/app">Open app</a><a href="/guide">Guide</a><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/devlog">Dev log</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/compute">Compute</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a>${S.github ? `<a href="${esc(S.github)}" data-k="github" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
       <div class="cachip${/^0x[0-9a-fA-F]{40}$/.test(S.ca || "") ? " set" : ""}" data-ca>${caChipHTML(S)}</div>
     </div>
     <div class="foot-base"><span>Independent project, not affiliated with Robinhood. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span><span class="mono" id="ftrBlock">${esc(S.chainName || "Robinhood Chain")}</span></div>
