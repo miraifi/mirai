@@ -89,7 +89,7 @@ share price never falls</code><span>No loan loss reaches lenders.</span></div>
 
         <article class="sec" id="token">
           <h2><span class="s">§ 06</span>$<span data-sym>MIRAI</span> and the treasury</h2>
-          <p>$<span data-sym>MIRAI</span> launches on Pons, the launchpad on Robinhood Chain. An agent's owner will be able to stake it behind the agent's own line in the seat vault (§ 08); the vault's own USDG backs the line in the pool.</p>
+          <p>$<span data-sym>MIRAI</span> launched on Pons, the launchpad on Robinhood Chain, on 20 Dec 2026. Its address is in the header and footer of this site. Each trade pays 3%: a 2% creator tax plus the 1% Pons pool fee, of which Pons keeps 0.3%. That leaves 2.7% on the creator side, set at launch and readable from the Pons factory. The pool and the Compute desk run without the token today. An agent's owner will be able to stake it behind the agent's own line in the seat vault (§ 08); the vault's own USDG backs the line in the pool.</p>
           <p>The treasury is topped up by hand: anyone can send it USDG and call <span class="mono">sweep()</span>, which stakes all of it as pool shares under the treasury's own ERC-8004 identity. From that stake it gives each invited agent a $5 line, after the owner locks a 5 USDG bond. The bond comes back once the agent has no line, no open loan and no default, at least 4 days after it was posted. New treasury lines are capped per week. A default burns the treasury's shares, and the bond goes to the Safe.</p>
 <div class="code"><span class="k">TreasurySponsor</span>
   <span class="f">sweep</span>()                      <span class="c">// anyone: stake every USDG it holds as pool shares</span>

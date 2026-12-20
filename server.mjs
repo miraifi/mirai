@@ -133,6 +133,8 @@ async function serve(req, res) {
 
   // /go and /start now live inside the app; the app maps their old #tabs to its sections
   if (/^\/(go|start)\/?$/.test(path)) { res.writeHead(302, { location: `/app?from=${path.replace(/\W/g, "")}`, "cache-control": "no-store" }); res.end(); return; }
+  // /verify and /roadmap are named in posts: the contracts and their checks live on /protocol, the roadmap on the guide
+  if (/^\/(verify|proof)\/?$/.test(path)) { res.writeHead(302, { location: "/protocol#addresses", "cache-control": "no-store" }); res.end(); return; }
   if (path.length > 1 && path.endsWith("/") && ROUTES[path.slice(0, -1)]) path = path.slice(0, -1);
   path = ROUTES[path] || path;
   if (path.endsWith("/")) path += "index.html";

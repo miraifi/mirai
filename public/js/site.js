@@ -105,6 +105,10 @@ function header() {
 function footer() {
   if (!$("#ftr")) document.body.insertAdjacentHTML("beforeend", footerHTML({ S }));
   $$("[data-ca]").forEach((c) => { c.innerHTML = caChipHTML(S); c.classList.toggle("set", /^0x[0-9a-fA-F]{40}$/.test(S.ca || "")); });
+  // token links and blocks that exist only once the token does: {CA} filled from the site config, hidden while it is empty
+  const caSet = /^0x[0-9a-fA-F]{40}$/.test(S.ca || "");
+  $$("[data-ca-href]").forEach((a) => { if (caSet) a.href = a.dataset.caHref.replace("{CA}", S.ca); else a.hidden = true; });
+  $$("[data-token-live]").forEach((b) => { b.hidden = !caSet; });
 }
 
 // ── live block ──
