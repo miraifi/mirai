@@ -24,6 +24,9 @@
       "timelock": "",
       "fromBlock": 126585904
     },
-    "computeDesk": "0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a"
+    "computeDesk": "0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a",
+    "feeSplitter": "0xf2a670a722406775E8d1017DDA76077BBbc55C78",
+    "seatFunder": "0xE6DFaDaDDfD0f1fE94A412573D975B986C2CCbAD",
+    "poolPrice": "0x256Db0A8E2D6bdC5fb3d511c271BbaB74C8140b7"
   }
 }

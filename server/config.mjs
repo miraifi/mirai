@@ -11,7 +11,7 @@ const LOCAL = process.env.LOCAL_DEPLOYMENTS ? fileURLToPath(new URL("../" + proc
 let cache = null, at = 0;
 const read = (f) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return {}; } };
 const A = (a) => (a && isAddress(a) ? getAddress(a) : "");
-const KEYS = ["registry", "usdg", "multicall", "pool", "lens", "inviteBond", "treasury", "stockVault", "seatVault", "seatOracle", "stockToken", "seatToken", "computeDesk"];
+const KEYS = ["registry", "usdg", "multicall", "pool", "lens", "inviteBond", "treasury", "stockVault", "seatVault", "seatOracle", "feeSplitter", "seatFunder", "poolPrice", "stockToken", "seatToken", "computeDesk"];
 
 export function config() {
   if (cache && Date.now() - at < 3000) return cache;

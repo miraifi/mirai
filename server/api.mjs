@@ -10,6 +10,7 @@ import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds } from 
 import { handleInvite, initInvite } from "./invite.mjs";
 import { initKeeper, keeperStatus } from "./keeper.mjs";
 import { initOracleKeeper, oracleStatus } from "./oracle-keeper.mjs";
+import { initBuybackKeeper, buybackStats } from "./buyback-keeper.mjs";
 import { handleSeat } from "./seat.mjs";
 import { initRecords, handleRecords, scoreOf } from "./records.mjs";
 import { handleV2 } from "./v2config.mjs";
@@ -48,6 +49,7 @@ export async function initApi({ dataDir, root }) {
   await initInvite(dataDir);
   await initKeeper();
   initOracleKeeper().catch((e) => console.warn("[oracle]", e.message));
+  initBuybackKeeper().catch((e) => console.warn("[buyback]", e.message));
   await initRecords(dataDir);
   await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
@@ -99,6 +101,7 @@ export async function handleApi(req, res, url) {
     }
     if (p === "/api/seat") { await handleSeat(req, res, url, send); return true; }
     if (p === "/api/seat/oracle") { send(res, 200, oracleStatus); return true; }
+    if (p === "/api/buyback") { try { send(res, 200, await buybackStats()); } catch (e) { send(res, 502, { error: "chain read failed" }); } return true; }
     if (p === "/api/status") { send(res, 200, { chainId: c.chainId, chainName: c.chainName, local: c.local, block: await block(), deployed: c.deployed, registry: registryStats().count, keeper: { on: keeperStatus.enabled, lowGas: keeperStatus.lowGas } }); return true; }
     if (p === "/api/stats") {
       const ps = poolState(), list = poolAgents();
