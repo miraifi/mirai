@@ -8,7 +8,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$HERE/_github"
 mkdir -p "$OUT"
 R=(rsync -a --delete --delete-excluded --exclude '.DS_Store')
-"${R[@]}" --exclude 'lib/' --exclude 'out/' --exclude 'cache/' --exclude 'out-*/' --exclude 'cache-*/' --exclude 'broadcast/' --exclude 'deployments/' --exclude 'test/fork/' "$HERE/contracts/" "$OUT/contracts/"
+"${R[@]}" --exclude 'lib/' --exclude 'out/' --exclude 'cache/' --exclude 'out-*/' --exclude 'cache-*/' --exclude 'broadcast/' --include 'deployments/' --include 'deployments/stock-list-4663.json' --exclude 'deployments/*' --include 'test/fork/' --include 'test/fork/FeeSplitFork.t.sol' --include 'test/fork/GuardFork.t.sol' --include 'test/fork/StockVault2Fork.t.sol' --include 'test/fork/StockFunderFork.t.sol' --include 'test/fork/SafeSwitchFork.t.sol' --exclude 'test/fork/*' "$HERE/contracts/" "$OUT/contracts/"
 "${R[@]}" --exclude 'tg*.mjs' --exclude 'buybot*.mjs' --exclude 'botfacts*.mjs' --exclude 'llm.mjs' --exclude 'ask.mjs' --exclude 'lessons*.json' --exclude 'robinhood.mjs' --exclude 'data/' --exclude 'INTEGRATION.md' "$HERE/server/" "$OUT/server/"
 "${R[@]}" --exclude '/_*' "$HERE/public/" "$OUT/public/"
 "${R[@]}" "$HERE/config/" "$OUT/config/"

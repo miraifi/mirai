@@ -8,6 +8,8 @@
 //   - claimAndSplit() when at least SPLIT_MIN ETH waits (claimable in the escrow + held), or once a day for any amount
 //   - fund(amount, floor) on the seat funder when a full chunk waits or a smaller amount has waited FUND_STALE;
 //     floor = ETH price (Hyperliquid, Coinbase fallback) less FLOOR_BPS; every call is simulated first
+//   - the same fund() on the stock funder (same contract, pointed at StockVault v2): the team sends it ETH equal to
+//     STOCK_COMMIT_BPS of every creator-fee split since STOCK_COMMIT_FROM (a team commitment, not a splitter rule)
 // It runs offset from the oracle poster so the two never send at the same moment from the same key.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -39,9 +41,13 @@ const SPLIT_MIN = 2_000_000_000_000_000n; // 0.002 ETH
 const SPLIT_EVERY = 24 * 3600, FUND_STALE = 6 * 3600, FUND_MIN = 300_000_000_000_000n; // 0.0003 ETH
 const FLOOR_BPS = 150n; // the swap must return at least the live ETH price less 1.5%
 const lower = (s) => String(s || "").toLowerCase();
+// team commitment (21 Dec 2026): ETH equal to 10% of each creator-fee split goes to the stock funder, counted from the
+// splitter's totalSplit when the stock funder went live (block 142912372)
+const STOCK_COMMIT_BPS = 1000n, STOCK_COMMIT_FROM = 49_918_275_148_746_892n;
 
-let signer = null, busy = false, lastSplitAt = 0, heldSince = 0;
-export const buybackStatus = { enabled: false, splitter: "", seatFunder: "", activated: false, splits: 0, funds: 0, lastSplitTx: "", lastFundTx: "", lastActivateTx: "", note: "" };
+let signer = null, busy = false, lastSplitAt = 0;
+const heldSince = {};
+export const buybackStatus = { enabled: false, splitter: "", seatFunder: "", stockFunder: "", activated: false, splits: 0, funds: 0, stockFunds: 0, lastSplitTx: "", lastFundTx: "", lastStockFundTx: "", lastActivateTx: "", note: "" };
 
 const read = async (iface, to, fn, args = []) => {
   const r = iface.decodeFunctionResult(fn, await withRpc((p) => p.call({ to, data: iface.encodeFunctionData(fn, args) })));
@@ -82,20 +88,31 @@ async function tick() {
       const h = await send(sp, SPLITTER.encodeFunctionData("claimAndSplit"), "claimAndSplit");
       if (h) { buybackStatus.splits++; buybackStatus.lastSplitTx = h; lastSplitAt = now; }
     }
-    const [chunk, max, last, gap] = await Promise.all([read(FUNDER, sf, "nextChunk"), read(FUNDER, sf, "maxChunk"), read(FUNDER, sf, "lastSwapAt"), read(FUNDER, sf, "minInterval")]);
-    if (chunk < FUND_MIN) { heldSince = 0; return; }
-    if (!heldSince) heldSince = now;
-    if (now < Number(last) + Number(gap)) return;
-    if (chunk >= max || now - heldSince >= FUND_STALE) {
-      const px = await ethUsd();
-      if (!(px > 100)) { buybackStatus.note = "no ETH price; seat funding waits"; return; }
-      const usdPerEth = BigInt(Math.floor(px * 1e6)); // USDG units per ETH
-      const floor = (chunk * usdPerEth * (10_000n - FLOOR_BPS)) / 10_000n / 10n ** 18n;
-      const h = await send(sf, FUNDER.encodeFunctionData("fund", [chunk, floor]), "fund seat vault");
-      if (h) { buybackStatus.funds++; buybackStatus.lastFundTx = h; heldSince = 0; }
+    const h1 = await fundStep(sf, "fund seat vault", now);
+    if (h1) { buybackStatus.funds++; buybackStatus.lastFundTx = h1; }
+    const stf = c.contracts?.stockFunder;
+    if (stf) {
+      const h2 = await fundStep(stf, "fund stock vault", now);
+      if (h2) { buybackStatus.stockFunds++; buybackStatus.lastStockFundTx = h2; }
     }
   } catch (e) { console.warn("[feesplit]", e.shortMessage || e.message); }
   finally { busy = false; }
+}
+
+// swap what waits in one funder to USDG for its vault: a full chunk at once, a smaller amount after FUND_STALE
+async function fundStep(f, label, now) {
+  const [chunk, max, last, gap] = await Promise.all([read(FUNDER, f, "nextChunk"), read(FUNDER, f, "maxChunk"), read(FUNDER, f, "lastSwapAt"), read(FUNDER, f, "minInterval")]);
+  if (chunk < FUND_MIN) { heldSince[f] = 0; return null; }
+  if (!heldSince[f]) heldSince[f] = now;
+  if (now < Number(last) + Number(gap)) return null;
+  if (!(chunk >= max || now - heldSince[f] >= FUND_STALE)) return null;
+  const px = await ethUsd();
+  if (!(px > 100)) { buybackStatus.note = `no ETH price; ${label} waits`; return null; }
+  const usdPerEth = BigInt(Math.floor(px * 1e6)); // USDG units per ETH
+  const floor = (chunk * usdPerEth * (10_000n - FLOOR_BPS)) / 10_000n / 10n ** 18n;
+  const h = await send(f, FUNDER.encodeFunctionData("fund", [chunk, floor]), label);
+  if (h) heldSince[f] = 0;
+  return h;
 }
 
 // public numbers for the site and the bot, read from chain (30 s cache)
@@ -119,6 +136,18 @@ export async function buybackStats() {
     exitTo: exitTo === "0x0000000000000000000000000000000000000000" ? null : exitTo, exitReadyAt: Number(exitReadyAt),
     runner: buybackStatus,
   };
+  const stf = c.contracts?.stockFunder;
+  if (stf) {
+    const g = (fn) => read(FUNDER, stf, fn);
+    const [sSwaps, sEthIn, sUsdg, sLast, sHeld] = await Promise.all([g("swaps"), g("totalEthIn"), g("totalUsdgFunded"), g("lastSwapAt"), withRpc((p) => p.getBalance(stf))]);
+    const committed = split > STOCK_COMMIT_FROM ? ((split - STOCK_COMMIT_FROM) * STOCK_COMMIT_BPS) / 10_000n : 0n;
+    const received = sEthIn + sHeld;
+    Object.assign(v, {
+      stockFunder: stf, stockCommitBps: Number(STOCK_COMMIT_BPS), stockCommitNote: "Team commitment, not a splitter rule: the team sends ETH equal to 10% of every creator-fee split since 21 Dec 2026 to the stock funder, which can only turn it into USDG for the stock vault.",
+      stockCommitted: committed.toString(), stockReceived: received.toString(), stockStillOwed: (committed > received ? committed - received : 0n).toString(),
+      stockSwaps: Number(sSwaps), ethSwappedToStock: sEthIn.toString(), usdgToStockVault: sUsdg.toString(), stockLastSwapAt: Number(sLast), stockEthWaiting: sHeld.toString(),
+    });
+  }
   cache = { at: Date.now(), v };
   return v;
 }
@@ -130,7 +159,7 @@ export async function initBuybackKeeper() {
   catch { console.warn("[feesplit] no key; runner idle"); return; }
   const op = await read(FUNDER, c.contracts.seatFunder, "operator").catch(() => "");
   if (lower(op) !== lower(signer.address)) console.warn("[feesplit] this key is not the seat funder's operator; splits still run, swaps will be refused");
-  buybackStatus.enabled = true; buybackStatus.splitter = c.contracts.feeSplitter; buybackStatus.seatFunder = c.contracts.seatFunder;
+  buybackStatus.enabled = true; buybackStatus.splitter = c.contracts.feeSplitter; buybackStatus.seatFunder = c.contracts.seatFunder; buybackStatus.stockFunder = c.contracts.stockFunder || "";
   console.log("[feesplit] runner on as", signer.address);
   setTimeout(() => { tick(); setInterval(tick, TICK_MS).unref(); }, FIRST_MS).unref();
 }
