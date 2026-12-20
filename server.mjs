@@ -35,6 +35,7 @@ const ROUTES = {
   "/protocol": "/protocol.html",
   "/use": "/use.html",
   "/devlog": "/devlog.html",
+  "/roadmap": "/roadmap.html",
   "/start": "/start.html",
   "/go": "/go.html",
   "/app": "/app.html",

@@ -58,7 +58,7 @@ $("#connect").addEventListener("click", async (e) => {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
-  if (act === "seatStake" || act === "seatRelease") { if (!S.contracts?.seatVault || !S.ca) return toast(`Opens when $${S.tokenSymbol || "MIRAI"} launches`); }
+  if (act.startsWith("seat")) return seatAct(b, act);
   if (!S.deployed) return toast("Opens when the pool contract is live");
   const amt = Number($("#lendAmt").value);
   b.disabled = true;
@@ -69,8 +69,84 @@ document.addEventListener("click", async (e) => {
     me(); pool();
   } catch {} finally { b.disabled = false; }
 });
-if (!S.contracts?.seatVault || !S.ca) $("#seatBox").style.opacity = ".7";
-else { $("#seatTag").textContent = "open"; }
+
+/* ---------- seat vault ---------- */
+const SYM = () => "$" + (S.tokenSymbol || "MIRAI");
+const seatOn = () => Boolean(S.contracts?.seatVault && S.ca);
+const fmtTok = (v, d) => (Number(v) / 10 ** d).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const when = (t) => new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+async function seat() {
+  if (!seatOn()) { $("#seatBox").style.opacity = ".7"; $("#seatNote").textContent = `Opens when ${SYM()} and the seat vault are live.`; return; }
+  try {
+    const c = await ch();
+    const id = $("#seatAgent").value.trim();
+    const owner = wallet.connected ? wallet.address : null;
+    const i = await c.seatInfo(/^\d+$/.test(id) ? id : null, owner);
+    const d = i.decimals, now = Date.now() / 1000;
+    if (/^0x0+$/.test(i.token)) { $("#seatTag").textContent = "not open yet"; $("#seatNote").textContent = `The seat vault is deployed; ${SYM()} is not connected to it yet.`; return; }
+    const stale = !i.price || now - i.price.at > i.maxAge;
+    const cover = !i.price || i.price.vol || stale ? i.cover.stress : i.cover.base;
+    const free = c.fromUsd6(i.free), minLine = c.fromUsd6(i.minLine);
+    $("#seatTag").textContent = free >= minLine ? "open" : "waiting for capacity";
+    $("#seatNote").textContent = free >= minLine
+      ? `Live on Robinhood Chain. The vault can back ${fmt.usd(free, 0)} of new lines right now.`
+      : `Live on Robinhood Chain with ${SYM()} connected. The vault's own USDG backs every line; it has ${fmt.usd(free, 0)} free right now, under the $${minLine} smallest line, so new lines open as it is funded.`;
+    const rows = [
+      ["Price the vault uses", i.price ? `$${(Number(i.price.px) / 1e6).toFixed(6)} per ${SYM()}${i.price.vol ? " · moving" : ""}${stale ? " · old" : ""}` : "no price yet", !i.price],
+      ["Cover asked", `${cover / 10000}x the line`],
+      ["Vault capacity", fmt.usd(free, 0)],
+    ];
+    if (owner) rows.push([`${SYM()} in wallet`, fmtTok(i.wallet, d)]);
+    if (i.book) {
+      if (i.book.open) {
+        rows.push(["This agent's stake", `${fmtTok(i.book.staked, d)} ${SYM()}`], ["Line it supports", fmt.usd(c.fromUsd6(i.supported), 0) + ` · tier ${i.book.tier}`]);
+        if (i.book.fees > 0n) rows.push(["Fees to claim", fmt.usd(c.fromUsd6(i.book.fees))]);
+        if (i.book.pending > 0n) rows.push(["Release asked", `${fmtTok(i.book.pending, d)} ${SYM()} · ${i.book.releaseAt <= now ? "ready now" : "from " + when(i.book.releaseAt)}`]);
+      } else rows.push(["This agent", "no seat line yet"]);
+    }
+    $("#seatKv").innerHTML = kv(rows);
+    $('[data-act="seatRelease"]').textContent = i.book?.open && i.book.pending > 0n && i.book.releaseAt <= now ? "Release now" : "Ask for release";
+    $('[data-act="seatStake"]').textContent = i.book?.open ? "Add to the stake" : "Back my agent";
+    $("#seatBox").style.opacity = "";
+  } catch { $("#seatNote").textContent = "Couldn't read the seat vault right now. Try again in a moment."; }
+}
+async function seatAct(b, act) {
+  if (!seatOn()) return toast(`Opens when ${SYM()} and the seat vault are live`);
+  const id = $("#seatAgent").value.trim(), amt = $("#seatAmt").value.trim().replace(/,/g, "");
+  if (!/^\d+$/.test(id)) return toast("Enter your agent id");
+  b.disabled = true;
+  try {
+    if (!wallet.connected) await wallet.connect();
+    const c = await ch();
+    const i = await c.seatInfo(id, wallet.address);
+    const d = i.decimals, now = Date.now() / 1000;
+    if (act === "seatStake") {
+      if (!(Number(amt) > 0)) return toast(`Enter how much ${SYM()} to stake`);
+      if (i.book?.open) await c.seatStake(id, amt, d);
+      else {
+        if (i.lastOpen && now < i.lastOpen + i.cooldown) return toast(`One new seat line per wallet every 7 days. Next from ${when(i.lastOpen + i.cooldown)}`);
+        const { value, cover } = await c.seatValue(amt, d);
+        let line = [(value * 10000n) / BigInt(cover), i.line1 || 50_000_000n, i.free].reduce((x, y) => (y < x ? y : x));
+        line = (line / 1_000_000n) * 1_000_000n;
+        if (line < i.minLine) {
+          if (i.free < i.minLine) return toast(`The vault has ${fmt.usd(c.fromUsd6(i.free), 0)} free right now; new lines open as it is funded`);
+          return toast(`That stake is worth ${fmt.usd(c.fromUsd6(value))}; a $${c.fromUsd6(i.minLine)} line needs ${fmt.usd(c.fromUsd6(i.minLine) * cover / 10000)} at ${cover / 10000}x cover`);
+        }
+        toast(`Opening a ${fmt.usd(c.fromUsd6(line), 0)} line`);
+        await c.seatOpen(id, amt, line, d);
+      }
+    }
+    if (act === "seatRelease") {
+      if (!i.book?.open) return toast("This agent has no seat line");
+      if (i.book.pending > 0n && i.book.releaseAt <= now) await c.seatRelease(id);
+      else { if (!(Number(amt) > 0)) return toast(`Enter how much ${SYM()} to release`); await c.seatRequestRelease(id, amt, d); }
+    }
+  } catch {} finally { b.disabled = false; seat(); }
+}
+{ const q = new URLSearchParams(location.search).get("agent"); if (q && /^\d+$/.test(q)) $("#seatAgent").value = q; }
+$("#seatAgent").addEventListener("change", seat);
+document.addEventListener("mirai:wallet", seat);
+seat(); setInterval(seat, 60000);
 
 pool(); me();
 setInterval(pool, 30000);

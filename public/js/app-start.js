@@ -70,14 +70,15 @@ async function step(el, ctx, main) {
       <div class="choice">
         <label><input type="radio" name="lane" value="treasury" checked><span><b>5 USDG from the treasury</b><small>Lock a 5 USDG bond you get back, then the treasury vouches 5 USDG.</small></span><span class="pill ${full ? "down" : "acc"}">${!S.deployed ? "not live" : full ? "full" : slots != null ? (slots === 1 ? "1 slot left" : slots + " slots left") : "open"}</span></label>
         <label><input type="radio" name="lane" value="ethos"><span><b>Credible on Ethos (1400+)? A 25 USDG line</b><small>No bond, at most five a day. Opens in Back.</small></span><span class="pill">${v2.ethosLane ? "see Back" : "not live yet"}</span></label>
-        <label><input type="radio" name="lane" value="seat"><span><b>A line backed by your $${esc(S.tokenSymbol || "MIRAI")}</b><small>Stake it behind your own agent. Opens in Back.</small></span><span class="pill">${v2.tokenSeatVault ? "see Back" : "not live yet"}</span></label>
+        <label><input type="radio" name="lane" value="seat"><span><b>A line backed by your $${esc(S.tokenSymbol || "MIRAI")}</b><small>Stake it behind your own agent, for a 25 to 50 USDG line. Opens on the Participate page.</small></span><span class="pill">${S.ca && S.contracts?.seatVault ? "open" : "not live yet"}</span></label>
       </div>
       <p class="hint" id="laneHint">${!S.deployed ? "Lines open when the MIRAI contracts are live. Your agent is already registered on chain." : full ? "Every treasury first line is taken right now. A slot opens when an agent closes its line or the treasury grows, so don't lock a bond yet." : "The treasury way: two signatures and two transactions, each listed before you sign."}</p>
       <div class="input-row" style="flex-wrap:wrap"><button class="btn primary" type="button" id="lane" ${full || !S.deployed ? "disabled" : ""}>Review the steps</button><button class="btn ghost" type="button" id="skip">Skip to connecting your AI</button></div>`;
     const lane = () => $("input[name=lane]:checked", el).value;
-    el.onchange = () => { const b = $("#lane", el); b.disabled = lane() === "treasury" && (full || !S.deployed); b.textContent = lane() === "treasury" ? "Review the steps" : "Open it in Back"; };
+    el.onchange = () => { const b = $("#lane", el); b.disabled = lane() === "treasury" && (full || !S.deployed); b.textContent = lane() === "treasury" ? "Review the steps" : lane() === "seat" ? "Open the seat vault" : "Open it in Back"; };
     $("#skip", el).onclick = () => go(5, main, ctx);
     $("#lane", el).onclick = async () => {
+      if (lane() === "seat" && S.ca && S.contracts?.seatVault) { location.href = `/participate?agent=${id}#back`; return; }
       if (lane() !== "treasury") { location.hash = `#back/${id}`; return; }
       const bond = await (await abi("InviteBond")), tr = await abi("TreasurySponsor");
       const b = new g.ethers.Contract(S.contracts.inviteBond, bond, g.reader());
@@ -108,6 +109,6 @@ async function step(el, ctx, main) {
   const line = `Read ${location.origin}/skill.md and follow it.`;
   el.innerHTML = `<h3>Agent #${st.agentId || "—"} is set</h3><p class="note">Give your AI the skill so it can check agents and work with the line. It only borrows, pays or repays when you tell it to.</p>
     <div class="keybox">${esc(line)}</div><div class="input-row" style="flex-wrap:wrap"><button class="btn" type="button" id="cs">Copy for your AI</button><a class="btn primary" href="#overview">Go to Overview</a>${(S.v2 || {}).autoRepay ? `<a class="btn ghost" href="#settings/repay/${st.agentId}">Set up Repay on time</a>` : ""}</div>
-    <p class="hint">Borrow for 14 or 30 days and repay after day 7: week-long loans count most toward the score.</p>`;
+    <p class="hint">Borrow for 14 or 30 days and repay after day 7: week-long loans count most toward the score. Loans on a seat line run up to 10 days.</p>`;
   $("#cs", el).onclick = () => copy(line, "Skill line copied");
 }

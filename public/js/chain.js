@@ -176,4 +176,48 @@ export async function stockOpen(agentId, token, amount, decimals = 18) {
 }
 export async function stockClose(agentId) { return send("Close the stock line", await write(C.stockVault, "StockVault"), "close", [agentId]); }
 
+// ── seat lines (SeatVault v1): stake $MIRAI behind your own agent's line ──
+const ORACLE = ["function getPrice(address) view returns (uint256 price, uint256 updatedAt, bool volatile_)"];
+const POOLV = ["function free(uint256 sponsorId) view returns (uint256)"];
+// seat reads come from the server (/api/seat reads the chain), so the panel fills in before any wallet is connected
+const big = (o) => (o == null ? o : BigInt(o));
+export async function seatInfo(agentId = null, owner = null, amount = null) {
+  const q = new URLSearchParams();
+  if (agentId != null && agentId !== "") q.set("agent", String(agentId));
+  if (owner) q.set("owner", owner);
+  if (amount != null) q.set("amount", String(amount));
+  const r = await fetch(`/api/seat?${q}`, { cache: "no-store" });
+  if (!r.ok) throw new Error("Couldn't read the seat vault");
+  const j = await r.json();
+  return {
+    ...j, totalStaked: big(j.totalStaked), free: big(j.free), minLine: big(j.minLine), line1: big(j.line1), supported: big(j.supported), wallet: big(j.wallet || "0"),
+    price: j.price ? { ...j.price, px: big(j.price.px) } : null,
+    book: j.book ? { ...j.book, staked: big(j.book.staked), pending: big(j.book.pending), fees: big(j.book.fees) } : null,
+    value: j.value ? { value: big(j.value.value), cover: j.value.cover } : null,
+  };
+}
+// the dollar value the vault gives a stake (USDG, 6 decimals) and the cover it asks for (bps)
+export async function seatValue(amount, decimals = 18) {
+  const i = await seatInfo(null, null, ethers.parseUnits(String(amount), decimals).toString());
+  return i.value;
+}
+export async function seatOpen(agentId, amount, line6, decimals = 18) {
+  const v = await write(C.seatVault, "SeatVault");
+  const token = await v.platformToken();
+  const a = ethers.parseUnits(String(amount), decimals);
+  await ensureAllowance(token, C.seatVault, a, "Approve $MIRAI");
+  const sid = await v.sponsorId();
+  const { c, sig } = await signConsent(agentId, sid, 0);
+  return send("Open the seat line", v, "open", [agentId, a, line6, c, sig]);
+}
+export async function seatStake(agentId, amount, decimals = 18) {
+  const v = await write(C.seatVault, "SeatVault");
+  const a = ethers.parseUnits(String(amount), decimals);
+  await ensureAllowance(await v.platformToken(), C.seatVault, a, "Approve $MIRAI");
+  return send("Add to the stake", v, "stake", [agentId, a]);
+}
+export async function seatRequestRelease(agentId, amount, decimals = 18) { return send("Ask for release", await write(C.seatVault, "SeatVault"), "requestRelease", [agentId, ethers.parseUnits(String(amount), decimals)]); }
+export async function seatRelease(agentId) { return send("Release", await write(C.seatVault, "SeatVault"), "release", [agentId]); }
+export async function seatClaim(agentId) { return send("Claim fees", await write(C.seatVault, "SeatVault"), "claimFees", [agentId]); }
+
 export { ethers, reason };

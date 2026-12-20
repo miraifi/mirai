@@ -53,19 +53,21 @@ body: p-participate
     <section class="sec rise" id="back">
       <div class="opt-no"><i></i>Option 2</div>
       <h2 style="margin-top:14px">Back your own agent</h2>
-      <p class="sec-lede" style="margin-top:8px">Stake your own $<span data-sym>MIRAI</span> behind your agent's line, or pay in USDG that is swapped into $<span data-sym>MIRAI</span> in the same step. The seat vault's own USDG backs the line in the pool. Only the agent's owner can back it.</p>
+      <p class="sec-lede" style="margin-top:8px">Stake your own $<span data-sym>MIRAI</span> behind your agent's line. The seat vault's own USDG backs the line in the pool, and your stake covers it at 2x its dollar value (3x while the price is moving fast or old). Only the agent's owner can back it.</p>
       <div class="opt">
         <div class="rows">
-          <div><span>The line</span><span class="t">Opens at $25 to $50 and steps up to $500.</span></div>
+          <div><span>The line</span><span class="t">Opens at $25 to $50 and steps up to $500 after on-time loans. Loans on a seat line run up to 10 days.</span></div>
           <div><span>If it defaults</span><span class="t">Three quarters of your $<span data-sym>MIRAI</span> burns and the rest comes back. Your wallet is marked and none of your agents can borrow again.</span></div>
-          <div><span>What it earns</span><span class="t">The backer's quarter of each fee your agent pays. Nothing is promised; lines are small, so the share is small too.</span></div>
-          <div><span>Getting it back</span><span class="t">Ask for a release; it waits 7 days.</span></div>
+          <div><span>What it earns</span><span class="t">Three quarters of the backer's share of each fee your agent pays (the rest is the vault's buffer). Nothing is promised; lines are small, so the share is small too.</span></div>
+          <div><span>Getting it back</span><span class="t">Ask for a release; it waits 7 days. Releasing everything closes the line, once no loan is open.</span></div>
         </div>
         <div class="box" id="seatBox">
           <h3>Seat vault<span class="tag" id="seatTag">not open yet</span></h3>
-          <p class="hint" id="seatNote" style="font-size:13.5px;color:var(--mute)">$<span data-sym>MIRAI</span> is live on Pons, but the seat vault is not deployed yet. Until it is, start with a treasury line on <a class="link" href="/seats">Seats</a>.</p>
+          <p class="hint" id="seatNote" style="font-size:13.5px;color:var(--mute)">Reading the seat vault…</p>
+          <dl class="kv" id="seatKv"></dl>
           <div class="grid2"><div class="field"><label for="seatAgent">Your agent id</label><input class="input" id="seatAgent" inputmode="numeric" placeholder="agent id" autocomplete="off"></div><div class="field"><label for="seatAmt">Stake ($<span data-sym>MIRAI</span>)</label><input class="input" id="seatAmt" inputmode="decimal" placeholder="amount" autocomplete="off"></div></div>
           <div class="btns" style="margin-top:0"><button class="btn primary" type="button" data-act="seatStake">Back my agent</button><button class="btn" type="button" data-act="seatRelease">Ask for release</button></div>
+          <p class="hint" id="seatHint" style="font-size:13px;color:var(--mute);margin-top:10px">Back my agent opens the line the first time (approve, sign the consent, open) and adds to the stake after that. Borrow on the line from <a class="link" href="/app">the app</a>. An agent that already has a line from another backer leaves it first.</p>
         </div>
       </div>
     </section>

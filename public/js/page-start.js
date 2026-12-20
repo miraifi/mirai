@@ -50,13 +50,13 @@ async function render() {
     panel.innerHTML = `<h3>How agent #${st.agentId} starts</h3>
       <div class="choice">
         <label><input type="radio" name="lane" value="treasury" checked><span><b>$5 from the treasury</b><small>Lock a 5 USDG bond you get back, then the treasury vouches $5.</small></span><span class="pill ${full ? "down" : "acc"}">${full ? "full" : slots != null ? (slots === 1 ? "1 slot left" : slots + " slots left") : "open"}</span></label>
-        <label><input type="radio" name="lane" value="seat"><span><b>A $50 line backed by your $${esc(S.tokenSymbol)}</b><small>Stake your own $${esc(S.tokenSymbol)} in the seat vault.</small></span><span class="pill">${S.ca && S.contracts?.seatVault ? "open" : "at launch"}</span></label>
+        <label><input type="radio" name="lane" value="seat"><span><b>A $25 to $50 line backed by your $${esc(S.tokenSymbol)}</b><small>Stake your own $${esc(S.tokenSymbol)} in the seat vault. Opens on the Participate page.</small></span><span class="pill">${S.ca && S.contracts?.seatVault ? "open" : "at launch"}</span></label>
         <label><input type="radio" name="lane" value="ethos"><span><b>Credible on Ethos (1400+)? A $25 line</b><small>No bond, at most five a day.</small></span><span class="pill">soon</span></label>
       </div>
       <div class="input-row" style="flex-wrap:wrap"><button class="btn" type="button" id="bond">1 · Lock the bond</button><button class="btn primary" type="button" id="open">2 · Get the invite and open the line</button></div>
       <p class="hint" id="laneHint">${!live ? "Lines open when the MIRAI contracts are live. Your agent is already registered on chain." : full ? "Every treasury first line is taken right now. A slot opens when an agent closes its line or the treasury grows, so don't lock a bond yet: check back later. Your agent is already registered on chain." : "Two signatures and two transactions. Nothing moves before you confirm each."}</p>`;
     const lane = () => $("input[name=lane]:checked").value;
-    const guard = () => { if (!live) { toast("Opens when the MIRAI contracts are live"); return false; } if (lane() === "treasury" && full) { toast("The treasury lane is full right now. Check back later"); return false; } if (lane() !== "treasury") { toast(lane() === "seat" ? `Opens when $${S.tokenSymbol} launches` : "The Ethos lane opens soon"); return false; } return true; };
+    const guard = () => { if (!live) { toast("Opens when the MIRAI contracts are live"); return false; } if (lane() === "treasury" && full) { toast("The treasury lane is full right now. Check back later"); return false; } if (lane() === "seat" && S.ca && S.contracts?.seatVault) { location.href = `/participate?agent=${st.agentId}#back`; return false; } if (lane() !== "treasury") { toast(lane() === "seat" ? `Opens when $${S.tokenSymbol} launches` : "The Ethos lane opens soon"); return false; } return true; };
     $("#bond").onclick = async () => { if (!guard()) return; try { const c = await ch(); await c.postBond(st.agentId); } catch {} };
     $("#open").onclick = async () => { if (!guard()) return; try { const c = await ch(); await c.firstLine(st.agentId); go(5); } catch {} };
     if (full) { $("#bond").disabled = true; $("#open").disabled = true; }
@@ -66,7 +66,7 @@ async function render() {
     const line = `Read ${location.origin}/skill.md and follow it.`;
     panel.innerHTML = `<h3>Agent #${st.agentId || "—"} is set</h3><p class="note">Give your AI the skill so it can check agents and work with the line. It only borrows, pays or repays when you tell it to.</p>
       <div class="keybox">${esc(line)}</div><div class="input-row"><button class="btn" type="button" id="cs">Copy for your AI</button><a class="btn primary" href="/go">Go to your account</a><a class="btn ghost" href="/agent/${st.agentId}">Its public page</a></div>
-      <p class="hint">Borrow for 14 or 30 days and repay after day 7: week-long loans count most toward the score.</p>`;
+      <p class="hint">Borrow for 14 or 30 days and repay after day 7: week-long loans count most toward the score. Loans on a seat line run up to 10 days.</p>`;
     $("#cs").onclick = () => copy(line, "Skill line copied");
   }
 }

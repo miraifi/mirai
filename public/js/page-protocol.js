@@ -34,9 +34,9 @@ async function load() {
     tb.innerHTML = DEFAULTS.map(([k, v, m]) => `<tr><td class="mono">${k}</td><td class="num">${v}</td><td class="muted">${m}</td></tr>`).join("");
   }
   const c = S.contracts || {};
-  const names = [["pool", "MiraiPool"], ["lens", "MiraiLens"], ["treasury", "TreasurySponsor"], ["inviteBond", "InviteBond"], ["stockVault", "StockVault"], ["seatVault", "SeatVault"], ["computeDesk", "ComputeDesk (GPU hours)"], ["registry", "ERC-8004 identity registry"], ["usdg", "USDG"]];
+  const names = [["pool", "MiraiPool"], ["lens", "MiraiLens"], ["treasury", "TreasurySponsor"], ["inviteBond", "InviteBond"], ["stockVault", "StockVault"], ["seatVault", "SeatVault"], ["seatOracle", "MiraiPushOracle ($MIRAI price)"], ["computeDesk", "ComputeDesk (GPU hours)"], ["registry", "ERC-8004 identity registry"], ["usdg", "USDG"]];
   // MIRAI's own contracts are source-verified on Sourcify (exact match) on Robinhood Chain
-  const own = new Set(["pool", "lens", "treasury", "inviteBond", "stockVault", "seatVault", "computeDesk"]);
+  const own = new Set(["pool", "lens", "treasury", "inviteBond", "stockVault", "seatVault", "seatOracle", "computeDesk"]);
   const verified = S.deployed && Number(S.chainId) === 4663;
   const src = (k) => verified && own.has(k) && c[k] ? ` <a class="link" href="https://repo.sourcify.dev/4663/${esc(c[k])}" target="_blank" rel="noopener">verified source ${I.out}</a>` : "";
   $("#addrList").innerHTML = names.map(([k, n]) => `<li><span>${n}</span><span>${c[k] ? `<span class="mono">${esc(c[k])}</span> <button class="btn sm ghost" type="button" data-copy="${esc(c[k])}" aria-label="Copy">${I.copy}</button>${S.explorer ? ` <a class="link" href="${esc(S.explorer)}/address/${esc(c[k])}" target="_blank" rel="noopener">explorer ${I.out}</a>` : ""}${src(k)}` : `<span class="muted">not deployed yet</span>`}</span></li>`).join("");
