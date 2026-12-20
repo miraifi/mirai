@@ -9,7 +9,7 @@ import { withRpc } from "./chain.mjs";
 
 const ABI_DIR = fileURLToPath(new URL("../contracts/abi/", import.meta.url));
 const VAULT = new Interface(JSON.parse(readFileSync(ABI_DIR + "SeatVault.json", "utf8")));
-const POOL = new Interface(["function free(uint256 sponsorId) view returns (uint256)"]);
+const POOL = new Interface(["function free(uint256 sponsorId) view returns (uint256)", "function sponsorInfo(uint256 sponsorId) view returns (tuple(bool enrolled, address owner, uint256 shares, uint256 backing, uint256 delegatedOut, uint256 feeLocked, uint256 free, uint256 childrenDefaulted, uint256 unclaimedFees, uint256 enrolledAt, uint256 lastStakeAt, uint256 maxTerm, address hook))"]);
 const ORACLE = new Interface(["function getPrice(address) view returns (uint256 price, uint256 updatedAt, bool volatile_)"]);
 const ERC20 = new Interface(["function decimals() view returns (uint8)", "function balanceOf(address) view returns (uint256)"]);
 
@@ -28,6 +28,8 @@ async function vaultState() {
   ]);
   const v = { vault: V, token, oracle, sponsorId: s(sid), totalStaked: s(staked), maxAge: Number(sp.maxPriceAge), cover: { base: Number(sp.baseCoverBps), stress: Number(sp.stressCoverBps) }, minLine: s(sp.minOpenLine), maxLoanDays: Number(sp.maxLoanTerm) / 86400, cooldown: Number(sp.ownerCooldown), releaseDelay: Number(sp.releaseDelay), free: "0", price: null, decimals: 18, line1: "50000000" };
   try { v.free = s((await call(c.contracts.pool, POOL, "free", [sid]))[0]); } catch {}
+  // the vault keeps no USDG itself: fund() stakes it into the pool as this sponsor, so the backing is read there
+  try { const [i] = await call(c.contracts.pool, POOL, "sponsorInfo", [sid]); v.pool = c.contracts.pool; v.backing = s(i.backing); v.linesOut = s(i.delegatedOut); } catch {}
   try { v.line1 = s((await call(V, VAULT, "tierCeiling", [1]))[0]); } catch {}
   if (token !== ZeroAddress) {
     try { const [px, at, vol] = await call(oracle, ORACLE, "getPrice", [token]); v.price = { px: s(px), at: Number(at), vol }; } catch {}

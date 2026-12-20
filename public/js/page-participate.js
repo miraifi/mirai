@@ -89,12 +89,14 @@ async function seat() {
     const free = c.fromUsd6(i.free), minLine = c.fromUsd6(i.minLine);
     $("#seatTag").textContent = free >= minLine ? "open" : "waiting for capacity";
     $("#seatNote").textContent = free >= minLine
-      ? `Live on Robinhood Chain. The vault can back ${fmt.usd(free, 0)} of new lines right now.`
-      : `Live on Robinhood Chain with ${SYM()} connected. The vault's own USDG backs every line; it has ${fmt.usd(free, 0)} free right now, under the $${minLine} smallest line, so new lines open as it is funded.`;
+      ? `Live on Robinhood Chain. The vault can back ${fmt.usd(free, 0)} of new lines right now. Its USDG is staked in the pool as sponsor ${i.sponsorId}, so the vault contract itself holds none.`
+      : `Live on Robinhood Chain. Its USDG is staked in the pool as sponsor ${i.sponsorId} (the vault contract itself holds none) and backs ${fmt.usd(c.fromUsd6(i.linesOut), 0)} of open seat lines. ${fmt.usd(free, 0)} is free, under the $${minLine} smallest line, so new lines open as more USDG is added.`;
     const rows = [
       ["Price the vault uses", i.price ? `$${(Number(i.price.px) / 1e6).toFixed(6)} per ${SYM()}${i.price.vol ? " · moving" : ""}${stale ? " · old" : ""}` : "no price yet", !i.price],
       ["Cover asked", `${cover / 10000}x the line`],
-      ["Vault capacity", fmt.usd(free, 0)],
+      ["USDG behind seat lines", fmt.usd(c.fromUsd6(i.backing), 2) + " · staked in the pool"],
+      ["Seat lines out now", fmt.usd(c.fromUsd6(i.linesOut), 0)],
+      ["Free for new lines", fmt.usd(free, 0)],
     ];
     if (owner) rows.push([`${SYM()} in wallet`, fmtTok(i.wallet, d)]);
     if (i.book) {

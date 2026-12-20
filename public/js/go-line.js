@@ -95,7 +95,7 @@ async function ethos(el, ctx, id) {
 async function seat(el, ctx, id) {
   const box = $("#seatBox", el);
   if (!g.live("tokenSeatVault")) {
-    if (S.ca && S.contracts?.seatVault) { box.innerHTML = `<div class="action-box notch"><h3>Seat line</h3><p class="note">Stake $${esc(S.tokenSymbol || "MIRAI")} behind agent #${esc(String(id ?? ""))} for a 25 to 50 USDG line from the seat vault. On a default 75% of the stake burns and the rest comes back; a release waits 7 days.</p><div class="input-row"><a class="btn primary" href="/participate?agent=${encodeURIComponent(String(id ?? ""))}#back">Open the seat vault</a></div></div>`; return; }
+    if (S.ca && S.contracts?.seatVault) { box.innerHTML = `<div class="action-box notch"><h3>Seat line</h3><p class="note">Stake $${esc(S.tokenSymbol || "MIRAI")} behind agent #${esc(String(id ?? ""))} for a 10 to 50 USDG line from the seat vault. On a default 75% of the stake burns and the rest comes back; a release waits 7 days.</p><div class="input-row"><a class="btn primary" href="/participate?agent=${encodeURIComponent(String(id ?? ""))}#back">Open the seat vault</a></div></div>`; return; }
     box.innerHTML = g.notLive("Token seat", SEAT_WHAT); return;
   }
   box.innerHTML = `<div class="action-box notch"><h3>Token seat</h3><p class="note">Reading the vault…</p></div>`;

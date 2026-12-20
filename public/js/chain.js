@@ -190,7 +190,7 @@ export async function seatInfo(agentId = null, owner = null, amount = null) {
   if (!r.ok) throw new Error("Couldn't read the seat vault");
   const j = await r.json();
   return {
-    ...j, totalStaked: big(j.totalStaked), free: big(j.free), minLine: big(j.minLine), line1: big(j.line1), supported: big(j.supported), wallet: big(j.wallet || "0"),
+    ...j, totalStaked: big(j.totalStaked), free: big(j.free), backing: big(j.backing || "0"), linesOut: big(j.linesOut || "0"), minLine: big(j.minLine), line1: big(j.line1), supported: big(j.supported), wallet: big(j.wallet || "0"),
     price: j.price ? { ...j.price, px: big(j.price.px) } : null,
     book: j.book ? { ...j.book, staked: big(j.book.staked), pending: big(j.book.pending), fees: big(j.book.fees) } : null,
     value: j.value ? { value: big(j.value.value), cover: j.value.cover } : null,
