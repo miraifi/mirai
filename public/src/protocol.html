@@ -9,13 +9,13 @@ js: page-protocol
     <div class="wrap">
       <span class="eyebrow"><i></i>The protocol</span>
       <h1>How the pool works,<br><em>all of it.</em></h1>
-      <p class="lede">The model, what a default does, the score, the invariants and every parameter of the pool, read live from the contracts on Robinhood Chain. Section 08 marks what runs today and what comes next.</p>
+      <p class="lede">The model, what a default does, the score, the invariants and every parameter of the pool, read live from the contracts on Robinhood Chain. Section 08 marks what runs today and what comes next, and section 09 covers Compute.</p>
     </div>
   </section>
   <section class="floor tight">
     <div class="wrap doc">
       <nav class="toc" aria-label="Sections">
-        <a href="#model">01 · Model</a><a href="#lifecycle">02 · Loans and defaults</a><a href="#score">03 · Score</a><a href="#invariants">04 · Invariants</a><a href="#params">05 · Parameters</a><a href="#token">06 · $<span data-sym>MIRAI</span> and the treasury</a><a href="#interface">07 · Interface</a><a href="#vaults">08 · Vaults</a><a href="#addresses">09 · Addresses</a>
+        <a href="#model">01 · Model</a><a href="#lifecycle">02 · Loans and defaults</a><a href="#score">03 · Score</a><a href="#invariants">04 · Invariants</a><a href="#params">05 · Parameters</a><a href="#token">06 · $<span data-sym>MIRAI</span> and the treasury</a><a href="#interface">07 · Interface</a><a href="#vaults">08 · Vaults</a><a href="#compute">09 · Compute</a><a href="#addresses">10 · Addresses</a>
       </nav>
       <div>
         <article class="sec" id="model">
@@ -138,8 +138,32 @@ GET /api/check?agent=:id                                     <span class="c">fre
           <p class="hint">A counted loan lasts 8 to 10 days, is repaid on time at least 7 days after it was taken, and is at least half the tier's ceiling.</p>
         </article>
 
+        <article class="sec" id="compute">
+          <h2><span class="s">§ 09</span>Compute</h2>
+          <p>A second contract, separate from the pool: ComputeDesk sells GPU hours in USDG at a locked price. It holds no pool money and the pool holds none of its. One hour token is one hour on one GPU model with one expiry.</p>
+<div class="code">price(h)     = market(gpu) · (1 + 5% markup + premium(expiry))    <span class="c">// premium 2% / 6% / 12% for 30 / 90 / 180 days</span>
+buy(h)       USDG in → hour tokens out ; all but the markup stays in the series' reserve
+start(h)     hour tokens → escrow in the contract                 <span class="c">// nothing is spent yet</span>
+settle(used) used hours are paid out of the reserve ; the rest of the escrow returns to the holder
+cancel       every escrowed hour returns
+reclaim      the holder takes the escrow back alone, three days after start, if nobody settled
+swapBack(h)  after expiry: market(gpu) less 5%, never above the series' average price paid before markup, for 180 days</div>
+          <div class="roles">
+            <div><b>Who can do what</b><p>A price poster can move a GPU's price by at most 30% in one post and post once an hour per GPU. A price older than 36 hours stops new buys until it is refreshed. An operator key can only settle or cancel sessions; a settlement pays the used hours to the provider payout wallet and nowhere else. The wallet that receives the markup was set at deploy and is locked. One owner key sets the other parameters, opens series and can pause new buys and sessions; sessions already open still settle, cancel and reclaim.</p></div>
+            <div><b>What happens off chain</b><p>The machine. When a holder launches a session, the session service rents a GPU from a cloud provider with the holder's own SSH public key and counts minutes only while that machine runs. If no machine is free, nothing is counted and the hours can be cancelled back. The contract cannot see the machine, which is why the holder can always reclaim an unsettled escrow.</p></div>
+          </div>
+          <p>Checked on mainnet on 20 Dec 2026, with real USDG:</p>
+          <ul class="bullets">
+            <li><span>Hours bought</span><span>1 hour of RTX 4090 for 0.595348 USDG; the contract's quote and the site's quote were equal.</span></li>
+            <li><span>A session run and settled</span><span>A real RTX 4090 reached over SSH for 2 minutes; 2 minutes settled, 0.97 hours returned. <a class="link" href="https://robinhoodchain.blockscout.com/tx/0xb0972a2bb0c9574882134cea304fcff895e5055f53fcc02dfffb0b4b0f411fdf" target="_blank" rel="noopener">Settle transaction</a></span></li>
+            <li><span>Send, cancel, refusals</span><span>Hours sent to another wallet; a session cancelled before a machine with every hour returned; a buy under one minute and a swap-back before expiry both refused by the contract.</span></li>
+            <li><span>Not checked yet</span><span>Swap-back after expiry (the first series expires on 18 Jan 2027) and the three-day reclaim. Both pass on a test chain; neither has happened on mainnet.</span></li>
+          </ul>
+          <p class="hint">Live prices, the series and the reserve are on <a class="link" href="/compute">Compute</a>. The contract's address and verified source are in § 10.</p>
+        </article>
+
         <article class="sec" id="addresses">
-          <h2><span class="s">§ 09</span>Addresses</h2>
+          <h2><span class="s">§ 10</span>Addresses</h2>
           <p>The contracts this site reads, on <span data-chain>Robinhood Chain</span>.</p>
           <ul class="bullets" id="addrList"></ul>
           <p class="hint" id="addrNote"></p>
