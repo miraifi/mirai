@@ -1,9 +1,9 @@
 // Starter gas: a small amount of ETH on Robinhood Chain, once per wallet, so a new owner can create its first agent
-// and open its first line (register, bond, invite, first line) without buying ETH first.
+// and open its line without buying ETH first.
 //   GET  /api/drip/status    { on, amountWei, amountEth, dailyCap, remainingToday, minUsdg, belowWei, rules }
 //   POST /api/drip/starter   { address, issuedAt, signature }  signature = personal_sign of dripMessage() (public/js/app-drip-msg.js)
 // Rules: the key comes ONLY from STARTER_GAS_KEY_FILE ({address, privateKey}); without it starter gas is off. One drip
-// per wallet ever; the text is fresh (10 minutes); the wallet holds at least 5 USDG (the bond) and less ETH than the
+// per wallet ever; the text is fresh (10 minutes); the wallet holds at least 5 USDG and less ETH than the
 // drip; it owns no MIRAI agent with a line yet; at most STARTER_GAS_DAILY drips per UTC day (default 20), each
 // STARTER_GAS_WEI (default 30000000000000 = 0.00003 ETH); a few requests an hour per network. Records persist in
 // $DATA_DIR/drip.json (atomic temp file + rename). The key is never logged or returned.
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { verifyMessage, isAddress, getAddress, formatEther } from "ethers";
 import { dripMessage, DRIP_FRESH_S } from "../../public/js/app-drip-msg.js";
 
-const MIN_USDG = 5_000_000n;          // 5 USDG, the bond of a treasury first line
+const MIN_USDG = 5_000_000n;          // 5 USDG in the wallet: keeps throwaway wallets out
 const PER_NET_HOUR = 4;               // requests an hour from one network (an IPv6 /64 counts as one)
 const BODY_MAX = 2048;
 let FILE = "", STATE = { v: 1, wallets: {}, days: {} }, deps = null, clock = () => Math.floor(Date.now() / 1000);
@@ -116,7 +116,7 @@ export async function handleDrip(req, res, url, send) {
     let eth, usdg, lined;
     try { [eth, usdg, lined] = await Promise.all([deps.ethBalance(address), deps.usdgBalance(address), deps.hasLinedAgent(address)]); }
     catch { send(res, 503, { error: "The chain can't be read right now; try again in a minute.", code: "chain" }); return true; }
-    if (BigInt(usdg) < MIN_USDG) { send(res, 409, { error: "Add at least 5 USDG to this wallet first (the bond of the first line); then ask again.", code: "usdg" }); return true; }
+    if (BigInt(usdg) < MIN_USDG) { send(res, 409, { error: "Starter gas is for wallets with at least 5 USDG. Add USDG first, then ask again.", code: "usdg" }); return true; }
     if (BigInt(eth) >= e.amount) { send(res, 409, { error: "This wallet already holds enough ETH for its first steps.", code: "has_eth" }); return true; }
     if (lined) { send(res, 409, { error: "This wallet already owns a MIRAI agent with a line: starter gas is for a first agent.", code: "has_line" }); return true; }
     let tx;

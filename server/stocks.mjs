@@ -4,18 +4,23 @@ import { Interface } from "ethers";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { multicall } from "./chain.mjs";
+import { config } from "./config.mjs";
 
-const LIST = JSON.parse(readFileSync(fileURLToPath(new URL("./data/stock-feeds.json", import.meta.url)), "utf8")).stocks;
+// STOCK_FEEDS_FILE: another list with the same fields, for a local test chain
+const LIST = JSON.parse(readFileSync(process.env.STOCK_FEEDS_FILE || fileURLToPath(new URL("./data/stock-feeds.json", import.meta.url)), "utf8")).stocks;
 const LTV = { SGOV: 70, SPY: 60, QQQ: 60, AAPL: 50, AMZN: 50, ASML: 50, GOOGL: 50, META: 50, MSFT: 50, NVDA: 50, ORCL: 50, TSM: 50, SLV: 50, EWY: 50,
   AMD: 40, BABA: 40, COIN: 40, DELL: 40, GME: 40, INTC: 40, MSTR: 40, MU: 40, PLTR: 40, SPCX: 40, TSLA: 40, USO: 40,
   CRCL: 30, CRWV: 30, NBIS: 30, RKLB: 30, SNDK: 30, USAR: 30, IONQ: 25, CLSK: 25, RGTI: 25 };
 const FEED = new Interface(["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)"]);
+const V3 = new Interface(["function canOpen(address) view returns (bool)"]);
 const S = { at: 0, rows: [] };
 const hist = new Map(); // symbol → [{t, p}]
 
 async function read() {
   try {
-    const res = await multicall(LIST.map((s) => ({ target: s.feed, iface: FEED, fn: "latestRoundData" })));
+    const vault = config().contracts.stockVault3; // the vault that checks every loan also says which tokens it takes now
+    const all = await multicall([...LIST.map((s) => ({ target: s.feed, iface: FEED, fn: "latestRoundData" })), ...(vault ? LIST.map((s) => ({ target: vault, iface: V3, fn: "canOpen", args: [s.token] })) : [])]);
+    const res = all.slice(0, LIST.length), can = all.slice(LIST.length);
     const now = Date.now() / 1000;
     S.rows = LIST.map((s, i) => {
       const r = res[i];
@@ -30,6 +35,7 @@ async function read() {
       let status = "open", reason = "";
       if (now - updatedAt > s.heartbeat + 7200) { status = "hold"; reason = "price reading is stale"; }
       else if (move !== null && Math.abs(move) > 0.12) { status = "hold"; reason = "the price moved sharply"; }
+      else if (vault && can[i]?.ok && !can[i].value) { status = "hold"; reason = "the vault waits for a steady price"; }
       return { symbol: s.symbol, name: s.name, token: s.token, decimals: s.decimals, feed: s.feed, ltv: LTV[s.symbol] || 25, price, updatedAt, move, status, reason };
     });
     S.at = Date.now();

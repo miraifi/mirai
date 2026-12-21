@@ -28,7 +28,7 @@ export async function initRegistry(dataDir) {
 async function save() {
   if (!dirty || !FILE) return;
   dirty = false;
-  await writeFile(FILE + ".tmp", JSON.stringify(S)).then(() => rename(FILE + ".tmp", FILE)).catch(() => {});
+  await writeFile(FILE + ".tmp", JSON.stringify(S)).then(() => rename(FILE + ".tmp", FILE)).catch((e) => console.warn("[registry] could not save:", e.message));
 }
 
 async function exists(id) {
@@ -44,6 +44,25 @@ async function findCount() {
   while (await exists(hi)) { lo = hi; step *= 2; hi = lo + step; if (step > 1 << 20) break; }
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (await exists(m)) lo = m; else hi = m; }
   return lo;
+}
+
+// An agent registered a moment ago, read at once instead of at the next pass, so its owner sees it right away.
+const askedAt = new Map();
+export async function readNew(ids) {
+  const now = Date.now(), reg = config().contracts.registry;
+  const todo = ids.filter((id) => Number.isInteger(id) && id > 0 && id <= S.count + 5000 && !S.agents[id] && now - (askedAt.get(id) || 0) > 2500).slice(0, 3);
+  if (!todo.length || !reg) return;
+  if (askedAt.size > 500) askedAt.clear();
+  todo.forEach((id) => askedAt.set(id, now));
+  try {
+    const res = await multicall(todo.flatMap((id) => [{ target: reg, iface: REG, fn: "ownerOf", args: [id] }, { target: reg, iface: REG, fn: "tokenURI", args: [id] }]));
+    todo.forEach((id, j) => { if (!res[2 * j]?.ok) return; add(id, res[2 * j].value[0], res[2 * j + 1]?.ok ? String(res[2 * j + 1].value[0]) : ""); S.count = Math.max(S.count, id); });
+  } catch (e) { console.warn("[registry] new agent", e.shortMessage || e.message); }
+}
+function add(id, owner, uri) {
+  S.agents[id] = { o: owner, u: uri.length > 4096 && uri.startsWith("data:") ? uri.slice(0, 4096) : uri, src: originOf(uri) };
+  if (uri.startsWith("data:")) applyMeta(id, parseData(uri));
+  dirty = true;
 }
 
 async function loop() {
@@ -64,9 +83,7 @@ async function loop() {
       ids.forEach((id, j) => {
         const o = res[2 * j], u = res[2 * j + 1];
         if (!o?.ok) return;
-        const uri = u?.ok ? String(u.value[0]) : "";
-        S.agents[id] = { o: o.value[0], u: uri.length > 4096 && uri.startsWith("data:") ? uri.slice(0, 4096) : uri, src: originOf(uri) };
-        if (uri.startsWith("data:")) applyMeta(id, parseData(uri));
+        add(id, o.value[0], u?.ok ? String(u.value[0]) : "");
       });
       S.count = Math.max(S.count, ...ids);
       dirty = true;

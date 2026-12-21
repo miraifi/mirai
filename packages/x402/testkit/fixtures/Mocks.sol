@@ -231,3 +231,33 @@ contract MockMiraiLens {
         premium = 0;
     }
 }
+
+interface IPoolBorrow {
+    function borrow(uint256 agentId, uint256 amount, uint64 term, address to, uint256 maxFee) external returns (uint256);
+}
+
+/// Stand-in for the two vaults that lend on $MIRAI and stock lines: it says what can be drawn, and draw() borrows from
+/// the pool as an operator of the agent's owner.
+contract MockVault {
+    address internal constant POOL = 0x59225f52d334E0C86ef6301e25CccF3cA56dD5E1;
+    uint256 public sponsorId;
+    uint256 public canDraw;
+    uint8 public reason;
+
+    error NotDrawable();
+
+    function set(uint256 sponsorId_, uint256 canDraw_, uint8 reason_) external {
+        sponsorId = sponsorId_;
+        canDraw = canDraw_;
+        reason = reason_;
+    }
+
+    function drawable(uint256) external view returns (uint256 available, uint8 why, uint256 price) {
+        return (canDraw, reason, canDraw);
+    }
+
+    function draw(uint256 agentId, uint256 amount, uint32 term, address to, uint256 maxFee) external returns (uint256) {
+        if (amount > canDraw) revert NotDrawable();
+        return IPoolBorrow(POOL).borrow(agentId, amount, term, to, maxFee);
+    }
+}

@@ -10,7 +10,7 @@ const M = window.MIRAI;
 const { $, $$, esc, S, wallet, api, toast } = M;
 const { ethers } = g;
 export const LOW_GAS = 20_000_000_000_000n;   // 0.00002 ETH: below this, a first agent's few transactions may not fit
-const BOND = 5_000_000n;
+const MIN_USDG = 5_000_000n; // the starter gas rule on the server: a wallet with at least 5 USDG
 const eth = (w, d = 6) => `${Number(ethers.formatEther(w)).toLocaleString("en-US", { maximumFractionDigits: d })} ETH`;
 const SWAP_CHAIN = 4663;
 
@@ -27,10 +27,10 @@ export async function starterBox(el, ctx, onDone) {
   if (!st?.on) return false;
   const b = await balances().catch(() => null);
   if (!b || b.eth >= BigInt(st.amountWei) || ctx.agents.some((a) => a.line > 0)) return false;
-  const enough = b.usdg >= BOND;
+  const enough = b.usdg >= MIN_USDG;
   el.innerHTML = `<div class="action-box app-starter"><h3>Get starter gas</h3>
-    <p class="note">Your wallet holds ${eth(b.eth)}, too little for the transactions of a first agent. MIRAI sends ${esc(st.amountEth)} ETH once per wallet, enough to create the agent, post the bond and open its first line. ${st.remainingToday} left today.</p>
-    ${enough ? "" : `<p class="go-why">Add at least 5 USDG to this wallet first (the bond of the first line); then ask. It holds ${g.usdg(b.usdg)}.</p>`}
+    <p class="note">Your wallet holds ${eth(b.eth)}, too little for the transactions of a first agent. MIRAI sends ${esc(st.amountEth)} ETH once per wallet, enough to create the agent and open its line. ${st.remainingToday} left today.</p>
+    ${enough ? "" : `<p class="go-why">Starter gas is for wallets with at least 5 USDG. Add USDG first, then ask. It holds ${g.usdg(b.usdg)}.</p>`}
     <div class="input-row"><button class="btn primary" type="button" data-starter ${enough ? "" : "disabled"}>Get starter gas</button></div>
     <p class="hint">One signature, no transaction from you. Once per wallet, for a wallet with no MIRAI agent that has a line yet.</p></div>`;
   $("[data-starter]", el).onclick = async () => {
@@ -61,9 +61,9 @@ export async function render(main, ctx) {
   main.innerHTML = `<div class="empty"><b>Reading your balances…</b></div>`;
   let b; try { b = await balances(); } catch (e) { main.innerHTML = `<div class="empty"><b>Balances can't be read right now</b>${esc((await g.why(e)).text)}</div>`; return; }
   ctx.bal = { ...b, at: Date.now() }; ctx.readBalances?.();
-  // what the next step needs: the soonest loan due, or the bond of a first line
+  // what the next step needs: the soonest loan due
   const open = Object.values(ctx.records || {}).flatMap((r) => (r.loans || []).filter((l) => l.status === "open")).sort((x, y) => x.dueAt - y.dueAt);
-  const need = open.length ? { units: BigInt(Math.round((open[0].principal + open[0].fee) * 1e6)), why: `loan #${open[0].id}, due ${g.when(open[0].dueAt)}` } : !ctx.agents.some((a) => a.line > 0) ? { units: BOND, why: "the bond of a first line" } : null;
+  const need = open.length ? { units: BigInt(Math.round((open[0].principal + open[0].fee) * 1e6)), why: `loan #${open[0].id}, due ${g.when(open[0].dueAt)}` } : null;
   const warn = [];
   if (b.eth < LOW_GAS) warn.push(`Low on gas: ${eth(b.eth)}. Each transaction on ${esc(S.chainName)} costs a fraction of a cent, but with this little ETH it may not go through. Swap a little USDG for ETH below${ctx.agents.some((a) => a.line > 0) ? "" : ", or get starter gas"}.`);
   if (need && b.usdg < need.units) warn.push(`Your USDG (${g.usdg(b.usdg)}) is under the ${g.usdg(need.units)} the next step needs: ${esc(need.why)}.`);

@@ -121,7 +121,7 @@ export function createSellerDirectory(o = {}) {
   async function save() {
     if (!dirty || !FILE) return;
     dirty = false;
-    await writeFile(FILE + ".tmp", JSON.stringify(S)).then(() => rename(FILE + ".tmp", FILE)).catch(() => {});
+    await writeFile(FILE + ".tmp", JSON.stringify(S)).then(() => rename(FILE + ".tmp", FILE)).catch((e) => console.warn("[x402] could not save:", e.message));
   }
 
   async function fetchList(l) {

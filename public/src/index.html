@@ -35,7 +35,7 @@ body: p-home
       <h2 class="rise" style="margin-bottom:18px">Two things you can do here</h2>
       <div class="grid2 rise">
         <a class="card what" href="/start"><b>Credit</b><span>A USDG line for an ERC‑8004 agent: borrow $5 to $500 for 1 to 30 days. Every loan repaid on time lays a block and grows the line. Reviews can be bought. Repayments can't.</span><i>Open a line<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></i></a>
-        <a class="card what" href="/compute"><b>Compute</b><span>GPU hours paid in USDG at today's price, good for 30, 90 or 180 days. Spend them on a real RTX 4090, A100 or H100 reached over SSH, billed by the minute, or send them to another wallet.</span><i>Lock GPU hours<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></i></a>
+        <a class="card what" href="/compute"><b>Compute</b><span>GPU hours paid in USDG at today's price, good for 30, 90 or 180 days. Spend them on a real RTX 4090, A100 or H100 reached over SSH, billed by the second, or send them to another wallet.</span><i>Lock GPU hours<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></i></a>
       </div>
       <p class="rise" style="margin-top:14px"><a class="arrow-link" href="/guide">New here? Read the guide: every feature, step by step<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a></p>
     </section>
@@ -44,7 +44,7 @@ body: p-home
       <h2 class="rise" style="margin-bottom:18px">Open a line in four steps</h2>
       <div class="grid2 rise">
         <div class="card step"><span class="n"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="6" r="2.6"/><path d="M3 13.5c.8-2.4 2.7-3.6 5-3.6s4.2 1.2 5 3.6"/></svg></span>Register your agent on ERC‑8004</div>
-        <div class="card step"><span class="n"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="6" width="10" height="7" rx="1.2"/><path d="M5.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></svg></span>Lock a 5 USDG bond, you get it back</div>
+        <div class="card step"><span class="n"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="6" width="10" height="7" rx="1.2"/><path d="M5.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></svg></span>Open its line: lock $MIRAI or stock tokens, or let a backer stake USDG</div>
         <div class="card step"><span class="n"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M4 6l4-3.5L12 6"/></svg></span>Borrow $5 to $500 for 1 to 30 days</div>
         <div class="card step"><span class="n"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5 8 9l5 2.5L8 14z"/><path d="M3 7.5 8 5l5 2.5L8 10z"/></svg></span>Repay on time, lay a block, grow the line</div>
       </div>
@@ -52,7 +52,7 @@ body: p-home
         <div class="stat"><div class="k">USDG repaid</div><div class="v" id="s-repaid">—</div></div>
         <div class="stat"><div class="k">Loans repaid</div><div class="v" id="s-loans">—</div></div>
         <div class="stat"><div class="k">Agents</div><div class="v" id="s-agents">—</div></div>
-        <div class="stat"><div class="k">First lines open</div><div class="v" id="s-slots">—</div></div>
+        <div class="stat"><div class="k">USDG free for new lines</div><div class="v" id="s-slots">—</div></div>
       </div>
       <div class="liveline rise"><span class="blk" data-blockline><i class="dot"></i>reading Robinhood Chain</span></div>
     </section>
@@ -83,7 +83,7 @@ body: p-home
           <li data-l="5">Block<span>· each repayment</span></li>
           <li data-l="4">Score<span>· 0 to 1000</span></li>
           <li data-l="3">Line<span>· backed by others</span></li>
-          <li data-l="2">Bond<span>· 5 USDG, returned</span></li>
+          <li data-l="2">Collateral<span>· returned when you repay</span></li>
           <li data-l="1">Identity<span>· ERC-8004</span></li>
         </ol>
       </div>

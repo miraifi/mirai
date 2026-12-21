@@ -14,8 +14,10 @@
 //
 // What protects whom:
 //   holder  · a machine that never comes up, or a launch refused for any reason, is cancelled on-chain: every hour
-//             returns. Minutes count only while the machine is running. If this service vanishes the holder takes
-//             the whole escrow back after the contract's session timeout (reclaim).
+//             returns. Time counts only while the machine is running, and it starts once the machine's GPU has passed
+//             a short job (gpucheck.mjs); a machine that fails it is handed back and another one is rented. A machine
+//             that drops off the network stops counting at that moment. If this service vanishes the holder takes the
+//             whole escrow back after the contract's session timeout (reclaim).
 //   desk    · a machine is released when its escrow is used up, and well before the reclaim time; the provider is
 //             also told to stop it by itself (stopAt). A machine priced far above the board price is refused.
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
@@ -52,15 +54,24 @@ function save() { if (!FILE) return; const tmp = FILE + ".tmp"; writeFileSync(tm
 const rec = (id) => DB.sessions[String(id)] || null;
 const count = () => Object.values(DB.sessions).filter((r) => ACTIVE.has(r.state)).length;
 
-// minutes used so far (whole minutes, rounded up, never above the escrow)
-export function usedWadOf(r, now = Date.now()) {
+// how a session is counted: by the second (default), or by the whole minute (COMPUTE_BILL_BY=minute)
+export const BILL_BY = process.env.COMPUTE_BILL_BY === "minute" ? "minute" : "second";
+// time used so far, rounded up to the second (or the minute), never above the escrow; whole hours stay exact
+export function usedWadOf(r, now = Date.now(), by = BILL_BY) {
   if (!r.runAt) return 0n;
   const end = r.endAt || now;
-  const minutes = BigInt(Math.max(0, Math.ceil((end - r.runAt) / 60000 - 1e-9)));
-  const wad = (minutes / 60n) * 10n ** 18n + (minutes % 60n) * MINUTE_WAD;   // full hours stay exact
+  let wad;
+  if (by === "minute") {
+    const minutes = BigInt(Math.max(0, Math.ceil((end - r.runAt) / 60000 - 1e-9)));
+    wad = (minutes / 60n) * 10n ** 18n + (minutes % 60n) * MINUTE_WAD;
+  } else {
+    const secs = BigInt(Math.max(0, Math.ceil((end - r.runAt) / 1000 - 1e-9)));
+    wad = (secs * 10n ** 18n + 3599n) / 3600n;                                // one second = 1/3600 hour, rounded up a wei
+  }
   const cap = BigInt(r.hoursWad);
   return wad > cap ? cap : wad;
 }
+const SECOND_WAD = 10n ** 18n / 3600n;
 // the wall-clock moment the machine must be released: escrow used up, or the margin before the holder could reclaim
 const escrowEnd = (r) => r.runAt + Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
 const limitOf = (r) => Math.min(escrowEnd(r), r.reclaimAt * 1000 - T.margin);
@@ -70,14 +81,15 @@ function view(r, withSsh = false) {
   const o = {
     id: r.id, state: r.state, gpu: r.gpu, gpuName: r.gpuName, series: r.series, hours: Number(formatUnits(BigInt(r.hoursWad), 18)),
     usedMinutes: Number(used / MINUTE_WAD), leftMinutes: Number(left / MINUTE_WAD),
+    usedSeconds: Number(used / SECOND_WAD), leftSeconds: Number(left / SECOND_WAD), billedBy: BILL_BY,
     launchedAt: r.launchAt || 0, runningSince: r.runAt || 0, endsAt: r.runAt && !r.endAt ? limitOf(r) : 0, endedAt: r.endAt || 0,
-    reclaimAt: r.reclaimAt, machine: r.gpuType || "", tx: r.tx || "", why: r.why || "",
+    reclaimAt: r.reclaimAt, machine: r.gpuType || "", tx: r.tx || "", why: r.why || "", checking: Boolean(r.state === "launching" && r.upAt),
   };
   if (withSsh && r.state === "running" && r.ssh) o.ssh = r.ssh;
   return o;
 }
 // what anyone may know about a session this service handles (no connection details)
-export const sessionPublic = (id) => { const r = rec(id); return r ? { state: r.state, usedMinutes: view(r).usedMinutes, why: r.why || "" } : null; };
+export const sessionPublic = (id) => { const r = rec(id); if (!r) return null; const v = view(r); return { state: r.state, usedMinutes: v.usedMinutes, usedSeconds: v.usedSeconds, billedBy: v.billedBy, why: r.why || "" }; };
 
 async function onchain(id) {
   const d = deskState();
@@ -107,21 +119,83 @@ async function close(r) {
   refreshDesk().catch(() => {});
 }
 
+// rents a machine for this session at a price near the board's; throws ProviderError when none can be had
+async function rent(r) {
+  const hoursMs = Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
+  const hardStop = Math.min(Date.now() + hoursMs + T.launch, r.reclaimAt * 1000 - T.margin) + 5 * 60_000;
+  const ref = priceOf(r.gpu), cap = ref > 0 ? ref * (1 + num("COMPUTE_MAX_OVER_BPS", 2500) / 10000) : 0;
+  const tag = `mirai-${config().chainId}-${r.id}`;
+  const m = await provider.launch({ gpu: r.gpu, name: tag, sshKey: r.sshKey, stopAt: hardStop, idem: `${tag}-${sha(r.sshKey).slice(0, 8)}${r.tries > 1 ? `-${r.tries}` : ""}`, maxCost: cap, avoid: r.avoid || [] });
+  if (cap && m.costPerHour > cap) { await provider.terminate(m.id).catch(() => {}); throw Object.assign(new Error("dearer than the limit"), { price: true }); }
+  return m;
+}
+
+// One look at a machine that is coming up. Pure apart from the calls it is handed, so the tests drive it directly:
+//   { go: "wait" }            nothing to do yet
+//   { go: "run", ssh, cost }  it is up and its GPU has passed the test: time starts now
+//   { go: "swap", why }       hand it back and rent another one
+//   { go: "stop", why }       give up; every hour returns
+export async function launchStep(r, prov, t, now = () => Date.now()) {
+  const p = await prov.get(r.podId);
+  const late = now() - r.launchAt > t.launch;
+  const tired = "The machine did not come up in time. Nothing was used; your hours are back in your wallet.";
+  if (p.status !== "running" && p.status !== "starting") return late ? { go: "stop", why: tired } : { go: "swap", why: "it stopped before it came up" };
+  if (p.status === "running") {
+    r.upAt ||= now();
+    const c = prov.check ? await prov.check(r.podId, r.gpu).catch(() => null) : { ok: true };
+    if (c?.ok) return { go: "run", ssh: p.ssh, cost: p.costPerHour };
+    if (late) return { go: "stop", why: tired };
+    if (c) return { go: "swap", why: c.why };
+    return now() - r.upAt > t.check ? { go: "swap", why: "its GPU gave no answer" } : { go: "wait" };
+  }
+  if (late) return { go: "stop", why: tired };
+  return now() - (r.machineAt || r.launchAt) > t.machine ? { go: "swap", why: "it took too long to start" } : { go: "wait" };
+}
+// a running machine that cannot be reached: counted up to the moment it was last there, and ended if it stays away
+export function awayStep(r, p, t, now = Date.now()) {
+  if (!p.unreachable) { r.awayAt = 0; return false; }
+  r.awayAt ||= now;
+  return now - r.awayAt > t.away;
+}
+
+const MACHINES = 3;                                       // tries per session before the hours go back
+async function swap(r, why) {
+  console.warn(`[compute] session #${r.id}: machine ${r.tries || 1} handed back: ${why}`);
+  if (r.podId) await provider.terminate(r.podId);         // throws → this machine is looked at again on the next pass
+  if (r.machineKey) r.avoid = [...new Set([...(r.avoid || []), r.machineKey])];
+  r.podId = ""; r.upAt = 0;
+  const giveUp = (w) => { r.state = "closing"; r.endAt = Date.now(); r.why = w; r.sshKey = ""; };
+  if ((r.tries || 1) >= MACHINES || !r.sshKey) return giveUp("None of the machines we got worked properly. Nothing was used; your hours are back in your wallet.");
+  r.tries = (r.tries || 1) + 1; r.pending = true; save();
+  try {
+    const m = await rent(r);
+    Object.assign(r, { podId: m.id, gpuType: m.gpuType, costPerHour: m.costPerHour, machineKey: m.key || "", machineAt: Date.now(), why: "The first machine did not work properly, so another one is starting. Nothing is counted yet." });
+    console.log(`[compute] session #${r.id} launching ${m.gpuType} (${m.id}), machine ${r.tries}`);
+  } catch (e) {
+    console.warn(`[compute] relaunch #${r.id}:`, e.message);
+    giveUp("The machine did not work properly and no other one is free right now. Nothing was used; your hours are back in your wallet.");
+  } finally { r.pending = false; }
+}
+
 async function step(r) {
-  const now = Date.now();
   if (r.state === "launching") {
-    const p = await provider.get(r.podId);
-    if (p.status === "running") { r.state = "running"; r.runAt = now; r.ssh = p.ssh; r.costPerHour = p.costPerHour || r.costPerHour; console.log(`[compute] session #${r.id} running on ${r.gpuType}`); return; }
-    if (p.status !== "starting") { r.why = "The machine stopped before it came up. Nothing was used; your hours are back in your wallet."; r.state = "closing"; r.endAt = now; return; }
-    if (now - r.launchAt > T.launch) { r.why = "The machine did not come up in time. Nothing was used; your hours are back in your wallet."; r.state = "closing"; r.endAt = now; }
+    const s = r.podId ? await launchStep(r, provider, T) : { go: "swap", why: "this service restarted while it was being replaced" };
+    if (r.state !== "launching") return;                  // the holder cancelled in the meantime
+    if (s.go === "run") { Object.assign(r, { state: "running", runAt: Date.now(), ssh: s.ssh, costPerHour: s.cost || r.costPerHour, why: "", sshKey: "" }); console.log(`[compute] session #${r.id} running on ${r.gpuType}, GPU test passed`); }
+    else if (s.go === "swap") await swap(r, s.why);
+    else if (s.go === "stop") { r.why = s.why; r.state = "closing"; r.endAt = Date.now(); r.sshKey = ""; }
     return;
   }
   if (r.state === "running") {
-    const limit = limitOf(r);
-    if (now >= limit) { r.endAt = limit; r.state = "closing"; r.why ||= limit < escrowEnd(r) ? "Closed at the session's time limit; unused hours returned." : "The hours in escrow were used up."; return; }
+    const now = Date.now(), limit = limitOf(r);
+    if (now >= limit) { r.endAt = Math.min(limit, r.awayAt || limit); r.state = "closing"; r.why ||= limit < escrowEnd(r) ? "Closed at the session's time limit; unused hours returned." : "The hours in escrow were used up."; return; }
     const p = await provider.get(r.podId);
+    if (r.state !== "running") return;
+    const lost = awayStep(r, p, T);
+    if (p.unreachable && !lost) return;                   // asked again on the next pass
+    if (lost) { r.endAt = r.awayAt; r.state = "closing"; r.why ||= "The machine dropped off the network. Only the time before that is counted."; return; }
     if (p.status === "running") { if (p.ssh) r.ssh = p.ssh; return; }
-    r.endAt = now; r.state = "closing"; r.why ||= "The machine stopped at the provider. Only the minutes it ran are counted.";
+    r.endAt = now; r.state = "closing"; r.why ||= "The machine stopped at the provider. Only the time it ran is counted.";
     return;
   }
   if (r.state === "closing") {
@@ -187,19 +261,13 @@ export async function launchSession({ sessionId, token, sshKey }) {
   const bal = await provider.balance();
   if (bal != null && bal < num("COMPUTE_MIN_BALANCE", 5)) throw new Refuse(503, "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back.");
   r.pending = true;
+  Object.assign(r, { sshKey: sshKey.trim(), tries: 1, avoid: [], upAt: 0 });
   try {
-    const hoursMs = Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
-    const hardStop = Math.min(Date.now() + hoursMs + T.launch, r.reclaimAt * 1000 - T.margin) + 5 * 60_000;
-    const ref = priceOf(r.gpu), cap = ref > 0 ? ref * (1 + num("COMPUTE_MAX_OVER_BPS", 2500) / 10000) : 0;
-    const m = await provider.launch({ gpu: r.gpu, name: `mirai-${config().chainId}-${r.id}`, sshKey: sshKey.trim(), stopAt: hardStop, idem: `mirai-${config().chainId}-${r.id}-${sha(sshKey).slice(0, 8)}`, maxCost: cap });
-    if (cap && m.costPerHour > cap) {
-      await provider.terminate(m.id).catch(() => {});
-      throw new Refuse(503, "No machine is on offer near the board price right now. Try again later, or cancel to get the hours back.");
-    }
-    Object.assign(r, { state: "launching", podId: m.id, gpuType: m.gpuType, costPerHour: m.costPerHour, launchAt: Date.now(), why: "" });
+    const m = await rent(r);
+    Object.assign(r, { state: "launching", podId: m.id, gpuType: m.gpuType, costPerHour: m.costPerHour, machineKey: m.key || "", launchAt: Date.now(), machineAt: Date.now(), why: "" });
     console.log(`[compute] session #${r.id} launching ${m.gpuType} (${m.id})`);
   } catch (e) {
-    if (e instanceof Refuse) throw e;
+    r.sshKey = "";
     console.warn(`[compute] launch #${r.id}:`, e.message);
     throw new Refuse(503, e.price ? "No machine is on offer near the board price right now. Try again later, or cancel to get the hours back." : e.capacity ? "No machine of this model is free right now. Try again in a few minutes, or cancel to get the hours back." : e.funds ? "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back." : "The GPU provider did not accept the launch. Try again, or cancel to get the hours back.");
   } finally { r.pending = false; save(); sessionsStatus.active = count(); }
@@ -211,8 +279,8 @@ export async function stopSession({ sessionId, token }) {
   const r = auth(sessionId, token);
   if (r.pending) throw new Refuse(409, "A launch is under way. Try again in a moment.");
   if (r.state === "new") { r.state = "closing"; r.endAt = Date.now(); r.why = "Cancelled before a machine was rented. Every hour returned."; }
-  else if (r.state === "launching") { r.state = "closing"; r.endAt = Date.now(); r.why = "Cancelled while the machine was starting. Nothing was used."; }
-  else if (r.state === "running") { r.endAt = Math.min(Date.now(), limitOf(r)); r.state = "closing"; r.why = "Stopped by you."; }
+  else if (r.state === "launching") { r.state = "closing"; r.endAt = Date.now(); r.why = "Cancelled while the machine was starting. Nothing was used."; r.sshKey = ""; }
+  else if (r.state === "running") { r.endAt = Math.min(r.awayAt || Date.now(), limitOf(r)); r.state = "closing"; r.why = "Stopped by you."; }
   else return view(r);
   save();
   for (let i = 0; i < 40 && busy; i++) await new Promise((res) => setTimeout(res, 250));
@@ -255,7 +323,7 @@ async function check() {
 }
 
 export async function initSessions(dataDir, { provider: injected = null, timings = {} } = {}) {
-  T = { tick: num("COMPUTE_TICK_MS", 15_000), launch: num("COMPUTE_LAUNCH_TIMEOUT_MS", 15 * 60_000), margin: num("COMPUTE_RECLAIM_MARGIN_MS", 30 * 60_000), ...timings };
+  T = { tick: num("COMPUTE_TICK_MS", 15_000), launch: num("COMPUTE_LAUNCH_TIMEOUT_MS", 20 * 60_000), margin: num("COMPUTE_RECLAIM_MARGIN_MS", 30 * 60_000), machine: num("COMPUTE_MACHINE_TIMEOUT_MS", 7 * 60_000), check: num("COMPUTE_CHECK_TIMEOUT_MS", 4 * 60_000), away: num("COMPUTE_AWAY_MS", 4 * 60_000), ...timings };
   provider = injected || providerFromEnv({ local: config().local });
   if (!provider) { sessionsStatus.why = "no GPU provider configured"; return; }
   const f = process.env.COMPUTE_OPERATOR_KEY_FILE;

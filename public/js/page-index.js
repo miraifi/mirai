@@ -16,8 +16,13 @@ async function stats() {
     A.put($("#s-repaid"), Number(s.totals?.repaid || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     A.put($("#s-loans"), fmt.num(s.totals?.repaidN || 0));
     A.put($("#s-agents"), fmt.num(s.agents || 0));
-    A.put($("#s-slots"), s.treasury ? fmt.num(s.treasury.slots) : "–");
-  } catch { ["#s-repaid", "#s-loans", "#s-agents", "#s-slots"].forEach((k) => A.put($(k), "–")); }
+  } catch { ["#s-repaid", "#s-loans", "#s-agents"].forEach((k) => A.put($(k), "–")); }
+  // what the $MIRAI vault and the stock vault can still stand behind, together
+  try {
+    const f = await A.api("/api/fees");
+    const free = (Number(f.seatVaultFreeUsdg) + Number(f.stockVaultFreeUsdg)) / 1e6;
+    A.put($("#s-slots"), Number.isFinite(free) ? free.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–");
+  } catch { A.put($("#s-slots"), "–"); }
 }
 stats();
 setInterval(stats, 30000);

@@ -94,7 +94,8 @@ When the wallet holds less than the price, the payer:
 2. borrows `max(shortfall, the pool's minimum loan)`, refused above `maxBorrow` (`ABOVE_BORROW_CAP`), above the pool's
    maximum (`ABOVE_POOL_MAX`) or above what the line has available (`LINE_TOO_SMALL`);
 3. builds the borrow with `@miraifi/sdk`'s `prepareBorrow` (the fee guard comes from the lens quote), simulates it,
-   sends it and reads the `Borrowed` event; the term is kept inside the pool's range;
+   sends it and reads the `Borrowed` event; the term is kept inside the pool's range. A line backed by $MIRAI or stock
+   tokens borrows through its vault, inside the vault's own limits;
 4. pays. A borrow that was sent but not confirmed throws `BORROW_UNCONFIRMED` with its hash: check the agent's loans
    before trying again.
 

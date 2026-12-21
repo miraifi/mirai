@@ -27,7 +27,7 @@ html { background: #0b0b0c; }
 .hdr-l { position: relative; display: flex; align-items: center; gap: 34px; min-width: 0; }
 .hdr-r { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .hdr .brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--c-ink); }
-.hdr .brand img { display: block; height: 28px; width: auto; filter: none; }
+.hdr .brand img { display: block; height: 22px; width: auto; filter: none; }
 .hdr .brand b { font: 700 19px/1 var(--c-title); letter-spacing: .05em; }
 .hdr .nav { display: flex; align-items: center; gap: 24px; margin: 0; }
 .hdr .nav > a, .hdr .more > button { position: relative; display: inline-flex; align-items: center; height: var(--hdr); padding: 0; border: 0; background: none; box-shadow: none;

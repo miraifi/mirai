@@ -68,8 +68,7 @@ h1, h2, h3 { font-weight: 600; }
 .rail { position: relative; z-index: 30; width: var(--rail); flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 10px; background: var(--bg1); border-right: 1px solid var(--line); overflow: visible; }
 .rail-logo { width: 40px; height: 44px; display: grid; place-items: center; margin-bottom: 6px; border-radius: var(--r3); }
 .bm-wrap { display: block; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .7)); }
-.brand-mark { display: block; width: 21px; height: 29px; background: linear-gradient(112deg, #8c8a84 0%, #f7f5ef 26%, #a9a69f 42%, #f3ead2 56%, #8a8781 74%, #d8c08a 100%);
-  -webkit-mask: url(/img/mira-mark-white.png) center / contain no-repeat; mask: url(/img/mira-mark-white.png) center / contain no-repeat; }
+.brand-mark { display: block; width: 25px; height: 22px; background: url(/img/mirai-logo.svg) center / contain no-repeat; }
 .ri { position: relative; width: 40px; height: 38px; flex: none; border-radius: var(--r2); display: grid; place-items: center; color: var(--dim); transition: color .2s, background-color .2s; }
 .ri:hover { color: var(--ink); background: var(--bg2); }
 .ri.on { color: var(--ink); background: var(--bg2); }
@@ -450,6 +449,16 @@ a.go-row:hover { background: rgba(255, 255, 255, .015); }
 .app-ptitle { font: 700 17px/23px var(--f-title); overflow-wrap: anywhere; }
 .app-starter { border-color: var(--brass-l); }
 .go-why p + p { margin-top: 6px; }
+/* lock and borrow on one screen (app-quick.js) */
+.qk { display: grid; gap: 16px; margin-top: 4px; }
+.qk fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; }
+.qk legend { margin-bottom: 8px; }
+.qk legend, .qk-row label { padding: 0; font-weight: 600; font-size: 13px; color: var(--ink); }
+.qk-amts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.qk-amts button { height: 48px; border: 1px solid var(--line2); border-radius: var(--r3); background: var(--bg); color: var(--ink2); font: 500 18px/1 var(--f-mono); cursor: pointer; transition: border-color .2s, background-color .2s, color .2s; }
+.qk-amts button:hover { border-color: #3b3b42; color: var(--ink); }
+.qk-amts button[aria-pressed="true"] { border-color: var(--brass-l); background: var(--brass-t); color: var(--brass); }
+.qk-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; }
 .app-wiz { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
 .app-steps { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; position: sticky; top: 0; border-radius: var(--r3); border: 1px solid var(--line); background: var(--bg1); }
 .app-steps li { display: flex; gap: 10px; align-items: center; min-height: 36px; padding: 6px 8px; border-radius: var(--r2); color: var(--mute); font-size: 12.5px; }

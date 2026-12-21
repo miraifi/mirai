@@ -6,16 +6,14 @@
 // not an address is "" and Go mode shows that feature as not live yet. Nothing here invents an address or a figure.
 //
 //   GET  /api/v2/leases            agents listed on AgentLease: terms, a running lease, rent ready to collect
-//   GET  /api/ethos/attest         the attestation route's contract (what to send, what comes back)
-//   POST /api/ethos/attest         a documented stub: checks the request, then refuses until an attester key exists
+//   GET  /api/ethos/lane, GET and POST /api/ethos/attest   the Ethos lane (server/ethos.mjs)
 //   GET  /api/swap/quote           ETH <-> USDG on chain 4663: one LI.FI quote, parameters checked (the app's Funds)
 //
 // Hook-up (two lines, see docs/go-mode/INTEGRATION.md): `v2: v2Public()` in config.mjs publicConfig(), and
 // `if (await handleV2(req, res, url, send)) return true;` in api.mjs handleApi().
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { isAddress, getAddress, verifyMessage, Interface } from "ethers";
-import { ethosMessage, ETHOS_FRESH_S } from "../public/js/go-ethos-msg.js";
+import { isAddress, getAddress, Interface } from "ethers";
 
 /** Every v2 address Go mode may read. GuardianPause is abstract (a base of the five governance contracts). */
 export const V2_KEYS = Object.freeze(["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane", "tokenSeatVault", "poolSteward", "revenueRouter", "buyAndBack", "timelock"]);
@@ -46,66 +44,6 @@ export function v2Reset() { cache = null; at = 0; }
 export function v2Public() {
   const c = v2Config();
   return { ...c.addresses, fromBlock: c.fromBlock };
-}
-
-// ── Ethos attestation: the route's contract. The real route signs an EIP-712 EthosAttestation with a dedicated
-// attester key, after reading the agent's owner on chain and the profile's score from the public Ethos API. This
-// stub checks the request and the owner's signature, then refuses: no attester key is configured on this server,
-// and the signing half is not built yet. It never reads a key file.
-export { ETHOS_FRESH_S, ethosMessage };
-export const ETHOS_CONTRACT = Object.freeze({
-  route: "POST /api/ethos/attest",
-  body: {
-    agentId: "the ERC-8004 agent id (a new agent: no MIRAI line or loan yet)",
-    owner: "the agent's registry owner, 0x address",
-    profileId: "the Ethos profile id (a whole number above 0)",
-    profileWallet: "an address of that Ethos profile; may be the owner itself",
-    issuedAt: "unix seconds, within 10 minutes of the server's clock",
-    ownerSignature: "personal_sign by the owner of the text in `message`",
-    profileSignature: "personal_sign by profileWallet of the same text (omit when profileWallet is the owner)",
-  },
-  message: "MIRAI Ethos lane · attest\nchain: <chainId>\nlane: <EthosLane address, lower case>\nagent: <agentId>\nowner: <owner, lower case>\nprofile: <profileId>\nprofile wallet: <profileWallet, lower case>\nissued: <issuedAt>",
-  checks: [
-    "both signatures recover to owner and profileWallet",
-    "owner is ownerOf(agentId) in the ERC-8004 registry now, and the agent has no MIRAI line or loan yet",
-    "profileWallet belongs to profileId on Ethos, and that profile's score is at least the lane's minScore (1400)",
-    "the lane has room: ownerUsed, profileUsed, room() and isOpen() allow a new line",
-  ],
-  ok: { status: 200, body: { attestation: { agentId: "uint256", owner: "address", profileId: "uint256", score: "uint256", issuedAt: "uint256" }, signature: "0x… (EIP-712, domain MiraiEthosLane v1 on the lane)", lane: "0x…", expiresAt: "issuedAt + the lane's attestationTtl (1 hour)" } },
-  then: "the owner signs the pool consent for the lane's sponsorId and calls EthosLane.open(attestation, signature, consent, consentSignature)",
-  refusals: { 400: "a field is missing or malformed", 401: "a signature does not match", 503: "the lane is not configured, or no attester key is configured on this server", 501: "an attester key is configured but signing is not built yet" },
-});
-
-async function readBody(req, max = 4096) {
-  let s = "";
-  for await (const ch of req) { s += ch; if (s.length > max) throw Object.assign(new Error("too big"), { code: 413 }); }
-  try { const j = JSON.parse(s || "{}"); if (j && typeof j === "object" && !Array.isArray(j)) return j; } catch {}
-  throw Object.assign(new Error("the body is not a JSON object"), { code: 400 });
-}
-const whole = (v) => (typeof v === "number" && Number.isSafeInteger(v) ? v : typeof v === "string" && /^\d{1,15}$/.test(v) ? Number(v) : NaN);
-const recovered = (msg, sig) => { try { return typeof sig === "string" && /^0x[0-9a-fA-F]{130}$/.test(sig) ? verifyMessage(msg, sig).toLowerCase() : ""; } catch { return ""; } };
-
-async function ethosAttest(req, res, send) {
-  const c = v2Config();
-  const lane = c.addresses.ethosLane;
-  if (req.method === "GET") { send(res, 200, { open: false, lane, chainId: c.chainId, reason: lane ? "no attester key is configured on this server yet" : "the Ethos lane is not deployed on this chain yet", contract: ETHOS_CONTRACT }); return true; }
-  if (req.method !== "POST") { send(res, 405, { error: "GET or POST" }); return true; }
-  let b;
-  try { b = await readBody(req); } catch (e) { send(res, e.code || 400, { error: e.message }); return true; }
-  const agentId = whole(b.agentId), profileId = whole(b.profileId), issuedAt = whole(b.issuedAt), now = Math.floor(Date.now() / 1000);
-  if (!(agentId >= 0)) { send(res, 400, { error: "agentId is a whole number" }); return true; }
-  if (!(profileId > 0)) { send(res, 400, { error: "profileId is the Ethos profile id, a whole number above 0" }); return true; }
-  if (!isAddress(b.owner || "") || !isAddress(b.profileWallet || "")) { send(res, 400, { error: "owner and profileWallet are 0x addresses" }); return true; }
-  if (!(Math.abs(now - issuedAt) <= ETHOS_FRESH_S)) { send(res, 400, { error: "issuedAt (unix seconds) must be within 10 minutes of now" }); return true; }
-  const owner = b.owner.toLowerCase(), profileWallet = b.profileWallet.toLowerCase();
-  const message = ethosMessage({ chainId: c.chainId, lane, agentId, owner, profileId, profileWallet, issuedAt });
-  if (recovered(message, b.ownerSignature) !== owner) { send(res, 401, { error: "ownerSignature must be the owner's personal_sign of `message`", message }); return true; }
-  if (profileWallet !== owner && recovered(message, b.profileSignature) !== profileWallet) { send(res, 401, { error: "profileSignature must be profileWallet's personal_sign of `message`", message }); return true; }
-  if (!lane) { send(res, 503, { error: "The Ethos lane is not open yet: its contract is not deployed on this chain.", code: "no_lane", open: false }); return true; }
-  const keyFile = process.env.ETHOS_ATTESTER_KEY_FILE || "";
-  if (!keyFile || !existsSync(keyFile)) { send(res, 503, { error: "The Ethos lane is not open yet: this server holds no attester key, so it cannot vouch for an Ethos score.", code: "no_attester", open: false }); return true; }
-  send(res, 501, { error: "The Ethos lane is not open yet: the attester key exists, but the Ethos checks and the signing are not built.", code: "not_built", open: false });
-  return true;
 }
 
 // ── Agents on AgentLease, read from its events and views. Cached a few seconds; empty while it is not deployed.
@@ -223,12 +161,12 @@ async function swapQuote(req, res, send, url) {
 /** Answers the v2 routes above; false for anything else. Runs after api.mjs's own rate limit. */
 export async function handleV2(req, res, url, send) {
   const p = url.pathname;
-  if (p === "/api/ethos/attest") return ethosAttest(req, res, send);
+  if (p.startsWith("/api/ethos/")) return (await import("./ethos.mjs")).handleEthos(req, res, url, send, v2Config().addresses.ethosLane);
   if (p === "/api/v2/leases") {
     if (req.method !== "GET") { send(res, 405, { error: "GET only" }); return true; }
     return leases(req, res, send, url);
   }
   if (p === "/api/swap/quote") return swapQuote(req, res, send, url);
-  if (p === "/api/v2") { send(res, 200, { ...v2Config(), routes: ["/api/v2/leases", "/api/ethos/attest", "/api/swap/quote"] }); return true; }
+  if (p === "/api/v2") { send(res, 200, { ...v2Config(), routes: ["/api/v2/leases", "/api/ethos/lane", "/api/ethos/attest", "/api/swap/quote"] }); return true; }
   return false;
 }

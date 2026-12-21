@@ -46,7 +46,7 @@ async function errors() {
   const seen = new Set(), frags = [];
   const add = (list) => { for (const f of list) { try { const e = ethers.Fragment.from(f); if (e.type === "error") { const sig = e.format("sighash"); if (!seen.has(sig)) { seen.add(sig); frags.push(e); } } } catch {} } };
   add(await poolAbiP()); add(ERC20); add(REG); Object.values(ABI).forEach(add);
-  for (const n of ["TreasurySponsor", "InviteBond", "StockVault"]) { try { add(await (await fetch(`/abi/${n}.json`)).json()); } catch {} }
+  for (const n of ["TreasurySponsor", "InviteBond", "StockVault", ...(S.contracts?.seatVault2 ? ["SeatVault2"] : []), ...(S.contracts?.stockVault3 ? ["StockVault3"] : [])]) { try { add(await (await fetch(`/abi/${n}.json`)).json()); } catch {} }
   return (errIface = new ethers.Interface(frags));
 }
 errors().catch(() => {});
@@ -62,6 +62,60 @@ export async function connect() { await wallet.connect(); return new ethers.Brow
 const runner = async (write) => (write ? connect() : reader());
 export async function v2(key, write = false) { if (!V2[key]) throw new Error("not live"); return new ethers.Contract(V2[key], ABI[key], await runner(write)); }
 export async function pool(write = false) { return new ethers.Contract(S.contracts.pool, await poolAbiP(), await runner(write)); }
+const DRAW = ["function draw(uint256 agentId, uint256 amount, uint32 term, address to, uint256 maxFee) returns (uint256 loanId)"];
+/** The vaults whose lines lend only through draw(): they check the collateral's price at every loan. */
+export const lineVaults = () => [S.contracts.seatVault2, S.contracts.stockVault3].filter(Boolean);
+/** Where a loan on this agent's line is taken: { c, fn, args(…) the same for both, available, why }. */
+export async function loanOn(id) {
+  if (lineVaults().length) {
+    const d = await api(`/api/draw?agent=${id}`);
+    if (d.kind !== "pool") {
+      if (!lineVaults().some((v) => same(v, d.to))) throw new Error("The server named an unknown vault. Nothing was sent.");
+      return { kind: d.kind, fn: "draw", c: new ethers.Contract(d.to, DRAW, await connect()), available: BigInt(d.available), why: d.why };
+    }
+  }
+  return { kind: "pool", fn: "borrow", c: await pool(true), available: null, why: "" };
+}
+/** A line under a tool that borrows on the pool itself (line keys, leases), when this agent's line lends only through its vault. */
+export async function vaultNote(id, what) {
+  if (!lineVaults().length) return "";
+  const d = await api(`/api/draw?agent=${id}`).catch(() => null);
+  return d && d.kind !== "pool" ? `<p class="go-why">Agent #${id}'s line lends only through its ${d.kind === "seat" ? "$MIRAI" : "stock"} vault, which checks the price at every loan. ${what} cannot borrow on it; its owner, or a wallet the owner made its operator, can.</p>` : "";
+}
+/** The steps' version of "borrow": sends it through the line's own contract and finds the loan's id. */
+async function sendLoan(cx, c, fn, id, amount, term, to) {
+  const [f, pr] = await (await lens()).quoteFee(id, amount, term);
+  const rc = await cx.tx(c, fn, [id, amount, term, to, ((f + pr) * 101n) / 100n + 1n]);
+  const ev = (await pool()).interface;
+  for (const lg of rc.logs) { try { const e = ev.parseLog(lg); if (e?.name === "Borrowed") { cx.data.loanId = Number(e.args.loanId); cx.data.owed = amount + f + pr; } } catch {} }
+  cx.say(cx.data.loanId != null ? `Loan #${cx.data.loanId} is open.` : "Borrowed.");
+}
+export async function takeLoan(cx, id, amount, term, to) {
+  const at = await loanOn(id);
+  if (at.available != null && at.available < amount) throw new Error(at.available > 0n ? `At most ${usdg(at.available)} can be drawn on this line right now.` : at.why || "This line lends nothing right now.");
+  await sendLoan(cx, at.c, at.fn, id, amount, term, to);
+}
+/** The same on a line opened a moment ago in the same window: the vault is known ("" = the pool itself lends on it), and
+ *  the wallet's own node may still be a block behind, so ask it for a few seconds before sending. */
+export async function firstLoan(cx, vault, id, amount, term, to) {
+  const v = vault ? new ethers.Contract(vault, [...DRAW, "function drawable(uint256 agentId) view returns (uint256 available, uint8 why, uint256 price)"], await connect()) : await pool(true);
+  const left = vault ? () => v.drawable(id).then((r) => BigInt(r.available)) : () => v.lines(id).then((l) => (l.active ? BigInt(l.delegatedIn) - BigInt(l.principalOut) : 0n));
+  cx.say("Reading the new line…");
+  for (let i = 0; i < 12; i++) {
+    if ((await left().catch(() => 0n)) >= amount) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  await sendLoan(cx, v, vault ? "draw" : "borrow", id, amount, term, to);
+}
+/** The extra step the vaults need once per agent: they borrow for the agent, so its owner names them its operator. */
+export function operatorStep(id, vault) {
+  return {
+    title: "Let the vault open loans for this agent",
+    body: "The vault checks the price of what you lock at every loan, so loans on this line go through it. It can only lend on this line, to the address you give when you borrow.",
+    skip: async () => ((await (await pool()).isAuthorized(id, vault)) ? "Already allowed." : false),
+    run: async (c) => c.tx(await pool(true), "setOperator", [id, vault, true]),
+  };
+}
 export async function registry(write = false) { return new ethers.Contract(S.contracts.registry, REG, await runner(write)); }
 export async function token(addr, write = false) { return new ethers.Contract(addr, ERC20, await runner(write)); }
 export async function usdgToken(write = false) { return token(S.contracts.usdg, write); }

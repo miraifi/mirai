@@ -92,7 +92,7 @@ document.addEventListener("click", async (e) => {
     const id = Number(b.dataset.agent || $("#stkAgent").value);
     if (b.dataset.act === "stockOpen" || b.dataset.act === "stockClose") {
       const c = await ch();
-      if (b.dataset.act === "stockOpen") { if (!$("#notUs").checked) return toast("Confirm the jurisdiction statement first"); if (!S.contracts?.stockVault) return toast("Stock lines open when the stock vault is live"); const o = $("#stkToken").selectedOptions[0]; const amt = Number($("#stkAmt").value); if (!id || !o || !(amt > 0)) return toast("Pick an agent, a token and an amount"); await c.stockOpen(id, o.value, amt, Number(o.dataset.dec)); }
+      if (b.dataset.act === "stockOpen") { if (!$("#notUs").checked) return toast("Confirm the jurisdiction statement first"); if (!S.contracts?.stockVault3 && !S.contracts?.stockVault) return toast("Stock lines open when the stock vault is live"); const o = $("#stkToken").selectedOptions[0]; const amt = Number($("#stkAmt").value); if (!id || !o || !(amt > 0)) return toast("Pick an agent, a token and an amount"); await c.stockOpen(id, o.value, amt, Number(o.dataset.dec)); }
       else { if (!id) return toast("Pick an agent"); await c.stockClose(id); }
       setTimeout(load, 2500);
     }

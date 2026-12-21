@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { Wallet, Interface, JsonRpcProvider, formatEther } from "ethers";
 import { config } from "./config.mjs";
 import { withRpc, isRevert } from "./chain.mjs";
+import { inTurn } from "./keeper-turn.mjs";
 import { keeperView } from "./pool.mjs";
 
 const ABI_DIR = fileURLToPath(new URL("../contracts/abi/", import.meta.url));
@@ -35,14 +36,14 @@ export async function initKeeper() {
 }
 
 // simulate, then send from one provider (no failover on sends, so a tx is never broadcast twice)
-async function act(label, to, data) {
+export async function act(label, to, data) {
+  if (!signer) return false;
   const from = signer.address;
   try { await withRpc((p) => p.call({ from, to, data })); }
   catch (e) { if (isRevert(e)) return false; throw e; }
   const c = config();
   const w = signer.connect(new JsonRpcProvider(c.rpc[0], c.chainId, { staticNetwork: true }));
-  const tx = await w.sendTransaction({ to, data });
-  const rc = await tx.wait(1, 120_000);
+  const { tx, rc } = await inTurn(async () => { const t = await w.sendTransaction({ to, data }); return { tx: t, rc: await t.wait(1, 120_000) }; });
   keeperStatus.sent++; keeperStatus.lastTx = tx.hash;
   console.log(`[keeper] ${label} ${rc?.status === 1 ? "ok" : "failed"} ${tx.hash}`);
   return rc?.status === 1;

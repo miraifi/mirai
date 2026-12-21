@@ -3,6 +3,8 @@
 // price board and the ComputeDesk contract) and from the contract itself for the exact quote. What is not live yet is
 // said in place: without the contract the quote is indicative and nothing can be bought; without a GPU provider hours
 // can be held, sent and swapped back, but not spent on a GPU.
+// Compute on credit: the lock can be paid with USDG drawn from one of the wallet's agents' lines. It is the pool's own
+// borrow, then the usual approval and buy, signed in one run of steps; the loan is an ordinary one on the agent's record.
 import * as g from "/js/go-v2.js";
 import { I, HELM, nfmt, segInd } from "/js/app-ui.js";
 import { DESK_ABI, HOUR_ABI, DESK_WHY } from "/js/compute-abi.js";
@@ -15,7 +17,8 @@ const usd = (n) => (n == null ? "—" : "$" + (n < 10 ? n.toFixed(n < 1 ? 3 : 2)
 const hrs = (n) => `${nfmt(n, n % 1 ? 2 : 0)} h`;
 const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 const desk = async (write) => new ethers.Contract(D.desk, DESK_ABI, write ? await g.connect() : g.reader());
-let D = null, st = { gpu: "h100", days: 90, quote: null, seq: 0, timer: null, poll: null };
+let D = null, st = { gpu: "h100", days: 90, quote: null, seq: 0, timer: null, poll: null, pay: "wallet", term: 7 };
+const V2 = g.V2;
 
 // a refusal of the desk in plain words (the step runner shows the message of whatever is thrown)
 async function plain(fn) {
@@ -51,7 +54,7 @@ export async function render(main, ctx, parts) {
       <div class="fcol">
         <section class="card" aria-label="Your hours" id="mineBox"></section>
         <section class="card" aria-label="How it works"><div class="card-h"><h2>How a lock works</h2><a class="link" href="/compute">The Compute page</a></div>
-          <div class="cb cp-how"><p><b>1.</b> You pay today's price plus a ${D.terms.markupBps / 100}% markup and the premium of the expiry you pick.</p><p><b>2.</b> Hour tokens land in this wallet. One token is one hour on that GPU.</p><p><b>3.</b> A session bills the minutes used; the rest returns to the wallet.</p><p><b>4.</b> After expiry, unused hours swap back to USDG at that day's price less ${D.terms.swapFeeBps / 100}%, never above the series' average price paid before markup, for ${D.terms.swapWindowDays || 180} days after expiry.</p></div></section>
+          <div class="cb cp-how"><p><b>1.</b> You pay today's price plus a ${D.terms.markupBps / 100}% markup and the premium of the expiry you pick.</p><p><b>2.</b> Hour tokens land in this wallet. One token is one hour on that GPU.</p><p><b>3.</b> A session counts only the seconds the machine ran; the rest returns to the wallet.</p><p><b>4.</b> After expiry, unused hours swap back to USDG at that day's price less ${D.terms.swapFeeBps / 100}%, never above the series' average price paid before markup, for ${D.terms.swapWindowDays || 180} days after expiry.</p></div></section>
       </div>
     </div>`;
   buyBox(ctx);
@@ -63,33 +66,51 @@ function buyBox(ctx) {
   const box = $("#buyBox"), L = D.live;
   const gpus = D.gpus.filter((x) => x.lock), terms = D.terms.terms;
   const agents = (ctx.agents || []).filter((a) => !a.isSponsor);
+  const P = ctx.params, minLoan = P ? Number(P.minLoan) / 1e6 : 5;
+  const credit = agents.filter((a) => a.line > 0 && !a.defaulted && (a.available || 0) >= minLoan);   // agents whose line can pay
+  if (!credit.length || !L.desk) st.pay = "wallet";
+  const loTerm = P ? Number(P.minTerm) / 86400 : 1, hiTerm = P ? Number(P.maxTerm) / 86400 : 30;
+  const termDays = [1, 3, 7, 14, 21, 30].filter((d) => d >= loTerm && d <= hiTerm);
+  if (!termDays.includes(st.term)) st.term = termDays.includes(7) ? 7 : termDays[0];
   box.innerHTML = `<div class="card-h"><h2>Lock GPU hours</h2><div class="seg" role="tablist" aria-label="GPU" id="gpuSeg"><span class="ind"></span>${gpus.map((x) => `<button type="button" role="tab" data-gpu="${esc(x.key)}" aria-selected="${x.key === st.gpu}">${esc(x.name.replace(" 80GB", ""))}</button>`).join("")}</div></div>
     <div class="cb">
       <div class="leg leg-in"><div class="leg-top"><label for="cpHours">Hours</label><span class="mono" id="cpBal"></span></div><div class="leg-mid"><input class="amt" id="cpHours" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="10" aria-describedby="cpMsg"><span class="tokc"><span class="t">${I("cal")}</span><span id="cpSym">hours</span></span></div></div>
       <div class="slip cp-terms"><span>They last</span><div class="seg" role="group" aria-label="Expiry" id="termSeg"><span class="ind"></span>${terms.map((t) => `<button type="button" data-days="${t.days}" aria-pressed="${t.days === st.days}">${t.days} days</button>`).join("")}</div></div>
-      ${agents.length ? `<div class="slip cp-terms"><span>For agent</span><select class="input cp-sel" id="cpAgent" aria-label="Agent this buy is for"><option value="-1">none (just this wallet)</option>${agents.map((a) => `<option value="${a.id}">#${a.id} ${esc(a.name || "")}</option>`).join("")}</select></div>` : ""}
+      ${credit.length && L.desk ? `<div class="slip cp-terms"><span>Pay from</span><div class="seg" role="group" aria-label="Pay from" id="paySeg"><span class="ind"></span><button type="button" data-pay="wallet" aria-pressed="${st.pay === "wallet"}">This wallet</button><button type="button" data-pay="line" aria-pressed="${st.pay === "line"}">An agent's line</button></div></div>` : ""}
+      <div id="cpWho">${agents.length ? `<div class="slip cp-terms" id="cpForRow"><span>For agent</span><select class="input cp-sel" id="cpAgent" aria-label="Agent this buy is for"><option value="-1">none (just this wallet)</option>${agents.map((a) => `<option value="${a.id}">#${a.id} ${esc(a.name || "")}</option>`).join("")}</select></div>` : ""}
+      ${credit.length ? `<div class="slip cp-terms" id="cpLineRow" hidden><span>Line of</span><select class="input cp-sel" id="cpLineAgent" aria-label="Agent whose line pays">${credit.map((a) => `<option value="${a.id}">#${a.id} ${esc(a.name || "")} · ${usd(a.available)} free</option>`).join("")}</select></div>
+      <div class="slip cp-terms" id="cpTermRow" hidden><span>Repay within</span><select class="input cp-sel" id="cpTerm" aria-label="Loan term">${termDays.map((d) => `<option value="${d}" ${d === st.term ? "selected" : ""}>${d} day${d === 1 ? "" : "s"}</option>`).join("")}</select></div>` : ""}</div>
       <div class="quote off" id="cpQuote" aria-live="polite">
         <div class="qrow"><span>${I("tag")}Market price today</span><b id="qMkt">—</b></div>
         <div class="qrow"><span>${I("pct")}Markup and expiry premium</span><b id="qAdd">—</b></div>
         <div class="qrow"><span>${I("lock")}Your locked price</span><b id="qPer">—</b></div>
         <div class="qrow"><span>${I("cal")}Hours expire</span><b id="qExp">—</b></div>
         <div class="qrow"><span>${I("usdg")}You pay</span><b id="qCost">—</b></div>
+        <div class="qrow cp-credit" hidden><span>${I("borrow")}Borrowed on the line</span><b id="qLoan">—</b></div>
+        <div class="qrow cp-credit" hidden><span>${I("pct")}Loan fee, fixed now</span><b id="qFee">—</b></div>
+        <div class="qrow cp-credit" hidden><span>${I("repay")}Repay by</span><b id="qDue">—</b></div>
       </div>
       <p class="qmsg" id="cpMsg">Type the hours to see what they cost.</p>
       <button class="btn btn-p btn-lg swap-go mag" type="button" id="cpGo" disabled>${I("lock")}<span>${L.desk ? "Lock hours" : "Opens when the contract is deployed"}</span></button>
       <p class="fine">${L.desk ? "Your wallet shows the approval and the buy before you sign. Nothing moves until you confirm. The USDG behind every hour stays in the contract as that series' reserve." : "No hours are sold until the contract is deployed. The figures above follow today's price."}</p>
     </div>`;
-  const hoursIn = $("#cpHours", box), go = $("#cpGo", box), quote = $("#cpQuote", box), gpuSeg = $("#gpuSeg", box), termSeg = $("#termSeg", box);
+  const hoursIn = $("#cpHours", box), go = $("#cpGo", box), quote = $("#cpQuote", box), gpuSeg = $("#gpuSeg", box), termSeg = $("#termSeg", box), paySeg = $("#paySeg", box);
+  const onLine = () => st.pay === "line" && credit.length > 0;
+  const lineAgent = () => credit.find((a) => a.id === Number($("#cpLineAgent", box)?.value)) || credit[0];
   const msg = (t, warn) => { const m = $("#cpMsg", box); m.textContent = t; m.className = "qmsg" + (warn ? " warn" : ""); };
   const series = () => D.series.find((s) => s.gpu === st.gpu && s.days === st.days && s.open) || null;
-  const clear = () => { st.quote = null; ["#qMkt", "#qAdd", "#qPer", "#qExp", "#qCost"].forEach((k) => ($(k, box).textContent = "—")); };
+  const clear = () => { st.quote = null; ["#qMkt", "#qAdd", "#qPer", "#qExp", "#qCost", "#qLoan", "#qFee", "#qDue"].forEach((k) => ($(k, box).textContent = "—")); };
   const paint = (instant) => {
     $$("[data-gpu]", gpuSeg).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gpu === st.gpu)));
     $$("[data-days]", termSeg).forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.days === st.days)));
     segInd(gpuSeg, $(`[data-gpu="${st.gpu}"]`, gpuSeg), instant); segInd(termSeg, $(`[data-days="${st.days}"]`, termSeg), instant);
+    if (paySeg) { $$("[data-pay]", paySeg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pay === st.pay))); segInd(paySeg, $(`[data-pay="${st.pay}"]`, paySeg), instant); }
+    const ln = onLine();
+    for (const [sel, show] of [["#cpForRow", !ln], ["#cpLineRow", ln], ["#cpTermRow", ln]]) { const el = $(sel, box); if (el) el.hidden = !show; }
+    $$(".cp-credit", box).forEach((el) => (el.hidden = !ln));
     const s = series();
     $("#cpSym", box).textContent = s ? s.symbol : "hours";
-    $("#cpBal", box).textContent = s ? `${hrs(Math.max(0, s.cap - s.sold))} left in this series` : "";
+    left();
   };
   function edit(delay = 350) {
     st.seq++; clearTimeout(st.timer); go.disabled = true; clear();
@@ -115,29 +136,57 @@ function buyBox(ctx) {
       }
     } catch (e) { if (seq !== st.seq) return; quote.className = "quote off"; return msg(e.body?.error ? e.body.error[0].toUpperCase() + e.body.error.slice(1) + "." : "No price right now. Try again in a moment.", true); }
     if (seq !== st.seq) return;
+    // paying from a line: the loan is the cost with the buy's 1% guard, rounded up to a cent, never under the smallest loan
+    if (onLine() && q.onchain) {
+      const a = lineAgent(), term = BigInt(st.term * 86400);
+      const maxCost = q.cost + q.cost / 100n;
+      let amt = ((maxCost + 9_999n) / 10_000n) * 10_000n;
+      if (P && amt < BigInt(P.minLoan)) amt = BigInt(P.minLoan);
+      let fee = 0n, prem = 0n;
+      try { [fee, prem] = await (await g.lens()).quoteFee(a.id, amt, term); } catch {}
+      if (seq !== st.seq) return;
+      q.credit = { agent: a.id, amt, fee: fee + prem, term, maxCost, avail: a.available || 0 };
+    }
     st.quote = q;
     $("#qMkt", box).textContent = `${usd(q.market)} / hr`;
     $("#qAdd", box).textContent = `+${D.terms.markupBps / 100}% and +${(s ? s.premiumBps : term.premiumBps) / 100}%`;
     $("#qPer", box).textContent = `${usd(q.per)} / hr`;
     $("#qExp", box).textContent = s ? day(s.expiry) : `${st.days} days after the series opens`;
-    $("#qCost", box).textContent = g.usdg(q.cost);
+    $("#qCost", box).textContent = q.credit ? `${g.usdg(q.cost)} from the loan` : g.usdg(q.cost);
+    if (q.credit) {
+      $("#qLoan", box).textContent = `${g.usdg(q.credit.amt)} on #${q.credit.agent}`;
+      $("#qFee", box).textContent = g.usdg(q.credit.fee);
+      $("#qDue", box).textContent = `${g.usdg(q.credit.amt + q.credit.fee)} by ${day(g.nowS() + st.term * 86400)}`;
+    }
     quote.className = "quote";
     if (!D.live.desk) return msg("Indicative: nothing can be bought until the contract is deployed.");
     if (!s) return msg("No series is open for this GPU and expiry right now.", true);
     if (!q.fresh) return msg(DESK_WHY.PriceStale, true);
     if (hours > s.cap - s.sold + 1e-9) return msg(DESK_WHY.CapExceeded, true);
     if (!wallet.connected) { go.disabled = false; $("span", go).textContent = "Connect a wallet"; return msg("Connect a wallet to lock these hours."); }
-    if (ctx.bal && q.cost > ctx.bal.usdg) return msg(`This wallet holds ${g.usdg(ctx.bal.usdg)}; the lock costs ${g.usdg(q.cost)}. Add USDG in Funds first.`, true);
+    if (q.credit) {
+      if (P && q.credit.amt > BigInt(P.maxLoan)) return msg(`One loan is at most ${g.usdg(P.maxLoan)}. Lock fewer hours, or pay from this wallet.`, true);
+      if (Number(q.credit.amt) / 1e6 > q.credit.avail + 1e-9) return msg(`Agent #${q.credit.agent}'s line has ${usd(q.credit.avail)} free; this needs a ${g.usdg(q.credit.amt)} loan.`, true);
+      $("span", go).textContent = "Borrow and lock"; go.disabled = false;
+      const rest = q.credit.amt - q.cost;
+      return msg(`${hrs(hours)} of ${esc(gpu.name)} at ${usd(q.per)} an hour, paid with a ${g.usdg(q.credit.amt)} loan on agent #${q.credit.agent}'s line.${rest > q.cost / 100n + 10_000n ? ` The smallest loan is ${g.usdg(P?.minLoan ?? 5_000_000n)}, so about ${g.usdg(rest)} stays in this wallet.` : ""}`);
+    }
+    if (ctx.bal && q.cost > ctx.bal.usdg) return msg(`This wallet holds ${g.usdg(ctx.bal.usdg)}; the lock costs ${g.usdg(q.cost)}. Add USDG in Funds first${credit.length ? ", or pay from an agent's line" : ""}.`, true);
     $("span", go).textContent = "Lock hours"; go.disabled = false;
     msg(`${hrs(hours)} of ${esc(gpu.name)} at ${usd(q.per)} an hour, yours until ${day(s.expiry)}.`);
   }
   gpuSeg.onclick = (e) => { const b = e.target.closest("[data-gpu]"); if (!b) return; st.gpu = b.dataset.gpu; history.replaceState(null, "", `#compute/${st.gpu}`); paint(); edit(0); };
   termSeg.onclick = (e) => { const b = e.target.closest("[data-days]"); if (!b) return; st.days = +b.dataset.days; paint(); edit(0); };
   hoursIn.oninput = () => edit();
+  if (paySeg) paySeg.onclick = (e) => { const b = e.target.closest("[data-pay]"); if (!b) return; st.pay = b.dataset.pay; paint(); edit(0); };
+  const la = $("#cpLineAgent", box), tm = $("#cpTerm", box);
+  if (la) la.onchange = () => edit(0);
+  if (tm) tm.onchange = () => { st.term = Number(tm.value); edit(0); };
   go.onclick = async () => {
     if (!wallet.connected) { await wallet.connect().catch(() => {}); return; }
     const q = st.quote; if (!q?.onchain || !q.series) return;
     const maxCost = q.cost + q.cost / 100n;            // a 1% guard: the buy is refused if the price moved up more than that
+    if (q.credit) return onCredit(q, maxCost);
     const agentId = BigInt($("#cpAgent", box)?.value ?? -1);
     const r = await g.steps({
       title: `Lock ${hrs(Number(ethers.formatUnits(q.wad, 18)))} of ${D.gpus.find((x) => x.key === q.series.gpu)?.name || "GPU"}`,
@@ -149,6 +198,38 @@ function buyBox(ctx) {
     });
     if (r.ok && !r.data.failed) { toast("Hours locked"); hoursIn.value = ""; ctx.readBalances?.(); D = await api("/api/compute").catch(() => D); paint(true); edit(0); mine(ctx); }
   };
+  // Compute on credit: borrow on the agent's line to this wallet, approve, buy; then, if the owner keeps a plan on
+  // AutoRepay, mark the loan so it is repaid before it is due
+  async function onCredit(q, maxCost) {
+    const c = q.credit, id = c.agent, gpuName = D.gpus.find((x) => x.key === q.series.gpu)?.name || "GPU", wh = hrs(Number(ethers.formatUnits(q.wad, 18)));
+    const list = [
+      { title: `Borrow ${g.usdg(c.amt)} on agent #${id}'s line`, body: `The pool sends ${g.usdg(c.amt)} to this wallet. The fee, ${g.usdg(c.fee)}, is fixed now; repay ${g.usdg(c.amt + c.fee)} within ${st.term} day${st.term === 1 ? "" : "s"}. The loan is agent #${id}'s and shows on its public record.`,
+        run: async (cx) => g.takeLoan(cx, id, c.amt, c.term, wallet.address) },
+      g.approveStep(S.contracts.usdg, D.desk, maxCost, { body: `Lets the Compute contract take at most ${g.usdg(maxCost)} from your wallet, for the buy only.` }),
+      { title: `Buy ${wh} of ${gpuName}`, body: "The contract takes the USDG and mints the hour tokens to this wallet, tagged to the agent. If the price moved more than 1% the buy is refused: the borrowed USDG stays in this wallet and you can buy again or repay.", run: (cx) => plain(async () => cx.tx(await desk(true), "buy", [q.series.id, q.wad, maxCost, wallet.address, BigInt(id)])) },
+    ];
+    if (V2.autoRepay) {
+      try {
+        const ar = await g.v2("autoRepay"), [plan, ep] = await Promise.all([ar.planOf(id, 0), ar.epochsOf(id)]);
+        if (plan.on && g.same(plan.funder, wallet.address) && g.same(plan.owner, wallet.address) && Number(plan.epoch) === Number(ep.ownerEpoch)) {
+          list.push({
+            title: "Mark the loan for Repay on time",
+            body: `Your owner plan on AutoRepay repays the loans you mark, in the hours before they are due, from your wallet: at most ${g.usdg(plan.capPerLoan)} a loan. It makes an on-time repayment likely, not certain.`,
+            skip: async (cx) => (cx.data.loanId == null ? "No loan id came back, so there is nothing to mark." : c.amt + c.fee > BigInt(plan.capPerLoan) ? `This loan owes more than the plan's cap per loan (${g.usdg(plan.capPerLoan)}). Raise the cap in Repay on time, or repay it by hand.` : false),
+            run: async (cx) => cx.tx(await g.v2("autoRepay", true), "cover", [cx.data.loanId]),
+          });
+        }
+      } catch {}
+    }
+    const r = await g.steps({
+      title: `Lock ${wh} of ${gpuName} on credit`,
+      intro: `${esc(q.series.symbol)}, expiring ${day(q.series.expiry)}, paid with a loan on agent #${id}'s line. Your wallet shows every step before you sign.`,
+      list,
+      after: `<p class="fine">Repay the loan from Borrow in the app before it is due${V2.autoRepay ? ", or let a Repay on time plan do it" : ""}.</p>`,
+    });
+    if (r.ok && !r.data.failed) { toast("Hours locked on credit"); hoursIn.value = ""; ctx.readBalances?.(); D = await api("/api/compute").catch(() => D); paint(true); edit(0); mine(ctx); }
+    if (r.data?.loanId != null) setTimeout(() => ctx.refresh(), 1500);   // the line is drawn, even when the buy after it was refused: read what is left of it
+  }
   requestAnimationFrame(() => paint(true));
 }
 
@@ -159,12 +240,17 @@ function tops() {
   el.querySelector("b").textContent = usd(D.totals.reserve);
   el.querySelector(".cp-chg").textContent = `${hrs(D.totals.outstanding)} outstanding`;
 }
+// what is left of the picked series, as last read
+function left() {
+  const el = document.getElementById("cpBal"), s = D.series.find((x) => x.gpu === st.gpu && x.days === st.days && x.open);
+  if (el) el.textContent = s ? `${hrs(Math.max(0, s.cap - s.sold))} left in this series` : "";
+}
 function watchTops() {
   clearInterval(st.tops);
   st.tops = setInterval(async () => {
     if (!document.getElementById("cpRes")) return clearInterval(st.tops);
     if (document.hidden) return;
-    try { D = { ...D, totals: (await api("/api/compute")).totals }; tops(); } catch {}
+    try { const n = await api("/api/compute"); D = { ...D, totals: n.totals, series: n.series }; tops(); left(); } catch {}
   }, 30_000);
 }
 async function mine(ctx) {
@@ -186,8 +272,8 @@ async function mine(ctx) {
   }));
   const sess = H.sessions.map((x, i) => {
     const v = details[i], state = v?.state || x.service?.state || "new", late = now >= x.reclaimAt;
-    const line = state === "running" ? `running · ${mins(v?.usedMinutes ?? x.service?.usedMinutes ?? 0)} used${v ? ` · ${mins(v.leftMinutes)} left` : ""}`
-      : state === "launching" ? "the machine is starting (a few minutes)"
+    const line = state === "running" ? `running · ${dur(v || x.service, "used")} used${v ? ` · ${dur(v, "left")} left` : ""}`
+      : state === "launching" ? (v?.checking ? "testing the GPU, time is not counted yet" : "the machine is starting (a few minutes)")
       : state === "closing" ? "closing: the machine is released and the hours are settled"
       : late ? "not settled in time" : D.live.sessions ? "hours in escrow, no machine rented yet" : `started ${g.when(x.startedAt)}`;
     const ssh = state === "running" ? (v?.ssh?.command
@@ -196,7 +282,7 @@ async function mine(ctx) {
     const btns = late && state !== "running" && state !== "closing" ? `<button class="btn" type="button" data-reclaim="${x.id}">Take the hours back</button>`
       : !D.live.sessions ? ""
       : state === "new" ? `<button class="btn" type="button" data-launch="${x.id}">Launch GPU</button><button class="btn ghost" type="button" data-stop="${x.id}" data-word="Cancel">Cancel</button>`
-      : state === "launching" ? `<button class="btn ghost" type="button" data-stop="${x.id}" data-word="Cancel">Cancel</button>`
+      : state === "launching" ? `<button class="btn" type="button" disabled>Starting…</button><button class="btn ghost" type="button" data-stop="${x.id}" data-word="Cancel" data-starting="1">Cancel</button>`
       : state === "running" ? `<button class="btn" type="button" data-stop="${x.id}" data-word="Stop">Stop and settle</button>` : "";
     return `<div class="go-row cp-sess"><div><b>Session #${x.id} · ${hrs(x.hours)} of ${esc(x.gpuName)}</b><small>${esc(line)}${late ? "" : ` · time limit ${g.rel(x.reclaimAt)}`}</small>${v?.why || x.service?.why ? `<small class="cp-why">${esc(v?.why || x.service.why)}</small>` : ""}${ssh}</div>
     <div class="input-row">${btns}</div></div>`;
@@ -214,9 +300,9 @@ async function mine(ctx) {
     if (b.dataset.launch) return askKey(b.dataset.launch, () => mine(ctx));
     if (b.dataset.stop) {
       const id = b.dataset.stop, stop = b.dataset.word === "Stop";
-      if (!(await sure(stop ? `Stop session #${id}?` : `Cancel session #${id}?`, stop ? "The machine is released at once and cannot be resumed. The minutes it ran are settled; every other hour returns to this wallet." : "No minutes are counted. Every hour in escrow returns to this wallet.", stop ? "Stop and settle" : "Cancel the session"))) return;
+      if (!(await sure(stop ? `Stop session #${id}?` : `Cancel session #${id}?`, stop ? "The machine is released at once and cannot be resumed. The time it ran is settled, by the second; everything else returns to this wallet." : (b.dataset.starting ? "The machine is starting and is usually up within a few minutes. " : "") + "Nothing is counted. Every hour in escrow returns to this wallet.", stop ? "Stop and settle" : "Cancel the session"))) return;
       b.disabled = true; b.textContent = stop ? "Settling…" : "Cancelling…";
-      try { const v = await withToken(id, (token) => post("/api/compute/session/stop", { sessionId: Number(id), token })); toast(v.state === "settled" ? `Settled: ${mins(v.usedMinutes)} used, the rest is back in your wallet` : v.state === "cancelled" ? "Cancelled: every hour is back in your wallet" : "Closing the session…"); }
+      try { const v = await withToken(id, (token) => post("/api/compute/session/stop", { sessionId: Number(id), token })); toast(v.state === "settled" ? `Settled: ${dur(v, "used")} used, the rest is back in your wallet` : v.state === "cancelled" ? "Cancelled: every hour is back in your wallet" : "Closing the session…"); }
       catch (x) { toast(x.message); }
       D = await api("/api/compute").catch(() => D); return mine(ctx);
     }
@@ -227,7 +313,7 @@ async function mine(ctx) {
     if (b.dataset.swap != null) return ask({ title: `Swap ${esc(t.symbol)} back to USDG`, note: `You hold ${hrs(t.hours)}, expired ${day(t.expiry)}. The contract pays that day's market price less ${D.terms.swapFeeBps / 100}%, never above the series' average price paid before markup. Swap before ${day(t.sweepAt)}: after that day this series' reserve can be released and its hours pay nothing.`, max: t,
       quote: async (wad) => { const [pay] = await (await desk()).swapQuote(t.series, wad); return pay; },
       run: async (wad, _to, pay) => done(await g.steps({ title: `Swap back ${hrs(Number(ethers.formatUnits(wad, 18)))} ${t.symbol}`, intro: `You receive about ${g.usdg(pay)}.`, list: [{ title: "Swap the hours back", body: "The hours are burned and the USDG comes from the series' reserve.", run: (c) => plain(async () => c.tx(await desk(true), "swapBack", [t.series, wad, pay - pay / 100n])) }] }), "Swapped back") });
-    if (b.dataset.start != null) return ask({ title: `Start a session on ${esc(t.gpuName)}`, note: `You hold ${hrs(t.hours)}. The hours you put in are held in escrow; the minutes used are burned when the session ends and the rest returns.`, max: t,
+    if (b.dataset.start != null) return ask({ title: `Start a session on ${esc(t.gpuName)}`, note: `You hold ${hrs(t.hours)}. The hours you put in are held in escrow; the time used, counted by the second, is burned when the session ends and the rest returns.`, max: t,
       run: async (wad) => done(await g.steps({ title: `Start a session with ${hrs(Number(ethers.formatUnits(wad, 18)))}`, list: [{ title: "Put the hours in escrow", run: (c) => plain(async () => c.tx(await desk(true), "start", [t.series, wad])) }] }), "Session started") });
   };
 }
@@ -235,6 +321,8 @@ async function mine(ctx) {
 // ── the machine behind a session. The session service acts only for the wallet that started the session: it signs one
 // plain message (no transaction), and the token it gets back stays in this browser.
 const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+// time used or left: by the second when the session service counts seconds, else by the minute
+const dur = (o, k) => { const s = o?.[k + "Seconds"]; if (s == null) return mins(o?.[k + "Minutes"] ?? 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h} h ${m} min` : m ? `${m} min ${x} s` : `${x} s`; };
 const tokKey = (id) => `mirai.compute.session.${D.chainId}.${D.desk}.${id}`;
 const savedToken = (id) => { try { return localStorage.getItem(tokKey(id)); } catch { return null; } };
 async function post(path, body) {
@@ -263,7 +351,7 @@ const sure = (title, note, word) => new Promise((res) => {
 function askKey(id, after) {
   let last = ""; try { last = localStorage.getItem("mirai.compute.sshkey") || ""; } catch {}
   const m = M.modal(`<h3>Launch the GPU for session #${esc(id)}</h3>
-    <p class="note">Paste the SSH <b>public</b> key the machine should accept (the line in <code>~/.ssh/id_ed25519.pub</code>). You sign one message to prove the session is yours; no transaction. Minutes count only while the machine runs, and you can stop at any time.</p>
+    <p class="note">Paste the SSH <b>public</b> key the machine should accept (the line in <code>~/.ssh/id_ed25519.pub</code>). You sign one message to prove the session is yours; no transaction. Time counts, by the second, only while the machine runs, and you can stop at any time.</p>
     <div class="field"><label for="kKey">SSH public key</label><textarea class="input cp-key" id="kKey" rows="3" spellcheck="false" autocomplete="off" placeholder="ssh-ed25519 AAAA… you@laptop">${esc(last)}</textarea></div>
     <p class="go-why" id="kWhy" hidden></p>
     <div class="input-row" style="margin-top:14px"><button class="btn primary" type="button" data-ok>Launch GPU</button><button class="btn ghost" type="button" data-close>Cancel</button></div>`);

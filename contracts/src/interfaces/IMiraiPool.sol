@@ -52,4 +52,11 @@ interface IMiraiPool {
     function fundReserve(uint256 amount) external;
     function setSponsorHook(uint256 sponsorId, address hook) external;
     function setSponsorMaxTerm(uint256 sponsorId, uint32 maxTerm) external;
+
+    // agent actions
+    function setOperator(uint256 identityId, address operator, bool allowed) external;
+    function borrow(uint256 agentId, uint256 amount, uint64 term, address to, uint256 maxFee)
+        external
+        returns (uint256 loanId);
+    function repay(uint256 loanId, uint256 expectedAgentId, uint256 maxDue) external;
 }

@@ -37,6 +37,16 @@ await signed.borrow(25754, 5, 7);
 await signed.repay(loanId);                  // approves USDG if needed, then repays in full
 ```
 
+## Lines backed by a vault
+
+Lines on $MIRAI and on stock tokens lend through a vault that checks the collateral's price at every loan. The SDK finds
+the right contract by itself: `prepareBorrow()` and `borrow()` go to the vault or to the pool, whichever the agent's line
+needs. `route()` shows which one, and what can be drawn right now:
+
+```js
+await client.route(25754);   // { kind: "pool" | "seat" | "stock", to, available, why, maxTermDays }
+```
+
 ## Addresses
 
 `DEPLOYMENTS[4663]` holds every MIRAI contract address on Robinhood Chain. Source: [github.com/miraifi/mirai](https://github.com/miraifi/mirai).

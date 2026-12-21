@@ -1,6 +1,8 @@
 // Shared chrome for every MIRAI page: header, footer, CA chip, live block, palette/font switcher (local only),
 // wallet (EIP-6963), toast and small formatting helpers. Pages import { M } from "/js/site.js".
 import { headerHTML, footerHTML, caChipHTML } from "/js/chrome-markup.js";
+import { WC_NAME, WC_ICON, connectWC, restoreWC, disconnectWC } from "/js/wc.js";
+import "/js/i18n.js";   // the site language picker and translations
 const S = window.SITE || {};
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -143,9 +145,12 @@ export const wallet = {
     await new Promise((r) => setTimeout(r, 250));
     let list = [...providers.values()];
     if (!list.length && window.ethereum) list = [{ info: { uuid: "injected", name: "Browser wallet", icon: "" }, provider: window.ethereum }];
+    const none = !list.length;
+    list.push({ info: { uuid: "wc", name: none ? "Connect your phone wallet" : "Phone wallet (WalletConnect)" }, wc: true });
     return new Promise((resolve, reject) => {
       const m = modal(`<h3>Connect a wallet</h3><p class="note">${esc(S.chainName || "Robinhood Chain")} (chain ${S.chainId}). Connecting only reads your address; every transaction asks you first.</p>
-        <div class="wallets">${list.length ? list.map((w, i) => `<button type="button" data-i="${i}">${w.info.icon ? `<img src="${esc(w.info.icon)}" alt="">` : I.cube}<span>${esc(w.info.name)}</span></button>`).join("") : `<div class="empty"><b>No wallet found</b>Install an EVM wallet such as MetaMask or Rabby, then reload this page.</div>`}</div>
+        ${none ? `<p class="note">No wallet in this browser. Connect the wallet on your phone instead: MetaMask, Rabby, Trust, OKX and others, through WalletConnect.</p>` : ""}
+        <div class="wallets">${list.map((w, i) => `<button type="button" data-i="${i}">${w.wc ? WC_ICON : w.info.icon ? `<img src="${esc(w.info.icon)}" alt="">` : I.cube}<span>${esc(w.info.name)}</span></button>`).join("")}</div>
         <button class="btn ghost sm" type="button" data-close>Cancel</button>`);
       m.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-i]");
@@ -157,13 +162,15 @@ export const wallet = {
     });
   },
   async use(w) {
-    const p = w.provider;
+    const p = w.wc ? await connectWC() : w.provider;
+    const name = w.wc ? WC_NAME : w.info.name;
     const [addr] = await p.request({ method: "eth_requestAccounts" });
-    this.provider = p; this.address = addr; this.name = w.info.name;
-    try { localStorage.setItem("mirai.wallet", w.info.name); } catch {}
+    this.provider = p; this.address = addr; this.name = name;
+    try { localStorage.setItem("mirai.wallet", name); } catch {}
     await this.ensureChain();
     p.on?.("accountsChanged", (a) => { this.address = a[0] || ""; emit(); });
     p.on?.("chainChanged", (c) => { this.chainId = parseInt(c, 16); emit(); });
+    if (w.wc) p.on?.("disconnect", () => { if (this.provider === p) this.disconnect(); });
     emit();
     return addr;
   },
@@ -180,12 +187,18 @@ export const wallet = {
     this.chainId = Number(S.chainId);
   },
   async connect() { if (this.address) return this.address; return this.pick(); },
+  disconnect() { if (this.name === WC_NAME) disconnectWC().catch(() => {}); this.address = ""; this.provider = null; this.name = ""; try { localStorage.removeItem("mirai.wallet"); } catch {} emit(); },
 };
 function emit() { document.dispatchEvent(new CustomEvent("mirai:wallet", { detail: wallet })); }
 async function autoReconnect() {
   let name = "";
   try { name = localStorage.getItem("mirai.wallet") || ""; } catch {}
   if (!name) return;
+  if (name === WC_NAME) {   // a phone wallet from an earlier visit: its session comes back without opening anything
+    const p = await restoreWC();
+    if (p?.accounts?.[0]) { wallet.provider = p; wallet.address = p.accounts[0]; wallet.name = name; wallet.chainId = Number(p.chainId) || 0; p.on?.("accountsChanged", (x) => { wallet.address = x[0] || ""; emit(); }); p.on?.("chainChanged", (c) => { wallet.chainId = parseInt(c, 16); emit(); }); p.on?.("disconnect", () => { if (wallet.provider === p) wallet.disconnect(); }); emit(); }
+    return;
+  }
   ask();
   await new Promise((r) => setTimeout(r, 700));
   const w = [...providers.values()].find((x) => x.info.name === name) || (window.ethereum && name === "Browser wallet" ? { info: { name }, provider: window.ethereum } : null);

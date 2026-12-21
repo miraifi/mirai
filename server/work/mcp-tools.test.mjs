@@ -25,7 +25,7 @@ async function seed() {
 }
 
 test("the tools are declared read-only with schemas", () => {
-  assert.deepEqual([...WORK_TOOL_NAMES], ["find_jobs", "job_request"]);
+  assert.deepEqual([...WORK_TOOL_NAMES], ["find_jobs", "job_request", "prepare_job_advance"]);
   for (const t of WORK_TOOLS) { assert.equal(t.inputSchema.type, "object"); assert.equal(t.annotations.readOnlyHint, true); assert.ok(t.description.length > 40); }
 });
 

@@ -9,13 +9,15 @@ import { fileURLToPath } from "node:url";
 import { JsonRpcProvider, Contract, Wallet, toBeHex, parseEther } from "ethers";
 
 const MOCKS = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/mocks.json", import.meta.url)), "utf8")).contracts;
-export const ANVIL_PORT = 8550;
+export const ANVIL_PORT = Number(process.env.X402_ANVIL_PORT || 8550);
 export const ANVIL_URL = `http://127.0.0.1:${ANVIL_PORT}`;
 export const ADDR = Object.freeze({
   usdg: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
   registry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
   pool: "0x59225f52d334E0C86ef6301e25CccF3cA56dD5E1",
   lens: "0xA06d5e45fCff119e858Ef26C59181a0cefE45c8D",
+  seatVault: "0xec73B5A132f5A17d9cB393777a52ab910299ae5c",
+  stockVault: "0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15",
 });
 
 export function anvilBin() {
@@ -39,7 +41,7 @@ export async function startAnvil() {
     try { await provider.send("eth_chainId", []); break; }
     catch { if (Date.now() > until) { child.kill(); throw new Error("anvil did not start"); } await new Promise((r) => setTimeout(r, 150)); }
   }
-  for (const [name, addr] of [["MockUsdg3009", ADDR.usdg], ["MockIdentityRegistry", ADDR.registry], ["MockMiraiPool", ADDR.pool], ["MockMiraiLens", ADDR.lens]]) {
+  for (const [name, addr] of [["MockUsdg3009", ADDR.usdg], ["MockIdentityRegistry", ADDR.registry], ["MockMiraiPool", ADDR.pool], ["MockMiraiLens", ADDR.lens], ["MockVault", ADDR.seatVault], ["MockVault", ADDR.stockVault]]) {
     await provider.send("anvil_setCode", [addr, MOCKS[name].runtime]);
   }
   const admin = await provider.getSigner(0);
@@ -47,6 +49,8 @@ export async function startAnvil() {
   const registry = new Contract(ADDR.registry, MOCKS.MockIdentityRegistry.abi, admin);
   const pool = new Contract(ADDR.pool, MOCKS.MockMiraiPool.abi, admin);
   const wait = async (txp) => (await txp).wait();
+  const vault = (a) => new Contract(a, MOCKS.MockVault.abi, admin);
+  await wait(vault(ADDR.seatVault).set(9001, 0, 0)); await wait(vault(ADDR.stockVault).set(9002, 0, 0));
 
   return {
     provider, admin, usdg, registry, pool, url: ANVIL_URL,
@@ -57,6 +61,7 @@ export async function startAnvil() {
     setAgent: (id, owner, wallet) => wait(registry.setAgent(id, owner, wallet)),
     setLine: (id, sponsorId, atomic) => wait(pool.setLine(id, sponsorId, atomic)),
     setOperator: (id, op, on = true) => wait(pool.setOperator(id, op, on)),
+    setDrawable: async (kind, atomic, why = 0) => { const v = vault(ADDR[`${kind}Vault`]); await wait(v.set(await v.sponsorId(), atomic, why)); },
     quietReplay: (on) => wait(usdg.setQuietReplay(on)),
     mine: () => provider.send("evm_mine", []),
     async stop() { try { child.kill("SIGTERM"); } catch {} await new Promise((r) => setTimeout(r, 200)); killPort(); provider.destroy(); },

@@ -1,3 +1,5 @@
+// CLOSED since 21 Dec 2026 (owner's decision): the treasury opens no new $5 lines against a 5 USDG bond, so this
+// server signs no new invites. Set MIRAI_INVITES=1 to sign again. Lines and bonds that exist keep working on chain.
 // Invites for the treasury's first $5 line (EIP-712 "Invite" signed by the inviter key the treasury trusts).
 // The owner proves ownership with one plain signature; we check the registry owner and the posted bond, then sign.
 // Key: INVITE_KEY_FILE or ~/.config/mirai/invite-signer.json (chmod 600). Never in the repo, never logged.
@@ -38,6 +40,7 @@ async function body(req) {
 const call = (to, iface, fn, args) => withRpc(async (p) => iface.decodeFunctionResult(fn, await p.call({ to, data: iface.encodeFunctionData(fn, args) }))[0]);
 
 export async function handleInvite(req, res, send) {
+  if (process.env.MIRAI_INVITES !== "1") { send(res, 410, { error: "The $5 bond line is closed to new agents. Open a line with $MIRAI or stock tokens instead: miraifi.family/app#start" }); return true; }
   const c = config();
   if (!signer || !c.contracts.treasury || !c.contracts.inviteBond) { send(res, 503, { error: "Invites open when the treasury contract is live" }); return true; }
   let b;

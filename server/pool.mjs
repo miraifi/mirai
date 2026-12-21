@@ -8,12 +8,16 @@ import { fileURLToPath } from "node:url";
 import { config } from "./config.mjs";
 import { withRpc, getLogs, multicall, blockNumber } from "./chain.mjs";
 import { agentInfo } from "./registry.mjs";
+import { sponsorIds, stopText, SEAT2, STOCK3, SEAT_STOP, STOCK_STOP } from "./vaults3.mjs";
+import { v2Config } from "./v2config.mjs";
 
 const ABI_DIR = fileURLToPath(new URL("../contracts/abi/", import.meta.url));
 const abi = (n) => { const f = ABI_DIR + n + ".json"; return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : []; };
 let POOL, LENS, TREAS, STOCKV, SEATV, BOND;
 const loadAbis = () => { POOL = new Interface(abi("MiraiPool")); LENS = new Interface(abi("MiraiLens")); TREAS = new Interface(abi("TreasurySponsor")); STOCKV = new Interface(abi("StockVault")); SEATV = new Interface(abi("SeatVault")); BOND = new Interface(abi("InviteBond")); };
 
+const LANE_ID = new Interface(["function sponsorId() view returns (uint256)"]);
+let laneRead = "";
 const USD = (v) => Number(v) / 1e6;
 let FILE = "";
 const STATE_V = 2;
@@ -28,7 +32,7 @@ export async function initPool(dataDir) {
   tick();
   setInterval(tick, config().local ? 4000 : 15000).unref();
 }
-const save = () => writeFile(FILE + ".tmp", JSON.stringify(S)).then(() => rename(FILE + ".tmp", FILE)).catch(() => {});
+const save = () => writeFile(FILE + ".tmp", JSON.stringify(S)).then(() => rename(FILE + ".tmp", FILE)).catch((e) => console.warn("[pool] could not save:", e.message));
 
 async function ts(block) {
   if (S.times[block]) return S.times[block];
@@ -141,10 +145,31 @@ async function tick() {
     }
     if (c.contracts.stockVault) { const sv = await multicall([{ target: c.contracts.stockVault, iface: STOCKV, fn: "sponsorId" }]); if (sv[0]?.ok) S.sources.stock = Number(sv[0].value[0]); }
     if (c.contracts.seatVault) { const se = await multicall([{ target: c.contracts.seatVault, iface: SEATV, fn: "sponsorId" }]); if (se[0]?.ok) S.sources.seat = Number(se[0].value[0]); }
+    // the Ethos lane is a backer too (the score counts it like the other protocol roots); its id never changes
+    const lane = v2Config().addresses.ethosLane;
+    if (lane && laneRead !== lane) { const el = await multicall([{ target: lane, iface: LANE_ID, fn: "sponsorId" }]); if (el[0]?.ok) { S.sources.ethos = Number(el[0].value[0]); laneRead = lane; } }
+    await vaultLimits(c);
     await enrich(c);
     await save();
   } catch (e) { console.warn("[pool]", e.shortMessage || e.message); }
   finally { busy = false; }
+}
+// Lines of the third-generation vaults: the vault decides at every loan what may be drawn (price, cover, late loans…),
+// so what is free on them is the vault's answer, not line minus loans.
+async function vaultLimits(c) {
+  S.limits ||= {};
+  if (!c.contracts.seatVault2 && !c.contracts.stockVault3) return;
+  const v = await sponsorIds();
+  S.sources.seat2 = v.seat; S.sources.stock3 = v.stock;
+  const own = Object.values(S.agents).filter((a) => a.line > 0 && a.sponsor >= 0 && (a.sponsor === v.seat || a.sponsor === v.stock));
+  const r = await multicall(own.map((a) => (a.sponsor === v.seat ? { target: c.contracts.seatVault2, iface: SEAT2, fn: "drawable", args: [a.id] } : { target: c.contracts.stockVault3, iface: STOCK3, fn: "drawable", args: [a.id] })), 200);
+  const next = {};
+  own.forEach((a, i) => {
+    if (!r[i]?.ok) { if (S.limits[a.id]) next[a.id] = S.limits[a.id]; return; }
+    const kind = a.sponsor === v.seat ? "seat" : "stock", stop = (kind === "seat" ? SEAT_STOP : STOCK_STOP)[Number(r[i].value[1])] || "none";
+    next[a.id] = { available: USD(r[i].value[0]), stop, why: stopText(kind, stop) };
+  });
+  S.limits = next;
 }
 // Fields read from the pool's own views: the owner when the loan was taken (loans().borrowerOwner), each root's hook,
 // max term and free stake (sponsorInfo), and for old repayments the payer from the transaction's Repaid log.
@@ -174,8 +199,8 @@ function sourceOf(sponsorId) {
   const s = S.sources;
   if (sponsorId == null || sponsorId < 0) return "none";
   if (sponsorId === s.treasury) return "treasury";
-  if (sponsorId === s.stock) return "stock";
-  if (sponsorId === s.seat) return "seat";
+  if (sponsorId === s.stock || sponsorId === s.stock3) return "stock";
+  if (sponsorId === s.seat || sponsorId === s.seat2) return "seat";
   return "sponsor";
 }
 export function tierOf(ag, score) {
@@ -185,6 +210,8 @@ export function tierOf(ag, score) {
   if (backed >= 1) return "started";
   return "unproven";
 }
+// where a loan on this line is taken: "" = the pool itself, else the vault to call draw() on
+const drawVia = (sponsorId) => { const s = S.sources, c = config().contracts; return sponsorId == null || sponsorId < 0 ? "" : sponsorId === s.seat2 ? c.seatVault2 : sponsorId === s.stock3 ? c.stockVault3 : ""; };
 export function agentView(id) {
   const ag = S.agents[id];
   const info = agentInfo(id) || { id: +id, name: "", owner: "" };
@@ -192,7 +219,7 @@ export function agentView(id) {
   const score = S.scores[id] ?? 0;
   const d0 = Math.floor(now() / 86400);
   const r7 = Array.from({ length: 7 }, (_, i) => ag.days[d0 - 6 + i] || 0);
-  return { ...info, now: now(), inPool: true, isSponsor: Boolean(S.sponsors[id]), sponsor: ag.sponsor, sponsorName: ag.sponsor >= 0 ? (agentInfo(ag.sponsor) || {}).name || "" : "", source: sourceOf(ag.sponsor), line: ag.line, out: ag.out, available: Math.max(0, ag.line - ag.out), loans: ag.loans, repaidN: ag.repaidN, repaid: ag.repaid, qualified: ag.qualified, dollarDays: Math.round(ag.dollarDays), late: ag.late, defaulted: ag.defaulted, firstLineAt: ag.firstLineAt, lastRepaidAt: ag.lastRepaidAt, open: ag.open.map((l) => S.loans[l]).filter(Boolean), score, tier: tierOf(ag, score), r7 };
+  return { ...info, now: now(), inPool: true, isSponsor: Boolean(S.sponsors[id]), sponsor: ag.sponsor, sponsorName: ag.sponsor >= 0 ? (agentInfo(ag.sponsor) || {}).name || "" : "", source: sourceOf(ag.sponsor), line: ag.line, out: ag.out, available: Math.min(Math.max(0, ag.line - ag.out), drawVia(ag.sponsor) ? S.limits?.[id]?.available ?? 0 : Infinity), ...(drawVia(ag.sponsor) ? { via: drawVia(ag.sponsor), hold: S.limits?.[id]?.why || "" } : {}), loans: ag.loans, repaidN: ag.repaidN, repaid: ag.repaid, qualified: ag.qualified, dollarDays: Math.round(ag.dollarDays), late: ag.late, defaulted: ag.defaulted, firstLineAt: ag.firstLineAt, lastRepaidAt: ag.lastRepaidAt, open: ag.open.map((l) => S.loans[l]).filter(Boolean), score, tier: tierOf(ag, score), r7 };
 }
 export function poolState() {
   const c = config();
@@ -227,6 +254,15 @@ export function keeperView() {
     defaulted: agents.filter((a) => a.defaulted).map((a) => a.id),
     treasuryId: tid,
     treasuryLines: tid >= 0 ? agents.filter((a) => a.sponsor === tid && a.line > 0 && a.out === 0).map((a) => a.id) : [],
+  };
+}
+// one backer's lines and loans, for the vaults' upkeep (vault-keeper.mjs)
+export function linesUnder(sponsorId) {
+  const id = Number(sponsorId);
+  return {
+    now: now(),
+    loans: Object.values(S.loans).filter((l) => l.sponsor === id).map((l) => ({ id: l.id, agent: l.agent, status: l.status })),
+    agents: Object.values(S.agents).filter((a) => a.sponsor === id && a.line > 0).map((a) => ({ id: a.id, line: a.line, out: a.out })),
   };
 }
 export const knownAgentIds = () => Object.keys(S.agents).map(Number);

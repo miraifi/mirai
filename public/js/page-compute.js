@@ -60,7 +60,7 @@ function live(d) {
   const set = (id, on, text, p) => { const b = $(id); b.textContent = text; b.classList.toggle("on", Boolean(on)); $(id + "P").innerHTML = p; };
   set("#lvPrices", L.prices && L.pricesFresh, L.prices ? (L.pricesFresh ? "Live" : "Stale") : "No reading yet", L.prices ? `Read ${ago(d.updatedAt)} from two open datasets.` : "Waiting for the first reading of the datasets.");
   set("#lvDesk", L.desk, L.desk ? "Live" : "Not deployed yet", L.desk ? `ComputeDesk ${ex ? `<a href="${esc(ex)}/address/${esc(d.desk)}" target="_blank" rel="noopener">${esc(fmt.short(d.desk))}</a>` : esc(fmt.short(d.desk))} on ${esc(M.S?.chainName || "Robinhood Chain")}.` : "The contract is written and tested. Until it is deployed no hours are sold and every quote is indicative.");
-  set("#lvSess", L.sessions, L.sessions ? "Live" : "Not connected yet", L.sessions ? "Hours can be spent on a rented machine you reach over SSH, counted by the started minute." : "No GPU provider is connected yet, so hours cannot be spent on a GPU today.");
+  set("#lvSess", L.sessions, L.sessions ? "Live" : "Not connected yet", L.sessions ? "Hours can be spent on a rented machine you reach over SSH, counted by the second." : "No GPU provider is connected yet, so hours cannot be spent on a GPU today.");
   const t = d.totals;
   set("#lvRes", L.desk && t, L.desk && t ? fmt.usd(t.reserve, 2) : "—", L.desk && t ? `USDG held for ${fmt.num(Math.round(t.outstanding * 100) / 100)} hours outstanding.` : "The reserve shows here, per series, once hours are sold.");
   const stage = L.desk ? (L.sessions ? "Hour tokens and GPU sessions are live." : "Hour tokens are live. GPU sessions are not connected yet.") : "The price board is live. Hour tokens open when the contract is deployed.";

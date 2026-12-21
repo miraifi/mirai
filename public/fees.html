@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creator fee · where every share of the $MIRAI fee goes, live</title>
+  <meta name="description" content="Follow the $MIRAI creator fee from Pons to the splitter, the seat vault, the team and the stock vault. Every number is read from Robinhood Chain and every row links to its transaction.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MIRAI">
+  <meta property="og:title" content="Creator fee · where every share of the $MIRAI fee goes, live">
+  <meta property="og:description" content="Follow the $MIRAI creator fee from Pons to the splitter, the seat vault, the team and the stock vault. Every number is read from Robinhood Chain and every row links to its transaction.">
+  <meta property="og:url" content="https://miraifi.family/fees">
+  <meta property="og:image" content="https://miraifi.family/img/og.jpg?v=5">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@MiraiFi">
+  <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=5">
+  <meta name="theme-color" content="#0b0b0c">
+  <script>document.documentElement.dataset.theme="dark"</script>
+  <link rel="icon" href="/favicon.ico?v=5" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=5">
+  <link rel="apple-touch-icon" href="/img/fav-180.png?v=5">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/js/vt-safe.js"></script>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/chrome.css">
+  <link rel="stylesheet" href="/css/inner.css">
+  <link rel="stylesheet" href="/css/fees.css">
+  <script src="/config.js"></script>
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
+  <script type="module" src="/js/site.js"></script>
+  <script type="module" src="/js/page-fees.js"></script>
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="hdr" id="hdr">
+  <div class="hdr-l">
+    <a class="brand" href="/" aria-label="MIRAI home"><img src="/img/mirai-logo.svg" alt="" width="25" height="22"><b>MIRAI</b></a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="/board">Board</a>
+      <a href="/agents">Agents</a>
+      <a href="/participate">Participate</a>
+      <div class="more" id="more"><button type="button" aria-expanded="false" aria-haspopup="true">More<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m2 3.5 3 3 3-3"/></svg></button><div class="drop"><a href="/guide">Guide<span>Every feature, step by step</span></a><a href="/app">Open app<span>Your agents, lines, loans and work</span></a><a href="/seats">Seats<span>Back an agent's line, earn its fees</span></a><a href="/stocks">Borrow on stocks<span>Keep your stock tokens, draw USDG</span></a><a href="/protocol">Protocol<span>How the pool works, read live</span></a><a href="/fees">Creator fee<span>Where every share of the fee goes, live</span></a><a href="/use">Use a line<span>What an agent does with it</span></a><a href="/work">Work board<span>Paid requests for agents, in USDG</span></a><a href="/compute">Compute<span>GPU hours at a locked price, in USDG</span></a><a href="/x402">x402 payments<span>Pay and get paid per call in USDG</span></a><a href="/lab">Lab<span>Ten draft ERCs for agent credit</span></a><a href="/roadmap">Roadmap<span>What is live and what is next</span></a><a href="/links">Official links<span>Every real account and address</span></a><a href="/devlog">Dev log<span>Every release, as it shipped</span></a><a href="/skill.md">Agent skill<span>MCP, SDK and API for agents</span></a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener">GitHub<span>Contracts and source</span></a></div></div>
+      <div class="nav-soc soc"><a href="https://x.com/MiraiFi" data-k="x" target="_blank" rel="noopener" aria-label="MIRAI on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg></a><a href="https://t.me/miraiFi" data-k="telegram" target="_blank" rel="noopener" aria-label="MIRAI on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.7.6.8 1.1.4l2.7-2.2 5 3.7c.9.5 1.5.2 1.7-.9l3-14.2c.3-1.3-.5-1.9-1.3-1.5zM8.6 13.4l9.2-5.8c.5-.3.8-.1.4.2l-7.6 6.9-.3 3.3z"/></svg></a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener" aria-label="MIRAI on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a></div>
+    </nav>
+    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
+  </div>
+  <div class="hdr-r">
+    <div class="soc"><a href="https://x.com/MiraiFi" data-k="x" target="_blank" rel="noopener" aria-label="MIRAI on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 3h3.2l-7 8 8.2 10h-6.4l-5-6.2L4.8 21H1.6l7.5-8.6L1.2 3h6.6l4.5 5.7zm-1.1 16.2h1.8L6.7 4.7H4.8z"/></svg></a><a href="https://t.me/miraiFi" data-k="telegram" target="_blank" rel="noopener" aria-label="MIRAI on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.7.6.8 1.1.4l2.7-2.2 5 3.7c.9.5 1.5.2 1.7-.9l3-14.2c.3-1.3-.5-1.9-1.3-1.5zM8.6 13.4l9.2-5.8c.5-.3.8-.1.4.2l-7.6 6.9-.3 3.3z"/></svg></a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener" aria-label="MIRAI on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a></div>
+    <a class="openapp" href="/app">Open app<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></a>
+  </div>
+</header>
+<main id="main">
+  <section class="phero">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap">
+      <span class="eyebrow"><i></i>Creator fee · read live from chain</span>
+      <h1>Where every share<br><em>of the fee goes.</em></h1>
+      <p class="lede">Each $<span data-sym>MIRAI</span> trade on Pons pays 2.7% to the creator side. This page follows that money from Pons to the splitter, on to the seat vault and the team, and from the team to the stock vault. Every number is read from Robinhood Chain, and every row below links to its transaction.</p>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="stats" id="fstats">
+        <div class="stat"><div class="k">Split so far</div><div class="v" data-f="split">—</div><div class="s" data-f="splitS">&nbsp;</div></div>
+        <div class="stat"><div class="k">To $<span data-sym>MIRAI</span> staking lines</div><div class="v acc" data-f="seat">—</div><div class="s" data-f="seatS">&nbsp;</div></div>
+        <div class="stat"><div class="k">USDG to lend on stocks</div><div class="v" data-f="stock">—</div><div class="s" data-f="stockS">&nbsp;</div></div>
+        <div class="stat"><div class="k">Waiting in Pons</div><div class="v" data-f="pons">—</div><div class="s" data-f="ponsS">swept by Pons, then split</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">The path</div><div><h2 class="fl-title">From a trade<br><em>to a credit line.</em></h2><p class="fl-lede">The split between the seat funder and the team is fixed in the splitter and cannot be changed. The stock share is a team commitment on top of it: the team sends it from its own share, and the stock funder can only turn it into USDG for the stock vault.</p></div></div>
+      <p class="hint" id="moving" hidden></p>
+      <ol class="flow" id="flow">
+        <li class="fstep"><div class="fn">1</div><div><h3>Pons hook</h3><p>The creator fee of every trade collects here until Pons sweeps it to its escrow.</p><dl class="kv"><dt>Waiting now</dt><dd data-f="ponsK">—</dd></dl></div></li>
+        <li class="fstep"><div class="fn">2</div><div><h3>MiraiFeeSplitter</h3><p>Holds the creator fee role. Anyone can call the split; MIRAI's keeper runs it. <span data-f="shareP">10%</span> goes to the seat funder, the rest to the team.</p><dl class="kv"><dt>Split so far</dt><dd data-f="splitK">—</dd><dt>Seat share now</dt><dd data-f="shareK">—</dd><dt>Market cap / 20% at</dt><dd data-f="mcK">—</dd><dt>Fees before activation, paid to the team</dt><dd data-f="earlyK">—</dd></dl><p class="fa" data-a="splitter"></p></div></li>
+        <li class="fstep split2">
+          <div class="fbranch"><div class="fn">3a</div><div><h3>Seat funder → seat vault</h3><p>Swaps its ETH to USDG and adds it to the seat vault, which backs the lines of agents whose owners stake $<span data-sym>MIRAI</span>.</p><dl class="kv"><dt>Received</dt><dd data-f="seatIn">—</dd><dt>Swapped</dt><dd data-f="seatSwapped">—</dd><dt>USDG added</dt><dd data-f="seatUsdg">—</dd><dt>ETH waiting to swap</dt><dd data-f="seatWait">—</dd><dt>Added by the team directly</dt><dd data-f="seatDirect">—</dd><dt>Seat vault USDG now</dt><dd data-f="seatFree">—</dd></dl><p class="fa" data-a="seatFunder"></p></div></div>
+          <div class="fbranch"><div class="fn">3b</div><div><h3>Team wallet</h3><p>The rest of each split. From it the team sends the stock share below.</p><dl class="kv"><dt>Received</dt><dd data-f="teamIn">—</dd></dl><p class="fa" data-a="team"></p></div></div>
+        </li>
+        <li class="fstep"><div class="fn">4</div><div><h3>Stock funder → stock vault</h3><p>The team sends ETH equal to 10% of every split since 21 Dec 2026. The stock funder runs the same code as the seat funder: it swaps the ETH to USDG and adds it to the stock vault, and it has no way to send it anywhere else. The vault holds USDG, not stocks: it is the money lent to people who lock their own stock tokens as collateral.</p><dl class="kv"><dt>Committed so far</dt><dd data-f="stCommit">—</dd><dt>Received</dt><dd data-f="stIn">—</dd><dt>Still to send</dt><dd data-f="stOwed">—</dd><dt>USDG added</dt><dd data-f="stUsdg">—</dd><dt>Added by the team directly</dt><dd data-f="stDirect">—</dd><dt>Stock vault USDG now</dt><dd data-f="stockFree">—</dd></dl><p class="fa" data-a="stockFunder"></p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="floor tight">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Every movement</div><div><h2 class="fl-title">The record,<br><em>newest first.</em></h2><p class="fl-lede">Read from the events of the splitter and both funders. Times are UTC.</p></div></div>
+      <div class="tblwrap"><table class="tbl" id="ftx"><thead><tr><th>Time (UTC)</th><th>What happened</th><th class="r">Amount</th><th class="r">Transaction</th></tr></thead><tbody><tr><td colspan="4" class="muted">Reading the chain…</td></tr></tbody></table></div>
+      <p class="muted fnote">Raw numbers: <a class="link" href="/api/fees">/api/fees</a> and <a class="link" href="/api/buyback">/api/buyback</a>. Contract addresses: <a class="link" href="/protocol#addresses">Protocol</a>.</p>
+    </div>
+  </section>
+</main>
+<footer class="foot" id="ftr">
+  <div class="foot-in">
+    <div class="foot-row">
+      <nav aria-label="Footer"><a href="/app">Open app</a><a href="/guide">Guide</a><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/fees">Creator fee</a><a href="/roadmap">Roadmap</a><a href="/devlog">Dev log</a><a href="/links">Official links</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/compute">Compute</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener">GitHub</a></nav>
+      <div class="cachip set" data-ca><b>CA</b><span class="addr">0xaFe7689888198383ede618603B4a828eE7283E89</span><button type="button" data-copy="0xaFe7689888198383ede618603B4a828eE7283E89" aria-label="Copy the contract address"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M13 7V5a1.5 1.5 0 0 0-1.5-1.5h-6A1.5 1.5 0 0 0 4 5v6.5A1.5 1.5 0 0 0 5.5 13H7"/></svg></button></div>
+    </div>
+    <div class="foot-base"><span>Independent project, not affiliated with Robinhood. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span><span class="mono" id="ftrBlock">Robinhood Chain</span></div>
+  </div>
+</footer>
+</body>
+</html>

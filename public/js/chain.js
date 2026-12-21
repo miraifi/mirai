@@ -155,6 +155,15 @@ export async function borrow(agentId, amount, days, to) {
   const lens = await read(C.lens, "MiraiLens");
   const a = usd6(amount), term = BigInt(Math.round(days * 86400));
   const [fee, prem] = await lens.quoteFee(agentId, a, term);
+  // a line of the two vaults that check every loan lends through draw(), with the same arguments
+  if (C.seatVault2 || C.stockVault3) {
+    const d = await (await fetch(`/api/draw?agent=${agentId}`, { cache: "no-store" })).json();
+    if (d.kind === "seat" || d.kind === "stock") {
+      const V = d.kind === "seat" ? C.seatVault2 : C.stockVault3;
+      if (BigInt(d.available || 0) < a) { const t = d.why || `At most ${fromUsd6(BigInt(d.available || 0))} USDG can be drawn on this line right now`; toast(`Borrow: ${t}`); throw new Error(t); }
+      return send("Borrow", await write(V, d.kind === "seat" ? "SeatVault2" : "StockVault3"), "draw", [agentId, a, term, to || (await signer.getAddress()), ((fee + prem) * 101n) / 100n + 1n]);
+    }
+  }
   return send("Borrow", p, "borrow", [agentId, a, term, to || (await signer.getAddress()), ((fee + prem) * 101n) / 100n + 1n]);
 }
 export async function repay(loanId, agentId) {
@@ -165,27 +174,56 @@ export async function repay(loanId, agentId) {
   return send("Repay", p, "repay", [loanId, agentId, due]);
 }
 
+// the vaults that check every loan borrow for the agent, so its owner names them its operator, once
+async function ensureOperator(agentId, vault) {
+  const p = await write(C.pool, "MiraiPool");
+  if (await p.isAuthorized(agentId, vault)) return;
+  await send("Let the vault open loans for this agent", p, "setOperator", [agentId, vault, true]);
+}
+
 // ── stock lines ──
+const stockV = () => (C.stockVault3 ? write(C.stockVault3, "StockVault3") : write(C.stockVault, "StockVault"));
 export async function stockOpen(agentId, token, amount, decimals = 18) {
-  const v = await write(C.stockVault, "StockVault");
+  const v = await stockV(), V = C.stockVault3 || C.stockVault;
   const a = ethers.parseUnits(String(amount), decimals);
-  await ensureAllowance(token, C.stockVault, a, "Approve stock tokens");
+  await ensureAllowance(token, V, a, "Approve stock tokens");
+  if (C.stockVault3) await ensureOperator(agentId, V);
   const sid = await v.sponsorId();
   const { c, sig } = await signConsent(agentId, sid, 0);
   return send("Open the stock line", v, "deposit", [agentId, token, a, c, sig]);
 }
-export async function stockClose(agentId) { return send("Close the stock line", await write(C.stockVault, "StockVault"), "close", [agentId]); }
+export async function stockClose(agentId) { return send("Close the stock line", await stockV(), "close", [agentId]); }
 
 // ── seat lines (SeatVault v1): stake $MIRAI behind your own agent's line ──
 const ORACLE = ["function getPrice(address) view returns (uint256 price, uint256 updatedAt, bool volatile_)"];
 const POOLV = ["function free(uint256 sponsorId) view returns (uint256)"];
 // seat reads come from the server (/api/seat reads the chain), so the panel fills in before any wallet is connected
 const big = (o) => (o == null ? o : BigInt(o));
+const seatV = () => (C.seatVault2 ? write(C.seatVault2, "SeatVault2") : write(C.seatVault, "SeatVault"));
+const seatTok = (v) => (C.seatVault2 ? v.stakeToken() : v.platformToken());
+// the vault that checks every loan, in the shape the panels read. Prices there are USDG units times 1e12 per token.
+async function seatInfo2(q) {
+  const r = await fetch(`/api/seat2?${q}`, { cache: "no-store" });
+  if (!r.ok) throw new Error("Couldn't read the seat vault");
+  const j = await r.json(), b = j.book;
+  const worth = (amt) => (BigInt(amt) * BigInt(j.price.lending)) / (10n ** BigInt(j.decimals) * 10n ** 12n);
+  return {
+    checks: true, now: j.now, vault: j.vault, token: j.token, decimals: j.decimals, sponsorId: j.sponsorId, pool: j.pool, totalStaked: big(j.totalStaked),
+    free: big(j.free), backing: big(j.backing), linesOut: big(j.linesOut), minLine: big(j.minLine), line1: big(j.line1), lineStep: big(j.lineStep), weekOpen: big(j.room.open),
+    maxAge: 7200, cover: { base: j.cover, stress: j.cover }, coverCalm: j.coverCalm, coverStrict: j.coverStrict, breaker: j.breaker,
+    price: j.price.lending === "0" ? null : { px: big(j.price.lending), usd: Number(j.price.lending) / 1e18, at: j.price.at, vol: false, live: j.price.live, calm: j.price.calm },
+    wallet: big(j.wallet || "0"), lastOpen: 0, cooldown: j.cooldown, mayOpenAt: j.mayOpenAt, approved: j.approved,
+    supported: b ? big(b.line) : 0n, value: j.supports ? { value: worth(q.get("amount")), cover: j.cover, line: big(j.supports.line), live: j.supports.live } : null,
+    book: b ? { owner: b.owner, tier: b.tier, open: b.open, burned: b.defaulted, staked: big(b.staked), pending: big(b.pending), releaseAt: b.releaseAt, fees: big(b.fees), line: big(b.line), out: big(b.out), available: big(b.available), why: b.why, stakeValue: big(b.stakeValue), owed: big(b.owed), calledAt: b.calledAt, thin: b.thin } : null,
+    callDelay: j.callDelay,
+  };
+}
 export async function seatInfo(agentId = null, owner = null, amount = null) {
   const q = new URLSearchParams();
   if (agentId != null && agentId !== "") q.set("agent", String(agentId));
   if (owner) q.set("owner", owner);
   if (amount != null) q.set("amount", String(amount));
+  if (C.seatVault2) return seatInfo2(q);
   const r = await fetch(`/api/seat?${q}`, { cache: "no-store" });
   if (!r.ok) throw new Error("Couldn't read the seat vault");
   const j = await r.json();
@@ -202,22 +240,22 @@ export async function seatValue(amount, decimals = 18) {
   return i.value;
 }
 export async function seatOpen(agentId, amount, line6, decimals = 18) {
-  const v = await write(C.seatVault, "SeatVault");
-  const token = await v.platformToken();
+  const v = await seatV(), V = C.seatVault2 || C.seatVault;
   const a = ethers.parseUnits(String(amount), decimals);
-  await ensureAllowance(token, C.seatVault, a, "Approve $MIRAI");
+  await ensureAllowance(await seatTok(v), V, a, "Approve $MIRAI");
+  if (C.seatVault2) await ensureOperator(agentId, V);
   const sid = await v.sponsorId();
   const { c, sig } = await signConsent(agentId, sid, 0);
   return send("Open the seat line", v, "open", [agentId, a, line6, c, sig]);
 }
 export async function seatStake(agentId, amount, decimals = 18) {
-  const v = await write(C.seatVault, "SeatVault");
+  const v = await seatV();
   const a = ethers.parseUnits(String(amount), decimals);
-  await ensureAllowance(await v.platformToken(), C.seatVault, a, "Approve $MIRAI");
+  await ensureAllowance(await seatTok(v), C.seatVault2 || C.seatVault, a, "Approve $MIRAI");
   return send("Add to the stake", v, "stake", [agentId, a]);
 }
-export async function seatRequestRelease(agentId, amount, decimals = 18) { return send("Ask for release", await write(C.seatVault, "SeatVault"), "requestRelease", [agentId, ethers.parseUnits(String(amount), decimals)]); }
-export async function seatRelease(agentId) { return send("Release", await write(C.seatVault, "SeatVault"), "release", [agentId]); }
-export async function seatClaim(agentId) { return send("Claim fees", await write(C.seatVault, "SeatVault"), "claimFees", [agentId]); }
+export async function seatRequestRelease(agentId, amount, decimals = 18) { return send("Ask for release", await seatV(), "requestRelease", [agentId, ethers.parseUnits(String(amount), decimals)]); }
+export async function seatRelease(agentId) { return send("Release", await seatV(), "release", [agentId]); }
+export async function seatClaim(agentId) { return send("Claim fees", await seatV(), "claimFees", [agentId]); }
 
 export { ethers, reason };

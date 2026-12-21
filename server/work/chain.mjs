@@ -9,6 +9,7 @@ import { USDG_4663 } from "../../public/js/work-msg.js";
 const REG = new Interface(["function ownerOf(uint256) view returns (address)", "function getAgentWallet(uint256) view returns (address)"]);
 const ERC20 = new Interface(["function balanceOf(address) view returns (uint256)"]);
 const ERC1271 = new Interface(["function isValidSignature(bytes32,bytes) view returns (bytes4)"]);
+const ROUTER = new Interface(["function boxOf(uint256) view returns (address)"]);
 const ZERO = "0x0000000000000000000000000000000000000000";
 const lc = (a) => String(a || "").toLowerCase();
 
@@ -45,6 +46,13 @@ export const chainDeps = {
     const { agentView } = await import("../pool.mjs");
     const v = agentView(agent);
     return { defaulted: Boolean(v.defaulted), inPool: Boolean(v.inPool), line: v.line || 0, repaidN: v.repaidN || 0, tier: v.tier || "unproven" };
+  },
+  /** The agent's income box on the live IncomeRouter (lower case), "" when no router is configured. */
+  async incomeBox(agent) {
+    const { v2Public } = await import("../v2config.mjs");
+    const router = v2Public()?.incomeRouter;
+    if (!router) return "";
+    return lc(await call(router, ROUTER, "boxOf", [agent]));
   },
   chainId: () => config().chainId,
 };

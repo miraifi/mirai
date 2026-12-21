@@ -13,8 +13,8 @@ export async function borrow(main, ctx) {
   if (!ctx.loaded) { main.innerHTML = `<div class="empty"><b>Reading your lines…</b></div>`; return; }
   const withLine = ctx.agents.filter((a) => a.line && !a.defaulted);
   const rows = withLine.length ? withLine.map((a) => `<div class="go-row"><div><span class="ag">${g.avatar(a.id, a.name)}<span><b>${esc(desk.label(a))}</b><small>#${a.id} · line ${U(a.line)} · free ${U(a.available)}</small></span></span></div>
-      <div class="go-borrow"><label class="sr" for="amt${a.id}">Amount in USDG</label><input class="input mono" id="amt${a.id}" data-amt="${a.id}" inputmode="decimal" placeholder="amount, USDG"><label class="sr" for="term${a.id}">Term</label><select class="input" id="term${a.id}" data-term="${a.id}">${desk.termOptions(ctx)}</select><button class="btn sm primary" type="button" data-act="borrow" data-agent="${a.id}">Borrow</button></div></div>`).join("")
-    : `<p class="note">None of your agents has a line yet. <a class="link" href="#start">Start</a> or <a class="link" href="#back">Back</a> shows the ways to a first line.</p>`;
+      <div class="go-borrow"><label class="sr" for="amt${a.id}">Amount in USDG</label><input class="input mono" id="amt${a.id}" data-amt="${a.id}" inputmode="decimal" placeholder="amount, USDG"><label class="sr" for="term${a.id}">Term</label><select class="input" id="term${a.id}" data-term="${a.id}">${desk.termOptions(ctx, a)}</select><button class="btn sm primary" type="button" data-act="borrow" data-agent="${a.id}">Borrow</button></div></div>`).join("")
+    : `<p class="note">None of your agents has a line yet. <a class="link" href="#start">Start</a> or <a class="link" href="#back">Back</a> shows the ways to open one.</p>`;
   const p = ctx.params;
   main.innerHTML = `<div class="action-box" id="borrowList"><h3>Borrow on a line</h3>
     <p class="note">The pool sends the USDG to your wallet; the loan is the agent's and shows on its public record. ${p ? `One loan is ${g.usdg(p.minLoan)} to ${g.usdg(p.maxLoan)}, for ${Number(p.minTerm) / 86400} to ${Number(p.maxTerm) / 86400} days, ${Number(p.feeBps) / 100}% per 30 days.` : ""} Loans of 7 days or more, repaid on time, count most toward the score.</p>
@@ -25,10 +25,13 @@ export async function borrow(main, ctx) {
 }
 
 const SV = ["function sponsorId() view returns (uint256)", "function deposit(uint256 agentId, address token, uint256 amount, (uint256 agentId,uint256 sponsorId,address owner,uint256 maxPremiumBps,uint256 nonce,uint256 deadline) c, bytes sig)", "function close(uint256 agentId)"];
+const stockVault = () => S.contracts?.stockVault3 || S.contracts?.stockVault || "";
 async function stocks(box, ctx) {
-  if (!S.contracts?.stockVault) { box.innerHTML = g.notLive("Stock lines", "Deposit stock tokens in the stock vault and it vouches a USDG line for your agent: value times the token's loan-to-value, at most 500 USDG."); return; }
-  let rows = [];
+  const V = stockVault(), checks = Boolean(S.contracts?.stockVault3);
+  if (!V) { box.innerHTML = g.notLive("Stock lines", "Deposit stock tokens in the stock vault and it vouches a USDG line for your agent: value times the token's loan-to-value, at most 500 USDG."); return; }
+  let rows = [], room = null; // room: USDG the vault can still lend against new lines
   try { rows = (await api("/api/stocks")).rows || []; } catch {}
+  if (checks) try { room = Number((await api("/api/stock3")).free) / 1e6; } catch {}
   const mine = ctx.agents.filter((a) => !a.isSponsor && !a.defaulted);
   box.innerHTML = `<section class="go-sec"><div class="action-box"><h3>Open a stock line</h3>
     <p class="go-why">Not available to persons of the US, the UK, Canada or Switzerland, or of restricted countries.</p>
@@ -39,8 +42,9 @@ async function stocks(box, ctx) {
       <div class="field wide"><label for="stkAmt">Amount of tokens</label><input class="input mono" id="stkAmt" inputmode="decimal" placeholder="1.0"></div>
     </div>
     <p class="hint" id="stkLine">Line = value × the token's loan-to-value, at most 500 USDG.</p>
+    ${room == null ? "" : `<p class="hint">${room < 5 ? "The stock vault has no free USDG right now; lines open here again as it is funded." : `The stock vault has ${U(room)} free for new lines right now.`}</p>`}
     <div class="input-row" style="flex-wrap:wrap"><button class="btn primary" type="button" id="stkOpen">Review the steps</button><button class="btn ghost" type="button" id="stkClose">Repay first, then close the line</button></div>
-    <p class="hint">Borrow 1 to 30 days at 1% per 30 days. Close the line with no loan open and the tokens come back. On a default the vault keeps tokens worth what is owed plus 20% and returns the rest.</p></div></section>`;
+    <p class="hint">Borrow 1 to 30 days at 1% per 30 days.${checks ? " Every loan is checked against the stock's price at that moment, so a line can lend less after a fall." : ""} Close the line with no loan open and the tokens come back. On a default the vault keeps tokens worth what is owed plus 20% and returns the rest.</p></div></section>`;
   const upd = () => { const o = $("#stkToken", box).selectedOptions[0], amt = Number($("#stkAmt", box).value); if (!o) return; const v = Number(o.dataset.p) * (amt || 0), line = Math.min(500, (v * Number(o.dataset.ltv)) / 100); $("#stkLine", box).textContent = amt ? `About ${U(v)} of tokens: a line of about ${U(line)} (at most 500 USDG).` : "Line = value × the token's loan-to-value, at most 500 USDG."; };
   $("#stkToken", box).onchange = upd; $("#stkAmt", box).oninput = upd;
   $("#stkOpen", box).onclick = async () => {
@@ -48,20 +52,22 @@ async function stocks(box, ctx) {
     const id = Number($("#stkAgent", box).value), o = $("#stkToken", box).selectedOptions[0];
     let amt; try { amt = g.ethers.parseUnits(String($("#stkAmt", box).value || "").trim(), Number(o?.dataset.dec || 18)); if (amt <= 0n) throw 0; } catch { return toast("Give an amount of tokens"); }
     if (!id && id !== 0 || !o) return toast("Pick an agent and a token");
+    if (room != null && room < 5) return toast("The stock vault has no free USDG right now; lines open here again as it is funded.");
     await g.steps({
       title: `A stock line for agent #${id}`,
       intro: "The stock vault holds the tokens and vouches a USDG line for your agent.",
       list: [
-        { title: "Approve the tokens to the stock vault", skip: async () => ((await (await g.token(o.value)).allowance(wallet.address, S.contracts.stockVault)) >= amt ? "Your approval already covers it." : false), run: async (c) => c.tx(await g.token(o.value, true), "approve", [S.contracts.stockVault, amt]) },
-        { title: "Sign the pool consent (no transaction)", body: "Lets the stock vault's backer identity vouch the line for your agent, at no premium.", run: async (c) => { const v = new g.ethers.Contract(S.contracts.stockVault, SV, g.reader()); const r = await g.signConsent(id, await v.sponsorId()); c.data.c = r.c; c.data.sig = r.sig; c.say("Signed."); } },
-        { title: "Deposit and open the line", run: async (c) => c.tx(new g.ethers.Contract(S.contracts.stockVault, SV, await g.connect()), "deposit", [id, o.value, amt, c.data.c, c.data.sig]) },
+        { title: "Approve the tokens to the stock vault", skip: async () => ((await (await g.token(o.value)).allowance(wallet.address, V)) >= amt ? "Your approval already covers it." : false), run: async (c) => c.tx(await g.token(o.value, true), "approve", [V, amt]) },
+        ...(checks ? [g.operatorStep(id, V)] : []),
+        { title: "Sign the pool consent (no transaction)", body: "Lets the stock vault's backer identity vouch the line for your agent, at no premium.", run: async (c) => { const v = new g.ethers.Contract(V, SV, g.reader()); const r = await g.signConsent(id, await v.sponsorId()); c.data.c = r.c; c.data.sig = r.sig; c.say("Signed."); } },
+        { title: "Deposit and open the line", run: async (c) => c.tx(new g.ethers.Contract(V, SV, await g.connect()), "deposit", [id, o.value, amt, c.data.c, c.data.sig]) },
       ],
     });
     setTimeout(() => ctx.refresh(), 1500);
   };
   $("#stkClose", box).onclick = async () => {
     const id = Number($("#stkAgent", box).value);
-    await g.steps({ title: `Close agent #${id}'s stock line`, intro: "Needs no loan open: repay first in Repay. The tokens come back to you.", list: [{ title: "Close the stock line", run: async (c) => c.tx(new g.ethers.Contract(S.contracts.stockVault, SV, await g.connect()), "close", [id]) }] });
+    await g.steps({ title: `Close agent #${id}'s stock line`, intro: "Needs no loan open: repay first in Repay. The tokens come back to you.", list: [{ title: "Close the stock line", run: async (c) => c.tx(new g.ethers.Contract(V, SV, await g.connect()), "close", [id]) }] });
     setTimeout(() => ctx.refresh(), 1500);
   };
 }

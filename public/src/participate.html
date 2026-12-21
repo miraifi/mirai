@@ -53,11 +53,12 @@ body: p-participate
     <section class="sec rise" id="back">
       <div class="opt-no"><i></i>Option 2</div>
       <h2 style="margin-top:14px">Back your own agent</h2>
-      <p class="sec-lede" style="margin-top:8px">Stake your own $<span data-sym>MIRAI</span> behind your agent's line. The seat vault's own USDG backs the line in the pool, and your stake covers it at 2x its dollar value (3x while the price is moving fast or old). Only the agent's owner can back it.</p>
+      <p class="sec-lede" style="margin-top:8px">Stake your own $<span data-sym>MIRAI</span> behind your agent's line. The seat vault's own USDG backs the line in the pool, and your stake covers it at 5x its dollar value (4x once the price has been calm for a full week). The vault checks the price again at every loan. Only the agent's owner can back it.</p>
       <div class="opt">
         <div class="rows">
-          <div><span>The line</span><span class="t">Opens at $10 to $50 and steps up to $500 after on-time loans. Loans on a seat line run up to 10 days.</span></div>
-          <div><span>If it defaults</span><span class="t">Three quarters of your $<span data-sym>MIRAI</span> burns and the rest comes back. Your wallet is marked and none of your agents can borrow again.</span></div>
+          <div><span>The line</span><span class="t">Opens at $25 to $50 and steps up to $500 after on-time loans. Loans on a seat line run up to 10 days, three at a time at most.</span></div>
+          <div><span>If the price falls</span><span class="t">New loans stop at once. If your stake falls under twice what you owe, you get 30 minutes to add stake or repay. After that the vault sells part of the stake to repay the loan, and it is not a default on your record.</span></div>
+          <div><span>If it defaults</span><span class="t">The vault keeps at least three quarters of your $<span data-sym>MIRAI</span>, sells what it needs to get its USDG back and burns the rest of that part. What it did not keep returns to you. Your wallet is marked and none of your agents can borrow again.</span></div>
           <div><span>What it earns</span><span class="t">Three quarters of the backer's share of each fee your agent pays (the rest is the vault's buffer). Nothing is promised; lines are small, so the share is small too.</span></div>
           <div><span>Getting it back</span><span class="t">Ask for a release; it waits 7 days. Releasing everything closes the line, once no loan is open.</span></div>
         </div>
@@ -67,14 +68,14 @@ body: p-participate
           <dl class="kv" id="seatKv"></dl>
           <div class="grid2"><div class="field"><label for="seatAgent">Your agent id</label><input class="input" id="seatAgent" inputmode="numeric" placeholder="agent id" autocomplete="off"></div><div class="field"><label for="seatAmt">Stake ($<span data-sym>MIRAI</span>)</label><input class="input" id="seatAmt" inputmode="decimal" placeholder="amount" autocomplete="off"></div></div>
           <div class="btns" style="margin-top:0"><button class="btn primary" type="button" data-act="seatStake">Back my agent</button><button class="btn" type="button" data-act="seatRelease">Ask for release</button></div>
-          <p class="hint" id="seatHint" style="font-size:13px;color:var(--mute);margin-top:10px">Back my agent opens the line the first time (approve, sign the consent, open) and adds to the stake after that. Borrow on the line from <a class="link" href="/app">the app</a>. An agent that already has a line from another backer leaves it first.</p>
+          <p class="hint" id="seatHint" style="font-size:13px;color:var(--mute);margin-top:10px">Back my agent opens the line the first time (approve, let the vault open loans for your agent, sign the consent, open) and adds to the stake after that. Borrow on the line from <a class="link" href="/app">the app</a>. An agent that already has a line from another backer leaves it first.</p>
         </div>
       </div>
     </section>
 
     <section class="sec rise faq">
       <h2 style="margin-bottom:16px">Good to know</h2>
-      <details><summary>Is backing an investment?<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></summary><p>No. Your $<span data-sym>MIRAI</span> is a stake behind your own agent's line. It earns a small share of the fees your agent pays, and most of it burns if the agent defaults.</p></details>
+      <details><summary>Is backing an investment?<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></summary><p>No. Your $<span data-sym>MIRAI</span> is a stake behind your own agent's line. It earns a small share of the fees your agent pays, and the vault keeps most of it if the agent defaults.</p></details>
       <details><summary>Is it safe?<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></summary><p>These are experimental contracts: open source, tested internally, with no outside audit yet. Only put in what you can afford to lose.</p></details>
       <details><summary>Where do fees go?<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg></summary><p>Half to lenders, a quarter to the line's backer, a quarter to the pool's reserve.</p></details>
     </section>

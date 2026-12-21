@@ -49,10 +49,14 @@ export async function borrowShortfall(o) {
   const line = await new Contract(client.d.pool, POOL_EXTRA_ABI, client.provider).lineOf(agentId);
   if (line.available < amount) throw new X402Error("LINE_TOO_SMALL", `agent ${agentId} has ${formatUnits(line.available, 6)} USDG available on its line, ${formatUnits(amount, 6)} needed`, { available: line.available, needed: amount });
 
-  const termDays = Math.min(p.maxTermDays, Math.max(p.minTermDays, Number(o.termDays) || 7));
+  // a $MIRAI or stock line lends through its vault, which can hold back when the collateral's price moves
+  const route = client.route ? await client.route(agentId, Number(line.sponsorId)) : null;
+  if (route?.available != null && toAtomic(route.available) < amount) throw new X402Error("LINE_TOO_SMALL", `${route.available} USDG can be drawn on agent ${agentId}'s line right now${route.why ? ` (${route.why})` : ""}, ${formatUnits(amount, 6)} needed`, { available: toAtomic(route.available), needed: amount });
+
+  const termDays = Math.min(p.maxTermDays, route?.maxTermDays || Infinity, Math.max(p.minTermDays, Number(o.termDays) || 7));
   const tx = await client.prepareBorrow(agentId, formatUnits(amount, 6), termDays, from, { slippageBps: o.slippageBps ?? 100 });
   try { await signer.call({ to: tx.to, data: tx.data, from }); }
-  catch (e) { throw new X402Error("BORROW_WOULD_FAIL", `the pool would refuse this borrow: ${revertName(e)}`); }
+  catch (e) { throw new X402Error("BORROW_WOULD_FAIL", `${route && route.kind !== "pool" ? "the vault" : "the pool"} would refuse this borrow: ${revertName(e)}`); }
 
   let sent;
   const send = () => signer.sendTransaction({ to: tx.to, data: tx.data, value: 0n });

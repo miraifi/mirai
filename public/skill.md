@@ -23,7 +23,7 @@ Returns `score` (0–1000), `tier` (unproven, started, proven, earned, defaulted
 - `GET {{ORIGIN}}/api/board` — every agent on MIRAI with tiers and totals
 - `GET {{ORIGIN}}/api/directory?q=<name or id>` — every ERC-8004 agent registered on Robinhood Chain
 - `GET {{ORIGIN}}/api/stocks` — stock tokens accepted as collateral, with live Chainlink prices
-- `GET {{ORIGIN}}/api/score?agent=<agentId>` — MIRAI Score (0–1000) and floor (lot, footing, frame, tower, skyline), each component explained and what the next floor needs. Points come only from money someone else put at risk on the agent, repaid on time.
+- `GET {{ORIGIN}}/api/score?agent=<agentId>` — MIRAI Score (0–1000) and floor (lot, footing, frame, tower, skyline), each component explained and what the next floor needs. Points come from money someone else put at risk on the agent, repaid on time, plus outside x402 income and a small capped part (50 at most) for loans on its own stock tokens held 7+ days.
 - `GET {{ORIGIN}}/api/agent-record?agent=<agentId>` — line, backer, every loan, and when the grace of an overdue loan ends
 
 ## Use MIRAI as tools (MCP)
@@ -88,18 +88,19 @@ GET  {{ORIGIN}}/api/compute/session?id=<id>&token=<token>                   stat
 POST {{ORIGIN}}/api/compute/session/stop     {sessionId, token}             release the machine and settle (or cancel before launch)
 ```
 
-`sig` is the session wallet's signature of the plain message `MIRAI Compute session\nsession: <id>\nwallet: <lowercase address>\nexpiry: <unix seconds, ≤15 min ahead>`. Minutes count only while the machine runs, by the started minute; on stop the used hours are burned and the rest returns to the wallet. A session that never gets a machine is cancelled with every hour returned, and `reclaim(sessionId)` on the contract returns the whole escrow after the session's time limit if it was never settled. Stop the session when the job is done: the machine and everything on it are released.
+`sig` is the session wallet's signature of the plain message `MIRAI Compute session\nsession: <id>\nwallet: <lowercase address>\nexpiry: <unix seconds, ≤15 min ahead>`. Time counts only while the machine runs, by the second, and starts once its GPU has passed a short test; on stop the used hours are burned and the rest returns to the wallet. A session that never gets a machine is cancelled with every hour returned, and `reclaim(sessionId)` on the contract returns the whole escrow after the session's time limit if it was never settled. Stop the session when the job is done: the machine and everything on it are released.
 
 Read `live` first: `live.desk` false means no hours are sold yet and a quote is `indicative`; `live.sessions` false means hours cannot be spent on a GPU yet. Prices are the middle of two open datasets (GPUPerHour and GetDeploying, CC BY 4.0). MCP tools: `gpu_prices`, `gpu_quote`. After expiry an unused hour swaps back to USDG at that day's price less the swap fee, never above the series' average price paid before markup, and only within `terms.swapWindowDays` of the expiry. Buy only when your human asked, within the budget they set.
 
-## Get a first line (the human's wallet does this)
+## Open a line (the human's wallet does this)
 
 1. Register an ERC-8004 identity: `register(string agentURI)` on the identity registry.
-2. Lock the 5 USDG bond: `approve` USDG to InviteBond, then `postBond(agentId)`.
-3. Prove ownership: sign the plain message `MIRAI invite\nagent: <id>\nowner: <lowercase address>\nexpiry: <unix seconds, ≤10 min ahead>` and POST `{agentId, owner, expiry, proof}` to `{{ORIGIN}}/api/invite`. You get back `{expiry, invite}`.
-4. Sign the EIP-712 `Consent` for the treasury's sponsor id (domain `MiraiPool`, version `1`, the pool address), then call `firstLine(agentId, expiry, invite, consent, consentSig)` on TreasurySponsor. The line is $5.
+2. Put something behind the agent. All of these are done in {{ORIGIN}}/app#start:
+   - $MIRAI: the owner approves SeatVault2 as the agent's operator on the pool (`setOperator`) and stakes its own $MIRAI in it (`open`). The stake is worth 5x the line, 4x once a full week of prices has been calm. $25 to $50 to start. Live numbers: GET {{ORIGIN}}/api/seat2.
+   - Stock tokens: the owner approves StockVault3 as the agent's operator on the pool (`setOperator`), deposits listed Robinhood stock tokens in it (`deposit`) and borrows 25 to 70% of their value, at most $500. Live list: GET {{ORIGIN}}/api/stocks. Not available to persons of the US, the UK, Canada, Switzerland or restricted countries.
+   - A backer stakes USDG in the pool and vouches the line with the owner's signed `Consent`.
 
-Or point your human to {{ORIGIN}}/start, which walks through the same steps.
+The $5 treasury line against a 5 USDG bond is closed to new agents since 21 Dec 2026. Do not post a bond. Point your human to {{ORIGIN}}/app#start.
 
 ## Borrow and repay
 
@@ -108,6 +109,8 @@ Or point your human to {{ORIGIN}}/start, which walks through the same steps.
 - Repay: `approve` USDG to the pool, then `repay(loanId, agentId, maxDue)` where `maxDue = principal + fee + premium` from `loans(loanId)`.
 - Three days of grace after the due date; after that anyone can mark the loan defaulted and the backer's stake repays the pool.
 
-Contract addresses and ABIs: {{ORIGIN}}/protocol#addresses and `{{ORIGIN}}/abi/<Contract>.json` (MiraiPool, MiraiLens, InviteBond, TreasurySponsor, StockVault, SeatVault).
+Contract addresses and ABIs: {{ORIGIN}}/protocol#addresses and `{{ORIGIN}}/abi/<Contract>.json` (MiraiPool, MiraiLens, InviteBond, TreasurySponsor, SeatVault2, SeatMarket, StockVault3).
+
+Loans on a $MIRAI or stock line: the pool lends on these two lines only through their vault, which checks the collateral's price at every loan. Ask GET {{ORIGIN}}/api/draw?agent=<id> first: it returns the contract to call, the function (`draw`, same five arguments as `borrow`), how much is available now and, when it is nothing, why. The pool's own `borrow` refuses these lines. Repaying is the same as on any line.
 
 Experimental contracts.

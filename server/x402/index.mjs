@@ -26,6 +26,29 @@ export async function initX402(dataDir, opts = {}) {
 export const incomeFor = () => (INCOME ? INCOME.incomeFor() : {});
 export const x402Wallets = () => (INCOME ? INCOME.walletsFor() : {});
 
+// a seller whose payTo is a MIRAI agent's payment wallet or owner carries that agent's MIRAI Score, so a buyer sees
+// the seller's repayment record before paying (figures only; the seller's own text stays under `untrusted`)
+async function withScores(out) {
+  try {
+    const [{ knownAgentIds, agentView }, { scoreOf }] = await Promise.all([import("../pool.mjs"), import("../records.mjs")]);
+    const w = x402Wallets(), by = new Map();
+    for (const id of knownAgentIds()) {
+      const v = agentView(id);
+      if (v?.isSponsor) continue;
+      for (const a of [w[id], v?.owner]) if (a && !by.has(String(a).toLowerCase())) by.set(String(a).toLowerCase(), id);
+    }
+    for (const it of out.items || []) {
+      const id = by.get(String(it.payTo || it.listedPayTo || "").toLowerCase());
+      if (id == null) continue;
+      const r = scoreOf(id);
+      if (!r || r.unknown) continue;
+      it.miraiAgent = { agent: id, score: Math.round(r.score), floor: r.defaulted ? "defaulted" : r.floor, page: `https://miraifi.family/agent/${id}`, score_api: `https://miraifi.family/api/score?agent=${id}` };
+    }
+    out.scoreNote = "miraiAgent: the seller's payTo is a MIRAI agent's payment wallet or owner; its MIRAI Score counts only money others put at risk on it, repaid on time. Figures, not an endorsement.";
+  } catch {}
+  return out;
+}
+
 // ── per-IP limits for the facilitator (the site's own limiter still applies in front of /api/*)
 const hits = new Map();
 function tooMany(req, bucket, perMinute) {
@@ -74,7 +97,8 @@ export async function handleX402(req, res, url, send) {
     if ((p === "/api/sellers" || p === "/api/x402/income") && tooMany(req, "read", 240)) { send(res, 429, { error: "slow down" }); return true; }
     if (p === "/api/sellers") {
       const q = url.searchParams;
-      send(res, 200, SELLERS.query({ q: q.get("q") || "", max: q.has("max") ? num(q.get("max"), null) : null, method: q.get("method") || "", all: q.get("all") === "1", limit: num(q.get("limit"), 50), offset: num(q.get("offset"), 0) }), "public, max-age=60");
+      const out = SELLERS.query({ q: q.get("q") || "", max: q.has("max") ? num(q.get("max"), null) : null, method: q.get("method") || "", all: q.get("all") === "1", limit: num(q.get("limit"), 50), offset: num(q.get("offset"), 0) });
+      send(res, 200, await withScores(out), "public, max-age=60");
       return true;
     }
     if (p === "/api/x402/income") {

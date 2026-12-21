@@ -20,25 +20,33 @@ const NEED = {
   payers: "outside payers in the last 30 days",
 };
 
+// agents this browser just created: the server reads them at once, so they show without waiting for its next pass
+const fresh = () => { try { return JSON.parse(sessionStorage.getItem("mirai.new") || "[]"); } catch { return []; } };
+export const remember = (id) => { try { sessionStorage.setItem("mirai.new", JSON.stringify([Number(id), ...fresh().filter((x) => x !== Number(id))].slice(0, 3))); } catch {} };
+
+// a read the agent list can do without: its answer when it comes in time, else what was known, and the next pass asks again
+const soon = (p, ms) => Promise.race([p.catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
+
 /** Owned agents (registry + pool index), each one's record, the wallet's agents in lease escrow, pool parameters. */
 export async function loadAgents(ctx) {
   if (!wallet.connected) { ctx.agents = []; ctx.loaded = false; return ctx; }
   try {
     const [r, st, esc_] = await Promise.all([
-      api("/api/owned?addr=" + wallet.address),
+      api("/api/owned?addr=" + wallet.address + (fresh().length ? "&new=" + fresh().join() : "")),
       ctx.params ? null : api("/api/stats").catch(() => null),
-      V2.agentLease ? api("/api/v2/leases?owner=" + wallet.address).catch(() => ({ items: [] })) : { items: [] },
+      V2.agentLease ? soon(api("/api/v2/leases?owner=" + wallet.address), 1500) : { items: [] },
     ]);
     if (st?.params) ctx.params = st.params;
     ctx.agents = r.items;
-    ctx.escrow = esc_.items || [];
+    ctx.escrow = esc_ ? esc_.items || [] : ctx.escrow || [];
     ctx.records ||= {};
     const recs = await Promise.all(ctx.agents.slice(0, 40).map((a) => api("/api/agent-record?agent=" + a.id).catch(() => null)));
     ctx.agents.slice(0, 40).forEach((a, i) => { if (recs[i]) ctx.records[a.id] = recs[i]; });
     if (!ctx.agent) ctx.agent = ctx.agents[0]?.id || 0;
     const sum = (k) => ctx.agents.reduce((x, a) => x + (a[k] || 0), 0);
     ctx.totals = { available: sum("available"), lines: sum("line"), owed: sum("out") };
-    try { if (S.deployed) ctx.usdgBal = Number(await (await g.usdgToken()).balanceOf(wallet.address)) / 1e6; } catch {}
+    // through the wallet's own connection, which can be slow: the agents show without waiting for it
+    if (S.deployed) g.usdgToken().then((t) => t.balanceOf(wallet.address)).then((v) => { ctx.usdgBal = Number(v) / 1e6; }).catch(() => {});
     ctx.loaded = true; ctx.failed = false;
   } catch { ctx.loaded = true; ctx.failed = true; }
   return ctx;
@@ -64,9 +72,11 @@ export function loanRow(a, l) {
 }
 /** Said once under a list holding an overdue loan. */
 export const GRACE_NOTE = `<p class="hint">Once an overdue loan's grace ends, anyone may mark it defaulted. The default stays on the agent and on its owner's other agents, so repay before then.</p>`;
-export function termOptions(ctx, pick = 14) {
-  const p = ctx.params, lo = p ? Number(p.minTerm) / 86400 : 1, hi = p ? Number(p.maxTerm) / 86400 : 30;
-  return [1, 3, 7, 14, 21, 30, 45, 60].filter((d) => d >= lo && d <= hi).map((d) => `<option value="${d}" ${d === pick ? "selected" : ""}>${d} day${d === 1 ? "" : "s"}</option>`).join("");
+export function termOptions(ctx, a = null) {
+  // a $MIRAI line on the vault that checks every loan runs at most 10 days
+  const seat = Boolean(a?.via && a.source === "seat"), pick = seat ? 10 : 14;
+  const p = ctx.params, lo = p ? Number(p.minTerm) / 86400 : 1, hi = Math.min(p ? Number(p.maxTerm) / 86400 : 30, seat ? 10 : 1e9);
+  return [1, 3, 7, ...(seat ? [10] : []), 14, 21, 30, 45, 60].filter((d) => d >= lo && d <= hi).map((d) => `<option value="${d}" ${d === pick ? "selected" : ""}>${d} day${d === 1 ? "" : "s"}</option>`).join("");
 }
 function card(ctx, a) {
   const r = ctx.records[a.id] || {};
@@ -77,12 +87,12 @@ function card(ctx, a) {
     <header><a class="ag" href="${ctx.agentHref ? ctx.agentHref(a.id) : `/agent/${a.id}`}">${g.avatar(a.id, a.name)}<span><b>${esc(label(a))}</b><small>#${a.id}${a.isSponsor ? " · backer" : ""}</small></span></a><span class="pill ${state[1]}">${state[0]}</span></header>
     <div class="go-card-grid">
       <div>
-        <dl class="kv"><dt>Line</dt><dd>${a.line ? U(a.line) : "—"}</dd><dt>Free to borrow</dt><dd>${U(a.available || 0)}</dd><dt>Owed now</dt><dd>${U(r.owed ?? a.out ?? 0)}</dd><dt>Backed by</dt><dd>${esc(r.backer?.name ? `${r.backer.name} (#${r.backer.id})` : SOURCE[a.source] || "—")}</dd><dt>Loans repaid</dt><dd>${fmt.num(a.repaidN || 0)}</dd></dl>
+        <dl class="kv"><dt>Line</dt><dd>${a.line ? U(a.line) : "—"}</dd><dt>Free to borrow</dt><dd>${U(a.available || 0)}${a.hold ? `<small> · ${esc(a.hold)}</small>` : ""}</dd><dt>Owed now</dt><dd>${U(r.owed ?? a.out ?? 0)}</dd><dt>Backed by</dt><dd>${esc(r.backer?.name ? `${r.backer.name} (#${r.backer.id})` : SOURCE[a.source] || "—")}</dd><dt>Loans repaid</dt><dd>${fmt.num(a.repaidN || 0)}</dd></dl>
         ${loans.length ? `<div class="go-loans"><span class="k">Open loans, soonest due first</span>${loans.map((l) => loanRow(a, l)).join("")}${loans.some((l) => l.overdue) ? GRACE_NOTE : ""}</div>` : ""}
       </div>
       ${scoreBlock(r)}
     </div>
-    ${a.line && !a.defaulted ? `<div class="go-borrow"><label class="sr" for="amt${a.id}">Amount in USDG</label><input class="input mono" id="amt${a.id}" data-amt="${a.id}" inputmode="decimal" placeholder="amount, USDG"><label class="sr" for="term${a.id}">Term</label><select class="input" id="term${a.id}" data-term="${a.id}">${termOptions(ctx)}</select><button class="btn sm" type="button" data-act="borrow" data-agent="${a.id}">Borrow</button>${!loans.length ? `<button class="btn ghost sm" type="button" data-act="leave" data-agent="${a.id}">Leave the line</button>` : ""}</div>` : !a.defaulted && !a.isSponsor ? `<div class="input-row"><a class="btn sm primary" href="${ctx.link("line", a.id)}">Get it a first line</a></div>` : ""}
+    ${a.line && !a.defaulted ? `<div class="go-borrow"><label class="sr" for="amt${a.id}">Amount in USDG</label><input class="input mono" id="amt${a.id}" data-amt="${a.id}" inputmode="decimal" placeholder="amount, USDG"><label class="sr" for="term${a.id}">Term</label><select class="input" id="term${a.id}" data-term="${a.id}">${termOptions(ctx, a)}</select><button class="btn sm" type="button" data-act="borrow" data-agent="${a.id}">Borrow</button>${!loans.length ? `<button class="btn ghost sm" type="button" data-act="leave" data-agent="${a.id}">Leave the line</button>` : ""}</div>` : !a.defaulted && !a.isSponsor ? `<div class="input-row"><a class="btn sm primary" href="${ctx.link("line", a.id)}">Get it a first line</a></div>` : ""}
     ${links.length ? `<nav class="go-links" aria-label="More for agent #${a.id}">${links.map(([t, n]) => `<a href="${ctx.link(t, a.id)}">${n}</a>`).join("")}</nav>` : ""}
   </article>`;
 }
@@ -123,6 +133,7 @@ export async function borrowFlow(ctx, id, amountText, daysV) {
   let amt; try { amt = g.toUnits(amountText); } catch (e) { toast(e.message); return false; }
   const p = ctx.params, a = ctx.agents.find((x) => x.id === id);
   if (p && (amt < BigInt(p.minLoan) || amt > BigInt(p.maxLoan))) { toast(`One loan is ${g.usdg(p.minLoan)} to ${g.usdg(p.maxLoan)}`); return false; }
+  if (a?.hold && !(a.available > 0)) { toast(a.hold); return false; }
   if (a && Number(amt) / 1e6 > (a.available || 0) + 1e-9) { toast(`That is more than the ${U(a.available || 0)} free on this line`); return false; }
   const term = BigInt(Math.round(daysV * 86400));
   let fee = 0n, prem = 0n;
@@ -131,13 +142,7 @@ export async function borrowFlow(ctx, id, amountText, daysV) {
   const list = [{
     title: `Borrow ${g.usdg(amt)} for ${daysV} day${daysV === 1 ? "" : "s"}`,
     body: `The pool sends ${g.usdg(amt)} to your wallet ${fmt.short(to)}. The fee, about ${g.usdg(fee + prem)}, is set now; repay ${g.usdg(amt + fee + prem)} by ${g.when(g.nowS() + Number(term))}. The loan is agent #${id}'s and shows on its public record.`,
-    run: async (c) => {
-      const pl = await g.pool(true);
-      const [f, pr] = await (await g.lens()).quoteFee(id, amt, term);
-      const rc = await c.tx(pl, "borrow", [id, amt, term, to, ((f + pr) * 101n) / 100n + 1n]);
-      for (const lg of rc.logs) { try { const ev = pl.interface.parseLog(lg); if (ev?.name === "Borrowed") c.data.loanId = Number(ev.args.loanId); } catch {} }
-      c.say(c.data.loanId != null ? `Loan #${c.data.loanId} is open.` : "Borrowed.");
-    },
+    run: async (c) => g.takeLoan(c, id, amt, term, to),
   }];
   // an owner plan on AutoRepay pays only the loans the owner marks: mark this one right after the borrow
   if (V2.autoRepay) {

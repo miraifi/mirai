@@ -7,6 +7,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const ABI = { pool: require("./abi/MiraiPool.json"), lens: require("./abi/MiraiLens.json"), bond: require("./abi/InviteBond.json") };
 const ERC20 = ["function approve(address,uint256) returns (bool)", "function allowance(address,address) view returns (uint256)", "function balanceOf(address) view returns (uint256)"];
+// The two vaults that check the collateral's price at every loan. The pool lends on their lines only through draw().
+const VAULT = ["function sponsorId() view returns (uint256)", "function draw(uint256 agentId, uint256 amount, uint32 term, address to, uint256 maxFee) returns (uint256 loanId)", "function drawable(uint256 agentId) view returns (uint256 available, uint8 why, uint256 price)"];
+const WHY = ["", "the agent has no open line in this vault", "the agent has a new owner, who opens a line of their own", "the agent's owner has not approved the vault yet", "a loan is past its due date", "three loans are open already", "the vault paused new loans after recent defaults", "the collateral's price is old or moving fast", "the collateral does not cover another loan at today's price", "too much is already out against this collateral", "the whole line is in use"];
 
 export const CHAIN_ID = 4663;
 export const DEPLOYMENTS = Object.freeze({
@@ -23,6 +26,8 @@ export const DEPLOYMENTS = Object.freeze({
     treasury: "0xcc02888C01198dCB93f020646DD2d3Ef1a7752c0",
     stockVault: "0xdF2492e22898643cf4Fc6299033Ede904F2D3378",
     seatVault: "0xBC27dE7eBff0D912049c98725a7d5169b1d2080e",
+    seatVault2: "0xec73B5A132f5A17d9cB393777a52ab910299ae5c",
+    stockVault3: "0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15",
   },
 });
 
@@ -63,7 +68,7 @@ export class MiraiClient {
   /** @param {{ chainId?: number, rpcUrl?: string, apiUrl?: string, signer?: import("ethers").Signer, provider?: import("ethers").Provider }} [o] */
   constructor(o = {}) {
     this.chainId = o.chainId || CHAIN_ID;
-    this.d = DEPLOYMENTS[this.chainId];
+    this.d = o.deployment || DEPLOYMENTS[this.chainId]; // `deployment`: another chain's addresses, for tests
     if (!this.d) throw new Error(`MIRAI is not deployed on chain ${this.chainId}`);
     this.provider = o.provider || o.signer?.provider || new JsonRpcProvider(o.rpcUrl || this.d.rpc, this.chainId, { staticNetwork: true });
     this.signer = o.signer || null;
@@ -73,12 +78,25 @@ export class MiraiClient {
     this.lens = new Contract(this.d.lens, ABI.lens, runner);
     this.bond = new Contract(this.d.inviteBond, ABI.bond, runner);
     this.usdg = new Contract(this.d.usdg, ERC20, runner);
-    this.iface = { pool: new Interface(ABI.pool), bond: new Interface(ABI.bond), erc20: new Interface(ERC20) };
+    this.iface = { pool: new Interface(ABI.pool), bond: new Interface(ABI.bond), vault: new Interface(VAULT), erc20: new Interface(ERC20) };
   }
 
   // reads
   async params() { const p = await this.pool.getParams(); return { minLoan: fromUsd(p.minLoan), maxLoan: fromUsd(p.maxLoan), minTermDays: Number(p.minTerm) / DAY, maxTermDays: Number(p.maxTerm) / DAY, graceDays: Number(p.grace) / DAY, feeBps: Number(p.feeBps) }; }
-  async line(agentId) { const l = await this.pool.lineOf(agentId); return { backer: Number(l.sponsorId), line: fromUsd(l.line), owed: fromUsd(l.principalOut), available: fromUsd(l.available) }; }
+  /** Where this agent's loans are taken: { kind: "pool"|"seat"|"stock", to, available, why, maxTermDays }. `available` is null on the pool itself. */
+  async route(agentId, backer) {
+    if (!this.d.seatVault2 && !this.d.stockVault3) return { kind: "pool", to: this.d.pool, available: null, why: "", maxTermDays: null };
+    this.vaults ||= Promise.all([["seat", this.d.seatVault2, 10], ["stock", this.d.stockVault3, 30]].filter((v) => v[1]).map(async ([kind, to, maxTermDays]) => { const c = new Contract(to, VAULT, this.provider); return { kind, to, maxTermDays, c, id: Number(await c.sponsorId()) }; })).catch((e) => { this.vaults = null; throw e; });
+    const sponsor = backer ?? Number((await this.pool.lineOf(agentId)).sponsorId);
+    const v = (await this.vaults).find((x) => x.id === sponsor);
+    if (!v) return { kind: "pool", to: this.d.pool, available: null, why: "", maxTermDays: null };
+    const [available, why] = await v.c.drawable(agentId);
+    return { kind: v.kind, to: v.to, available: fromUsd(available), why: WHY[Number(why)] || "", maxTermDays: v.maxTermDays };
+  }
+  async line(agentId) {
+    const l = await this.pool.lineOf(agentId), r = Number(l.line) ? await this.route(agentId, Number(l.sponsorId)) : null;
+    return { backer: Number(l.sponsorId), line: fromUsd(l.line), owed: fromUsd(l.principalOut), available: r?.available ?? fromUsd(l.available), ...(r && r.kind !== "pool" ? { kind: r.kind, via: r.to, why: r.why } : {}) };
+  }
   async loan(loanId) {
     const l = await this.pool.loans(loanId);
     const status = ["none", "open", "repaid", "defaulted"][Number(l.status)] || String(l.status);
@@ -95,7 +113,11 @@ export class MiraiClient {
     if (!to) throw new Error("`to` (the address that receives the USDG) is required");
     const q = await this.quote(agentId, amountUsd, termDays);
     const maxFee = q.raw + (q.raw * BigInt(slippageBps)) / 10000n + 1n;
-    return { to: this.d.pool, value: 0n, data: this.iface.pool.encodeFunctionData("borrow", [agentId, usd(amountUsd), BigInt(Math.round(termDays * DAY)), to, maxFee]), quote: q };
+    const r = await this.route(agentId), args = [agentId, usd(amountUsd), BigInt(Math.round(termDays * DAY)), to, maxFee];
+    if (r.kind === "pool") return { to: this.d.pool, value: 0n, data: this.iface.pool.encodeFunctionData("borrow", args), quote: q };
+    if (Number(termDays) > r.maxTermDays) throw new Error(`a loan on this ${r.kind} line runs at most ${r.maxTermDays} days`);
+    if (r.available < Number(amountUsd)) throw new Error(`${r.available} USDG can be drawn on agent ${agentId}'s line right now${r.why ? `: ${r.why}` : ""}`);
+    return { to: r.to, value: 0n, data: this.iface.vault.encodeFunctionData("draw", args), quote: q, via: r.kind };
   }
   async prepareRepay(loanId, from) {
     const L = await this.loan(loanId);

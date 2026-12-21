@@ -1,13 +1,13 @@
-// Go mode · Get a line: more ways onto the ledger for a new agent. The Ethos lane (EthosLane: a 25 USDG line, no bond,
-// for an owner who proves an Ethos score through MIRAI's attester) and a token seat (TokenSeatVault: the owner stakes
+// Go mode · Get a line: more ways onto the ledger for a new agent. The Ethos lane (EthosLane: a small line with
+// nothing to lock, for an owner with a good enough Ethos score) and a token seat (TokenSeatVault: the owner stakes
 // $MIRAI and the vault backs a 25 to 100 USDG line in USDG; 75% of the stake burns on a default).
 const M = window.MIRAI; const { api, copy } = M;
 import * as g from "/js/go-v2.js";
-import { ethosMessage } from "/js/go-ethos-msg.js";
+import { ethosOn, ethosLook, ethosSteps } from "/js/ethos-lane.js";
 const { $, esc, wallet, S } = M;
 const { ethers } = g;
 
-const ETHOS_WHAT = `The Ethos lane opens a 25 USDG line with no bond for a new agent whose owner proves an Ethos score of 1400 or more. MIRAI's attester checks the owner, the Ethos profile and its score, and signs an attestation the lane checks on chain. One lane line per agent, per owner address and per Ethos profile, ever; at most five a day.`;
+const ETHOS_WHAT = `A new agent whose owner has a good enough Ethos score will get one small first line with nothing to lock. MIRAI reads the public score and signs what it saw; the lane checks that on chain and lends only its own stake.`;
 const SEAT_WHAT = `A token seat backs your own agent's line with $${esc(S.tokenSymbol || "MIRAI")} you stake: the vault vouches 25 to 100 USDG of its own USDG for the agent, as long as the stake covers the line. Stakers earn nothing; it is collateral. On a default 75% of the stake burns and the rest comes back.`;
 
 export async function render(el, ctx) {
@@ -27,66 +27,18 @@ async function fresh(id) {
 // ── Ethos lane
 async function ethos(el, ctx, id) {
   const box = $("#ethosBox", el);
-  if (!g.live("ethosLane")) { box.innerHTML = g.notLive("Ethos lane", ETHOS_WHAT); return; }
-  box.innerHTML = `<div class="action-box notch"><h3>Ethos lane</h3><p class="note">Reading the lane…</p></div>`;
-  let s;
-  try {
-    const lane = await g.v2("ethosLane");
-    const [lp, room, open, breaker, sid, used, att, line] = await Promise.all([lane.laneParams(), lane.room(), lane.isOpen(), lane.breakerTripped(), lane.sponsorId(), lane.ownerUsed(wallet.address), api("/api/ethos/attest").catch(() => null), id ? lane.laneLine(id) : null]);
-    s = { lp, room, open, breaker, sid, used, att, line, f: id ? await fresh(id) : null };
-  } catch (e) { box.innerHTML = `<div class="action-box notch"><h3>Ethos lane</h3><p class="go-why">The lane can't be read right now: ${esc((await g.why(e)).text)}</p></div>`; return; }
-  const lineAmt = BigInt(s.lp.lineAmount), why = [];
-  if (!s.open) why.push("The lane is paused or halted right now.");
-  if (s.breaker) why.push("The lane stopped new lines after losses in the last 30 days.");
-  if (Number(s.room.linesLeft) === 0) why.push("Today's lane lines are taken.");
-  if (BigInt(s.room.outstandingLeft) < lineAmt) why.push("The lane is at its total limit right now.");
-  if (s.used) why.push("This owner address already had a lane line.");
-  if (s.line && s.line.owner !== g.ZERO) why.push(`Agent #${id} already has a lane line.`);
-  else if (s.f && !s.f.isNew) why.push(`Agent #${id} isn't new: the lane is for agents with no line and no loan yet.`);
-  const attOpen = s.att?.open === true;
-  box.innerHTML = `<div class="action-box notch"><h3>Ethos lane · ${g.usdg(lineAmt)} line, no bond</h3>
-    <p class="note">For a new agent whose owner proves an Ethos score of at least ${Number(s.lp.minScore)}. Loans on lane lines run at most ${Math.round(Number(s.lp.maxLoanTerm) / 86400)} days.</p>
-    <dl class="kv"><dt>Lines left today</dt><dd>${Number(s.room.linesLeft)} of ${Number(s.lp.maxLinesPerEpoch)}</dd><dt>Room in all</dt><dd>${g.usdg(s.room.outstandingLeft)}</dd><dt>Attestations</dt><dd>${attOpen ? "open" : "not open yet"}</dd></dl>
-    ${attOpen ? "" : `<p class="go-why">MIRAI's attester isn't signing yet${s.att?.reason ? `: ${esc(s.att.reason)}` : ""}. The steps below show what it will take; the request is refused until then, and nothing is sent on chain.</p>`}
-    ${why.length ? `<p class="go-why">${why.map(esc).join(" ")}</p>` : ""}
-    <div class="go-form">
-      <div class="field"><label for="ethProfile">Ethos profile id</label><input class="input mono" id="ethProfile" inputmode="numeric" placeholder="e.g. 4242"></div>
-      <div class="field"><label for="ethWallet">A wallet of that Ethos profile</label><input class="input mono" id="ethWallet" value="${esc(wallet.address)}"></div>
-      <div class="field wide" id="ethSigRow" hidden><label for="ethSig">That wallet's signature of the text (personal_sign)</label><input class="input mono" id="ethSig" placeholder="0x…"><button class="btn sm ghost" type="button" data-eth="copyText" style="justify-self:start">Copy the text to sign</button></div>
-    </div>
-    <p class="go-why" id="ethWhy" hidden></p>
-    <div class="input-row"><button class="btn primary" type="button" data-eth="go" ${why.length ? "disabled" : ""}>Review the steps</button></div>
-    <p class="hint">MIRAI checks that you own agent #${id}, that the wallet belongs to the Ethos profile, and the profile's public score. A leaked attester key is bounded by the lane's caps; each loss falls on the lane's own stake, never on lenders.</p></div>`;
-  const issued = { t: 0 };
-  const msg = () => { if (!issued.t || g.nowS() - issued.t > 300) issued.t = g.nowS(); return ethosMessage({ chainId: S.chainId, lane: g.V2.ethosLane, agentId: id, owner: wallet.address, profileId: Number($("#ethProfile", box).value) || 0, profileWallet: $("#ethWallet", box).value.trim(), issuedAt: issued.t }); };
-  const sync = () => { $("#ethSigRow", box).hidden = g.same($("#ethWallet", box).value.trim(), wallet.address) || !g.addrOk($("#ethWallet", box).value.trim()); };
-  $("#ethWallet", box).oninput = sync; sync();
-  box.onclick = async (e) => {
-    const b = e.target.closest("[data-eth]"); if (!b) return;
-    if (b.dataset.eth === "copyText") return copy(msg(), "Text copied: sign it with that wallet");
-    const w = $("#ethWhy", box), profileId = Number($("#ethProfile", box).value), pw = $("#ethWallet", box).value.trim();
-    if (!(Number.isInteger(profileId) && profileId > 0)) return g.refuse(w, "Give the Ethos profile id, a whole number.");
-    if (!g.addrOk(pw)) return g.refuse(w, "The profile wallet is a 0x address.");
-    const other = !g.same(pw, wallet.address), psig = $("#ethSig", box).value.trim();
-    if (other && !/^0x[0-9a-fA-F]{130}$/.test(psig)) return g.refuse(w, "Paste the profile wallet's signature of the text (copy it with the button, sign it with that wallet).");
-    g.refuse(w, "");
-    const text = msg();
-    await g.steps({
-      title: `Ethos lane for agent #${id}`,
-      intro: `${g.usdg(lineAmt)} line from the Ethos lane's own stake, no bond. Two signatures cost nothing; the last step is one transaction.`,
-      list: [
-        { title: "Sign the request (no transaction)", body: "Proves you own the agent and names the Ethos profile.", run: async (c) => { const s2 = await g.connect(); c.data.ownerSig = await s2.signMessage(text); c.say("Signed."); } },
-        { title: "Ask MIRAI's attester", body: "The server checks the agent, the profile and its score, then signs an attestation valid for an hour.", run: async (c) => {
-          const body = { agentId: id, owner: wallet.address, profileId, profileWallet: pw, issuedAt: Number(/issued: (\d+)/.exec(text)[1]), ownerSignature: c.data.ownerSig, ...(other ? { profileSignature: psig } : {}) };
-          const r = await fetch("/api/ethos/attest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-          const j = await r.json().catch(() => ({}));
-          if (!r.ok || !j.attestation || !j.signature) throw new Error(j.error || `The attester refused (${r.status}).`);
-          c.data.att = j; c.say(`Attested: Ethos score ${j.attestation.score}.`);
-        } },
-        { title: "Sign the pool consent (no transaction)", body: "Lets the lane's backer identity vouch a line for your agent, at no premium.", run: async (c) => { const { c: con, sig } = await g.signConsent(id, s.sid); c.data.consent = con; c.data.consentSig = sig; c.say("Signed."); } },
-        { title: `Open the ${g.usdg(lineAmt)} line`, run: async (c) => { const a = c.data.att.attestation; await c.tx(await g.v2("ethosLane", true), "open", [{ agentId: BigInt(a.agentId), owner: a.owner, profileId: BigInt(a.profileId), score: BigInt(a.score), issuedAt: BigInt(a.issuedAt) }, c.data.att.signature, c.data.consent, c.data.consentSig]); } },
-      ],
-    });
+  if (!ethosOn()) { box.innerHTML = g.notLive("Ethos lane", ETHOS_WHAT); return; }
+  box.innerHTML = `<div class="action-box notch"><h3>Ethos lane</h3><p class="note">Reading the lane and this wallet's score…</p></div>`;
+  const d = await ethosLook(id || null).catch((e) => ({ err: e.message || "Try again in a moment." }));
+  if (!d || d.err) { box.innerHTML = `<div class="action-box notch"><h3>Ethos lane</h3><p class="go-why">The lane can't be read right now. ${esc(d?.err || "")}</p></div>`; return; }
+  box.innerHTML = `<div class="action-box notch"><h3>Ethos lane: ${g.usdg(d.line)}, nothing to lock</h3>
+    <p class="note">For a new agent whose owner's wallet has an Ethos score of ${d.minScore} or more. One line per person, loans of at most ${Math.round(d.maxTerm / 86400)} days.</p>
+    <dl class="kv"><dt>This wallet's score</dt><dd>${d.profile ? `${d.profile.score} (${esc(d.profile.name || "Ethos profile")})` : "no profile"}</dd><dt>Lines left today</dt><dd>${d.leftToday} of ${d.perDay}</dd></dl>
+    ${d.why ? `<p class="go-why">${esc(d.why)}</p>` : ""}
+    <div class="input-row"><button class="btn primary" type="button" id="ethGo"${d.stop || !id ? " disabled" : ""}>Open the line</button></div>
+    <p class="hint">A loan that is not repaid stays on the agent's public record for good, and its owner's agents cannot borrow again. The loss falls on the lane's own stake, never on lenders.</p></div>`;
+  $("#ethGo", box).onclick = async () => {
+    await g.steps({ title: `Ethos lane for agent #${id}`, intro: "One signature costs nothing; the last step is one transaction.", list: ethosSteps(id, d) });
     setTimeout(() => ctx.refresh(), 1500);
   };
 }
@@ -95,7 +47,7 @@ async function ethos(el, ctx, id) {
 async function seat(el, ctx, id) {
   const box = $("#seatBox", el);
   if (!g.live("tokenSeatVault")) {
-    if (S.ca && S.contracts?.seatVault) { box.innerHTML = `<div class="action-box notch"><h3>Seat line</h3><p class="note">Stake $${esc(S.tokenSymbol || "MIRAI")} behind agent #${esc(String(id ?? ""))} for a 10 to 50 USDG line from the seat vault. On a default 75% of the stake burns and the rest comes back; a release waits 7 days.</p><div class="input-row"><a class="btn primary" href="/participate?agent=${encodeURIComponent(String(id ?? ""))}#back">Open the seat vault</a></div></div>`; return; }
+    if (S.ca && (S.contracts?.seatVault2 || S.contracts?.seatVault)) { box.innerHTML = `<div class="action-box notch"><h3>Seat line</h3><p class="note">Stake $${esc(S.tokenSymbol || "MIRAI")} behind agent #${esc(String(id ?? ""))} for a 25 to 50 USDG line from the seat vault. On a default the vault keeps at least 75% of the stake and returns the rest; a release waits 7 days.</p><div class="input-row"><a class="btn primary" href="/participate?agent=${encodeURIComponent(String(id ?? ""))}#back">Open the seat vault</a></div></div>`; return; }
     box.innerHTML = g.notLive("Token seat", SEAT_WHAT); return;
   }
   box.innerHTML = `<div class="action-box notch"><h3>Token seat</h3><p class="note">Reading the vault…</p></div>`;

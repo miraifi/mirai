@@ -1,0 +1,70 @@
+import { M, api } from "/js/site.js";
+const { $, $$, esc, S, I } = M;
+
+let PX = 0; // ETH price in USD, from the server
+const money = (v) => `$${Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const ethOnly = (w, d = 4) => { const v = Number(w || 0) / 1e18; return `${v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })} ETH`; };
+const usdOf = (w) => (PX ? money((Number(w || 0) / 1e18) * PX) : "");
+const eth = (w, d = 4) => (PX ? `${ethOnly(w, d)} · ${usdOf(w)}` : ethOnly(w, d));
+const usdg = (u) => `${(Number(u || 0) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDG`;
+// "57.78 USDG · 47.78 free for new lines": the whole stake, and the free part when some of it backs open lines
+const vault = (total, free) => (total == null ? "—" : BigInt(total) - BigInt(free ?? total) > 9999n ? `${usdg(total)} · ${(Number(free) / 1e6).toFixed(2)} free for new lines` : usdg(total));
+// while the first vaults still hold USDG: one total, then where each part is
+const both = (total, free, first) => (total == null || !Number(first) ? vault(total, free) : `${usdg(Number(total) + Number(first))} · ${Number(total) ? `${usdg(total)} in the new vault, ${usdg(first)} still in the first one` : "all of it still in the first vault"}`);
+const lc = (x) => String(x || "").toLowerCase();
+const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
+const utc = (t) => { if (!t) return "—"; const d = new Date(t * 1000); return `${d.getUTCDate()} ${d.toLocaleString("en-US", { month: "short", timeZone: "UTC" })} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+const set = (k, v) => $$(`[data-f="${k}"]`).forEach((el) => { el.textContent = v; });
+const txLink = (h) => (S.explorer ? `<a class="link" href="${esc(S.explorer)}/tx/${esc(h)}" target="_blank" rel="noopener">${esc(short(h))} ${I.out}</a>` : `<span class="mono">${esc(short(h))}</span>`);
+const addrLink = (a) => (S.explorer ? `<a class="link mono" href="${esc(S.explorer)}/address/${esc(a)}" target="_blank" rel="noopener">${esc(a)} ${I.out}</a>` : `<span class="mono">${esc(a)}</span>`);
+
+function row(e, a) {
+  const stock = e.source === "stockFunder";
+  let what = "", amt = "";
+  if (e.kind === "split") { what = `Split: ${eth(e.toStaking, 5)} to the seat funder (${e.shareBps / 100}%), ${eth(e.toTeam, 5)} to the team`; amt = eth(e.amount, 5); }
+  else if (e.kind === "claimed") { what = "Claimed from the Pons escrow into the splitter"; amt = eth(e.amount, 5); }
+  else if (e.kind === "earlier") { what = "Fees from before activation paid to the team"; amt = eth(e.amount, 5); }
+  else if (e.kind === "activated") { what = "Splitter activated; fees earned before this go to the team first"; amt = eth(e.amount, 5); }
+  else if (e.kind === "boosted") { what = "Market cap reached 20.58 ETH: the seat share is 20% from now on"; }
+  else if (e.kind === "received") {
+    const fromTeam = a.team && e.from && e.from.toLowerCase() === a.team.toLowerCase();
+    const fromSplit = a.splitter && e.from && e.from.toLowerCase() === a.splitter.toLowerCase();
+    what = stock ? `Stock funder received ETH from ${fromTeam ? "the team wallet" : short(e.from)}` : `Seat funder received its share${fromSplit ? " from the splitter" : ` from ${short(e.from)}`}`;
+    amt = eth(e.amount, 5);
+  } else if (e.kind === "swapped") { what = `${stock ? "Stock" : "Seat"} funder swapped ${eth(e.ethIn, 5)} to USDG and added it to the ${stock ? "stock" : "seat"} vault`; amt = usdg(e.usdgOut); }
+  else if (e.kind === "pushed") { what = `USDG pushed into the ${stock ? "stock" : "seat"} vault`; amt = usdg(e.usdgIn); }
+  else if (e.kind === "vaultFunded") { const sv = e.source === "stockVault"; what = `${lc(e.from) === lc(a.team) ? "The team wallet" : lc(e.from) === lc(a.deployer) ? `${short(e.from)} (team)` : short(e.from)} added USDG to the ${sv ? "stock" : "seat"} vault directly`; amt = usdg(e.usdgIn); }
+  else if (e.kind === "vaultMoved") { what = `USDG moved from the first ${e.source === "stockVault" ? "stock" : "seat"} vault into the new one`; amt = usdg(e.usdgIn); }
+  return `<tr><td class="mono">${esc(utc(e.time))}</td><td>${esc(what)}</td><td class="r mono">${esc(amt)}</td><td class="r">${txLink(e.tx)}</td></tr>`;
+}
+
+function draw(d) {
+  const s = d.stats || {}, a = d.addresses || {};
+  if (!s.live) return;
+  PX = Number(d.ethUsd || 0);
+  const ev = (d.events || []).filter((e) => !(e.kind === "vaultFunded" && (a.funders || [a.seatFunder, a.stockFunder]).some((f) => lc(f) === lc(e.from))));
+  const dir = (k) => { const x = d.direct?.[k] || {}; return usdg(x.team) + (BigInt(x.others || 0) > 0n ? ` · ${usdg(x.others)} from others` : ""); };
+  const big = (w) => (PX ? usdOf(w) : ethOnly(w, 4));
+  set("split", big(s.totalSplit)); set("splitS", `${ethOnly(s.totalSplit, 4)} · ${eth(s.totalToTeam, 4)} to the team`);
+  set("seat", big(s.totalToStaking)); set("seatS", `${ethOnly(s.totalToStaking, 4)}, ${s.shareBps / 100}% of each split · ${usdg(s.usdgToSeatVault)} swapped into the seat vault so far`);
+  const old = Number(d.moving?.stock || 0); // USDG still in the first stock vault until the move
+  set("stock", d.stockVaultUsdg != null ? money((Number(d.stockVaultUsdg) + old) / 1e6) : "—");
+  set("stockS", `${old ? `${usdg(d.stockVaultFreeUsdg)} can be borrowed now. The other ${usdg(old)} is still in the first stock vault, which can release it from 23 Dec 2026. ` : ""}This vault holds USDG, not stocks. Borrowers lock their own stock tokens to borrow it. ${usdg(d.direct?.stockVault?.team)} from the team at the start · ${usdg(s.usdgToStockVault)} from the creator fee so far, ${eth(s.stockStillOwed, 4)} still to send`);
+  set("pons", big(s.waitingInPons)); set("ponsS", `${ethOnly(s.waitingInPons, 4)} · swept by Pons, then split`); set("ponsK", eth(s.waitingInPons, 5));
+  set("splitK", eth(s.totalSplit, 5)); set("shareK", `${s.shareBps / 100}%${s.boosted ? " (for good)" : ""}`); set("shareP", `${s.shareBps / 100}%`);
+  set("mcK", `${Number(s.marketCapEth || 0).toFixed(2)} ETH / ${Number(s.milestoneEth || 0).toFixed(2)} ETH`);
+  set("earlyK", eth(s.earlierPaid, 5));
+  set("seatIn", eth(s.totalToStaking, 5)); set("seatSwapped", eth(s.ethSwapped, 5)); set("seatUsdg", usdg(s.usdgToSeatVault)); set("seatWait", eth(s.ethWaiting, 5) + (s.seatFundHold ? " · on hold until the new seat vault takes over" : "")); set("seatDirect", dir("seatVault"));
+  set("seatFree", both(d.seatVaultUsdg, d.seatVaultFreeUsdg, d.moving?.seat));
+  const mv = $("#moving");
+  if (mv) { mv.hidden = !d.moving; if (d.moving) mv.textContent = `Two new vaults took over on 21 Dec 2026. The USDG of the first two (${usdg(d.moving.seat)} for seat lines, ${usdg(d.moving.stock)} for stock lines) is queued in the 48-hour timelock and can leave them from 23 Dec 2026, 06:31 UTC. The team then adds it to the new vaults. Until then "USDG now" below counts both, and the seat funder keeps its ETH.`; }
+  set("teamIn", eth(s.totalToTeam, 5));
+  set("stCommit", eth(s.stockCommitted, 5)); set("stIn", eth(s.stockReceived, 5)); set("stOwed", eth(s.stockStillOwed, 5)); set("stUsdg", usdg(s.usdgToStockVault)); set("stDirect", dir("stockVault"));
+  set("stockFree", both(d.stockVaultUsdg, d.stockVaultFreeUsdg, d.moving?.stock));
+  $$("[data-a]").forEach((el) => { const x = a[el.dataset.a]; el.innerHTML = x ? addrLink(x) : ""; });
+  $("#ftx tbody").innerHTML = ev.length ? ev.map((e) => row(e, a)).join("") : `<tr><td colspan="4" class="muted">No movements yet.</td></tr>`;
+}
+
+async function load() { try { draw(await api("/api/fees")); } catch { /* keep the last numbers */ } }
+load();
+setInterval(load, 60_000);

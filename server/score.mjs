@@ -4,9 +4,15 @@
 //
 // Idea in one line: a point is earned only by money that SOMEONE ELSE left at risk on the agent, for real time,
 // and got back on time. Your own money, your own wallets and your own customers' round trips earn nothing.
+//
+// 1.1.0 (21 Dec 2026): one small exception, "secured". A loan backed by the agent's own stock tokens risks nobody
+// else's money, but holding it for a week and paying it back on time is still a sign of care: a few points, capped,
+// one loan at a time, and never toward a floor. Also: the second $MIRAI vault and the Ethos lane count from day one,
+// like the treasury and the first $MIRAI vault, and a loan a vault paid off itself (by selling what was locked)
+// earns nothing.
 
 export const WEIGHTS = Object.freeze({
-  version: "1.0.0",
+  version: "1.1.0",
   max: 1000,
   held: { max: 300, usdgDaysPerPoint: 10, incomeBonus: 0.25 },        // others' USDG x days held, repaid on time
   matured: { max: 200, minDays: 7, full: 50, points: 20 },              // loans held 7+ days, scaled by size
@@ -14,6 +20,7 @@ export const WEIGHTS = Object.freeze({
   tenure: { max: 100, daysPerPoint: 2 },                                // since the first loan, reset on a change of hands
   recourse: { max: 100, points: 50 },                                   // a backed agent's debt the backer paid itself
   income: { max: 150, windowDays: 30, minPayer: 1, capPerPayer: 20, perPayer: 5, perPayerMax: 50, unknownWeight: 0.5 },
+  secured: { max: 50, minDays: 7, points: 5 },                         // stock-backed loans held 7+ days, one at a time; no floors
   penalty: { late: 10, backedDefault: 75 },
   backerMinDays: 30,                                                    // a backer counts once it is 30 days on MIRAI
   floors: [                                                             // Kota Blok: what the record has built
@@ -40,17 +47,27 @@ export function makeCluster(snap, links = []) {
   return (x) => { const k = typeof x === "number" ? `agent:${x}` : lc(x); return parent.has(k) ? find(k) : k; };
 }
 
-// Is this loan's backer someone else? Protocol roots (treasury, seat vault) count from day one; the stock vault is the
-// agent's own tokens; any other root must be under different control and 30+ days old when the loan was issued.
+// Is this loan's backer someone else? Protocol roots (treasury, both $MIRAI vaults, the Ethos lane) count from day one;
+// the stock vaults stand on the agent's own tokens; any other root must be under different control and 30+ days old
+// when the loan was issued.
+const known = (id) => id != null && Number(id) >= 0;
+const isOne = (id, keys, src = {}) => known(id) && keys.some((k) => known(src[k]) && Number(src[k]) === Number(id));
+const PROTOCOL = ["treasury", "seat", "seat2", "ethos"], STOCK = ["stock", "stock3"], VAULTS = ["seat", "seat2", ...STOCK];
+export const backedByOwnStock = (loan, snap) => isOne(loan.sponsor, STOCK, snap.sources);
 export function backedBySomeoneElse(loan, snap, party) {
-  const src = snap.sources || {};
-  if (loan.sponsor === src.treasury || loan.sponsor === src.seat) return true;
-  if (loan.sponsor === src.stock || loan.sponsor == null || loan.sponsor < 0) return false;
+  if (!known(loan.sponsor)) return false;
+  if (isOne(loan.sponsor, PROTOCOL, snap.sources)) return true;
+  if (backedByOwnStock(loan, snap)) return false;
   const s = snap.sponsors[loan.sponsor];
   if (!s) return false;
   const borrower = loan.owner ? party(loan.owner) : party(loan.agent);
   if (party(loan.sponsor) === borrower || (s.owner && party(s.owner) === borrower)) return false;
   return Boolean(s.enrolledAt) && loan.at - s.enrolledAt >= WEIGHTS.backerMinDays * DAY;
+}
+// A vault that sells what was locked pays the loan itself: the lenders are whole, but the agent did not repay.
+export function paidByVault(loan, snap) {
+  const vault = isOne(loan.sponsor, VAULTS, snap.sources) && snap.sponsors[loan.sponsor]?.owner;
+  return Boolean(vault && loan.payer) && lc(vault) === lc(loan.payer);
 }
 
 // income: { [agentId]: [{ from, usdg, at }] } x402 payments to the agent's wallet (filled by the x402 reader, M4).
@@ -67,13 +84,16 @@ export function scoreAgent(id, snap, { links = [], income = {}, payerScore = () 
   if (partyDefault) return { ...out, defaulted: true, reason: "a loan of this agent or of an agent under the same control defaulted" };
 
   // ── held + matured: repaid on time, backed by someone else
+  const secured = [];
   let usdgDays = 0, bonusDays = 0, matured = 0, backedRepaid = 0, late = 0, firstBacked = 0, lastBacked = 0;
   const incomeIn = (income[id] || []).filter((p) => party(p.from) !== me);
   for (const l of loans) {
     if (l.status !== "repaid") continue;
     if (l.late) { late++; continue; }
-    if (!backedBySomeoneElse(l, snap, party)) continue;
+    if (paidByVault(l, snap)) continue;
     const days = Math.min(l.repaidAt - l.at, l.term) / DAY;
+    if (backedByOwnStock(l, snap) && days >= W.secured.minDays) secured.push(l);
+    if (!backedBySomeoneElse(l, snap, party)) continue;
     usdgDays += l.principal * days;
     // repaid from x402 income: the share of the repayment covered by outside payments since the loan opened
     const paid = incomeIn.filter((p) => p.at >= l.at && p.at <= l.repaidAt).reduce((s, p) => s + Math.min(p.usdg, W.income.capPerPayer), 0);
@@ -83,6 +103,11 @@ export function scoreAgent(id, snap, { links = [], income = {}, payerScore = () 
   }
   const held = Math.min(W.held.max, (usdgDays + bonusDays) / W.held.usdgDaysPerPoint);
   const maturedPts = Math.min(W.matured.max, matured);
+
+  // ── secured: stock-backed loans, one at a time (of loans that ran side by side only one counts)
+  let securedN = 0, until = 0;
+  for (const l of secured.sort((a, b) => a.repaidAt - b.repaidAt)) if (l.at >= until) { securedN++; until = l.repaidAt; }
+  const securedPts = Math.min(W.secured.max, securedN * W.secured.points);
 
   // ── backing now: others' money behind the line
   const s = ag && snap.sponsors[ag.sponsor];
@@ -124,13 +149,14 @@ export function scoreAgent(id, snap, { links = [], income = {}, payerScore = () 
   comp("tenure", tenure, W.tenure.max, `${Math.floor(tenureDays)} days since its first loan under this owner`);
   comp("recourse", recourse, W.recourse.max, `${covered} debt${covered === 1 ? "" : "s"} of agents it backs, paid by itself`);
   comp("income", incomePts, W.income.max, `${payers} outside payer${payers === 1 ? "" : "s"} in ${W.income.windowDays} days (x402)`);
+  comp("secured", securedPts, W.secured.max, `${securedN} loan${securedN === 1 ? "" : "s"} on its own stock tokens, held ${W.secured.minDays}+ days and repaid on time`);
 
   const record = held + maturedPts + backing + tenure + recourse - pen;
-  out.score = Math.max(0, Math.min(W.max, Math.round(record + incomePts)));
+  out.score = Math.max(0, Math.min(W.max, Math.round(record + incomePts + securedPts)));
   const recordScore = Math.max(0, Math.round(record));
   const spanDays = firstBacked ? (lastBacked - firstBacked) / DAY : 0;
   const daysSinceFirst = firstBacked ? (now - firstBacked) / DAY : 0;
-  Object.assign(out.details, { usdgDays: round(usdgDays), backedRepaid, late, spanDays: round(spanDays), daysSinceFirst: round(daysSinceFirst), recordScore, incomeUsdg: round(incomeUsdg), payers });
+  Object.assign(out.details, { usdgDays: round(usdgDays), backedRepaid, late, spanDays: round(spanDays), daysSinceFirst: round(daysSinceFirst), recordScore, incomeUsdg: round(incomeUsdg), payers, securedRepaid: securedN });
 
   // ── floor (rung) and what the next one needs
   const F = W.floors;

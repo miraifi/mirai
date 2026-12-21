@@ -36,6 +36,8 @@ const ROUTES = {
   "/use": "/use.html",
   "/devlog": "/devlog.html",
   "/roadmap": "/roadmap.html",
+  "/fees": "/fees.html",
+  "/links": "/links.html",
   "/start": "/start.html",
   "/go": "/go.html",
   "/app": "/app.html",
@@ -56,18 +58,26 @@ function csp(path, data) {
   if (!path.endsWith(".html")) return "frame-ancestors 'self'";
   const hashes = [...data.toString("utf8").matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+  // phone wallets through WalletConnect (public/js/wc.js): its relay, wallet list and images, and the chain RPC that the
+  // WalletConnect provider reads through; the app may also open inside Telegram Web (web.telegram.org frames Mini Apps)
+  const wc = { connect: "https://*.walletconnect.org https://*.walletconnect.com wss://*.walletconnect.org wss://*.walletconnect.com https://*.web3modal.org https://*.web3modal.com https://*.reown.com https://robinhood-rpc.publicnode.com",
+    img: "https://*.walletconnect.org https://*.walletconnect.com https://*.web3modal.org https://*.web3modal.com https://*.reown.com",
+    frame: "https://verify.walletconnect.org https://verify.walletconnect.com" };
+  const ancestors = !PUBLIC ? "frame-ancestors 'self'" : MINI_APP.has(path) ? "frame-ancestors 'self' https://web.telegram.org" : "frame-ancestors 'none'";
   return [
     "default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(" ")}`.trim(), "worker-src 'self' blob:",
-    "connect-src 'self' blob:", "img-src 'self' data: blob:", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
-    "object-src 'none'", "base-uri 'none'", "form-action 'self'", PUBLIC ? "frame-ancestors 'none'" : "frame-ancestors 'self'",
+    `connect-src 'self' blob: ${wc.connect}`, `img-src 'self' data: blob: ${wc.img}`, "style-src 'self' 'unsafe-inline'", "font-src 'self' https://fonts.reown.com",
+    `frame-src ${wc.frame}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", ancestors,
   ].join("; ");
 }
+// pages that open as the Telegram Mini App: Telegram Web shows them in a frame, so they may be framed by web.telegram.org only
+const MINI_APP = new Set(["/app.html"]);
 
 const headers = (type, path, data) => ({
   "content-type": type,
   "cache-control": /\.(html|js|mjs|css|json)$/.test(path) ? "no-cache" : "public, max-age=3600",
   "x-content-type-options": "nosniff",
-  ...(PUBLIC ? { "x-frame-options": "DENY" } : {}),
+  ...(PUBLIC && !MINI_APP.has(path) ? { "x-frame-options": "DENY" } : {}),
   "referrer-policy": "strict-origin-when-cross-origin",
   "content-security-policy": csp(path, data),
 });
@@ -117,7 +127,7 @@ async function serve(req, res) {
     res.end(req.method === "HEAD" ? undefined : body);
     return;
   }
-  if (/^\/abi\/[A-Za-z]+\.json$/.test(path)) return sendFile(req, res, join(HERE, "contracts", path), path);
+  if (/^\/abi\/[A-Za-z]+\d?\.json$/.test(path)) return sendFile(req, res, join(HERE, "contracts", path), path);
   if (/^\/agent\/\d{1,9}$/.test(path)) path = "/agent";
   if (/^\/lab[/-]84(5[89]|6[0-7])$/.test(path)) path = `/lab-${path.slice(5)}.html`;   // /lab/8460 and /lab-8460
   const isWork = path.split("/").some((seg) => seg.startsWith("_"));
@@ -133,7 +143,7 @@ async function serve(req, res) {
   }
 
   // /go and /start now live inside the app; the app maps their old #tabs to its sections
-  if (/^\/(go|start)\/?$/.test(path)) { res.writeHead(302, { location: `/app?from=${path.replace(/\W/g, "")}`, "cache-control": "no-store" }); res.end(); return; }
+  if (/^\/(go|start)(\/|\.html)?$/.test(path)) { res.writeHead(302, { location: `/app?from=${path.replace(/\.html$/, "").replace(/\W/g, "")}`, "cache-control": "no-store" }); res.end(); return; }
   // /verify and /roadmap are named in posts: the contracts and their checks live on /protocol, the roadmap on the guide
   if (/^\/(verify|proof)\/?$/.test(path)) { res.writeHead(302, { location: "/protocol#addresses", "cache-control": "no-store" }); res.end(); return; }
   if (path.length > 1 && path.endsWith("/") && ROUTES[path.slice(0, -1)]) path = path.slice(0, -1);
@@ -143,6 +153,13 @@ async function serve(req, res) {
   if (!file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
   return sendFile(req, res, file, path);
 }
+
+// A background read that fails (an RPC refusing the connection) with nobody waiting for it is logged, not fatal: without
+// this, node stops the whole site. Errors thrown outside a promise still stop it, and systemd starts it again.
+process.on("unhandledRejection", (e) => {
+  const why = e?.shortMessage || e?.message || e?.errors?.[0]?.message || e?.code || String(e);
+  console.warn("[unhandled]", why, "\n" + String(e?.stack || "").split("\n").slice(1, 6).join("\n"));
+});
 
 createServer((req, res) => {
   serve(req, res).catch((e) => {

@@ -24,7 +24,7 @@ const SECTIONS = [
   ["payments", "Payments", "Your income box and x402 payTo"],
   ["funds", "Funds", "ETH for gas, USDG, swaps and bringing funds in", 1],
   ["settings", "Settings", "Repay on time, line keys and leases"],
-  ["start", "Start", "Create an agent and open its first line"],
+  ["start", "Start", "Create an agent and open its line"],
 ];
 const meta = (k) => SECTIONS.find((s) => s[0] === k);
 const TABS = ["overview", "borrow", "funds"];
@@ -535,15 +535,23 @@ addEventListener("resize", () => moveInd(curSec || route().sec, true));
 let loading = null;
 async function load(force) {
   if (loading) return loading;
+  const sig = () => ctx.agents.map((a) => `${a.id}:${a.line}:${a.available}`).join(), was = sig();
   loading = (async () => {
-    if (wallet.connected) await Promise.all([desk.loadAgents(ctx), readBalances()]); else { ctx.agents = []; ctx.loaded = false; ctx.bal = null; }
+    let money = null;
+    if (wallet.connected) {
+      money = readBalances().then(() => "in");
+      await desk.loadAgents(ctx);
+      // balances come through the wallet's own connection, which can be slow: the agents show without waiting for it
+      if ((await Promise.race([money, new Promise((r) => setTimeout(r, 400))])) === "in") money = null;
+    } else { ctx.agents = []; ctx.loaded = false; ctx.bal = null; }
     paintReadout();
     ask.refresh();
-    const busy = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.closest("#main");
-    if (force || (!busy && !$(".modal"))) {
+    const free = () => !$(".modal") && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.closest("#main"));
+    if (force || free()) {
       const { sec } = route();
-      if (force || ["overview", "repay"].includes(sec)) await render(true);
+      if (force || ["overview", "repay"].includes(sec) || (sec === "borrow" && sig() !== was)) await render(true); // Borrow has a form: redrawn only when a line changed
     }
+    money?.then(() => { paintReadout(); if (route().sec === "overview" && free()) render(true); });
   })().finally(() => { loading = null; });
   return loading;
 }

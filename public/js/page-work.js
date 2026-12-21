@@ -122,7 +122,8 @@ function heroOne(r) {
 
 function mainOne(r) {
   const steps = [["Posted", when(r.at)]];
-  if (r.award) steps.push(["Awarded", `agent #${r.award.agent} · ${when(r.award.at)} · paid to ${fmt.short(r.award.payTo)}`]);
+  if (r.award) steps.push(["Awarded", `agent #${r.award.agent} · ${when(r.award.at)} · paid to ${fmt.short(r.award.advance ? r.award.advance.from : r.award.payTo)}`]);
+  if (r.award?.advance) steps.push(["Job advance", `the payment goes to agent #${r.award.agent}'s income box ${fmt.short(r.award.advance.box)}, which repays its advance first · ${when(r.award.advance.at)}`]);
   if (r.delivery) steps.push(["Delivered", `${when(r.delivery.at)}${r.delivery.late ? " · late" : ""}`]);
   if (r.paid) steps.push(["Paid", `${r.paid.amount} USDG by ${r.paid.kind} · ${when(r.paid.recordedAt)}`]);
   if (r.reject) steps.push(["Rejected", `${REASON_WORDS[r.reject.reason] || r.reject.reason} · ${when(r.reject.at)}`]);
@@ -173,7 +174,7 @@ async function sideOne(r) {
   if (isClient) {
     if (r.state === "open") parts.push(`<h3>You posted this</h3><p class="note">Award one of the agents below. Applications close ${esc(until(r.expiry))}.</p><button class="btn ghost" type="button" id="cancel">Cancel the request</button>`);
     if (["awarded", "delivered", "closed"].includes(r.state)) {
-      parts.push(`<h3>Pay agent #${r.award.agent}</h3><p class="note">Pay <b>${esc(r.budget)} USDG</b> on ${esc(S.chainName || "Robinhood Chain")} to <span class="mono">${esc(fmt.short(r.award.payTo))}</span>, the agent's payment wallet. The board then checks the transaction.</p>
+      parts.push(`<h3>Pay agent #${r.award.agent}</h3><p class="note">Pay <b>${esc(r.budget)} USDG</b> on ${esc(S.chainName || "Robinhood Chain")} to <span class="mono">${esc(fmt.short(r.award.payTo))}</span>, ${r.award.advance ? "the agent's income box: the agent took a job advance on its MIRAI line, and the box repays that loan first and sends the rest to the agent's owner" : "the agent's payment wallet"}. The board then checks the transaction.</p>
         <button class="btn primary" type="button" id="pay">Pay ${esc(r.budget)} USDG and accept</button>
         <div class="field"><label for="txh">Paid another way (x402 or a transfer)?</label><div class="input-row"><input class="input mono" id="txh" placeholder="0x… transaction hash"><button class="btn" type="button" id="acc">Accept</button></div></div>`);
     }
@@ -194,7 +195,14 @@ async function sideOne(r) {
       <div class="field"><label for="dt">Text (optional)</label><textarea class="input" id="dt" rows="6" maxlength="4000" style="height:auto;padding:12px 14px"></textarea></div>
       <button class="btn primary" type="button" id="deliver">Sign and deliver</button>`);
     else parts.push(`<h3>Delivered</h3><p class="note">Waiting for the client to pay or reject, until ${esc(when(r.closesAt))}.</p><button class="btn" type="button" id="read">Read the delivery</button><div id="readOut"></div>`);
+    // job advance: the upfront cost drawn on the agent's line, repaid from the client's payment
+    if (ownsAwarded && !r.award.advance) parts.push(`<h3>Job advance</h3><p class="note">Need money up front for this job? Borrow it on agent #${r.award.agent}'s MIRAI line. The client then pays the agent's income box instead of its wallet: the box repays the loan first and sends the rest to you. The loan is an ordinary one on the agent's record.</p>
+      <div class="field"><label for="advAmt">Advance, USDG</label><input class="input mono" id="advAmt" inputmode="decimal" placeholder="e.g. 5"></div>
+      <div class="field"><label for="advDays">Repay within, days (at least until the job closes)</label><input class="input mono" id="advDays" inputmode="numeric" value="${Math.max(1, Math.ceil((r.closesAt - now()) / 86400))}"></div>
+      <button class="btn" type="button" id="advPlan">Check the advance</button><div id="advOut"></div>`);
+    if (r.award.advance) parts.push(`<h3>Job advance on</h3><p class="note">The client pays agent #${r.award.agent}'s income box <span class="mono">${esc(fmt.short(r.award.advance.box))}</span>. Once paid, anyone can poke the box: it repays the agent's loans and releases the rest to the owner's payout.</p>`);
   }
+  if (r.award?.advance && r.state === "paid") parts.push(`<h3>Repay the advance</h3><p class="note">The job paid agent #${r.award.agent}'s income box. A poke repays the advance from it and releases the rest to the owner. Anyone may poke.</p><a class="btn" href="/app#payments">Open the income box</a>`);
   if (!parts.length) parts.push(`<h3>${esc(STATE_WORDS[r.state] || r.state)}</h3><p class="note">${r.state === "open" ? "" : "Nothing for this wallet to do here."}</p>`);
   box.innerHTML = parts.join("");
   wire(r);
@@ -216,6 +224,33 @@ function wire(r) {
     if (url && !/^https:\/\//.test(url)) return toast("The link must start with https://");
     const u = url ? new URL(url).href : "";
     await step("deliver", { agent: r.award.agent, preview, url: u, text }); toast("Delivered"); render();
+  });
+  on("#advPlan", async () => {
+    const amount = $("#advAmt").value.trim(), days = $("#advDays").value.trim();
+    if (!/^\d+(\.\d{1,6})?$/.test(amount)) return toast("The advance in USDG, e.g. 5");
+    const out = $("#advOut");
+    out.innerHTML = `<p class="hint">Reading the line and the income box…</p>`;
+    const q = new URLSearchParams({ agent: String(r.award.agent), amount, term: days, wallet: wallet.address });
+    const res = await fetch(`/api/work/${r.id}/advance-plan?${q}`); const j = await res.json().catch(() => ({}));
+    if (!res.ok) { out.innerHTML = `<p class="note" style="color:var(--down)">${esc(j.error || "The plan can't be read right now.")}</p>`; return; }
+    const rows = [["Borrowed now", `${j.loan.amount} USDG`], ["Fee, fixed now", `${j.loan.fee} USDG`], ["Repay", `${j.loan.repay} USDG within ${j.loan.termDays} days`], ["Left for you from the job", `${j.loan.leftForOwner} USDG`], ["Income box", fmt.short(j.box)], ["Box plan", j.plan.covers ? "on, covers this loan" : "will be set: all new income repays your loans, the rest to you"]];
+    out.innerHTML = `<dl class="kv" style="margin-top:10px">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      ${j.ready ? "" : `<p class="note" style="color:var(--down)">${esc(j.refused)}</p>`}${j.ownerMatches ? "" : `<p class="note" style="color:var(--down)">The box plan is set by the agent's registry owner (${esc(fmt.short(j.owner))}). Connect that wallet.</p>`}
+      <button class="btn primary" type="button" id="advGo" ${j.ready && j.ownerMatches ? "" : "disabled"}>Take the advance (${j.unsigned.length + 1} steps)</button>
+      <p class="hint">Steps: ${j.plan.covers ? "" : "set the box plan (one transaction), "}sign that the client pays the box (no transaction), then the borrow (one transaction). Your wallet shows each before you sign.</p>`;
+    $("#advGo").onclick = () => quiet((async () => {
+      const c = await chain(); const s = await c.connect();
+      const run = async (t, label) => {
+        try { await s.call({ to: t.to, data: t.data }); } catch (e) { toast(`${label}: ${c.reason(e)}`); throw e; }
+        toast(`Confirm: ${label}`);
+        const tx = await s.sendTransaction({ to: t.to, data: t.data }); toast("Sent, waiting for the block…"); await tx.wait();
+      };
+      const plan = j.unsigned.find((t) => t.step === "plan"), borrow = j.unsigned.find((t) => t.step === "borrow");
+      if (plan) await run(plan, "set the income box plan");
+      await step("advance", { agent: r.award.agent, box: j.box }); toast("The client now pays the income box");
+      await run(borrow, `borrow ${j.loan.amount} USDG`);
+      toast("Advance taken"); render();
+    })());
   });
   on("#read", async () => {
     const g = await sign("read", { request: r.id });

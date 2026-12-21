@@ -53,7 +53,7 @@ export function initAsk(ctx) {
     const had = a && (a.line > 0 || a.firstLineAt || a.loans > 0);
     return [
       a ? (next ? `What does ${label} need to reach ${next}?` : `What is ${label}'s MIRAI Score made of?`) : "How do I create an agent?",
-      a && had ? `How do I borrow on ${label}'s line?` : "How do I open my first line?",
+      a && had ? `How do I borrow on ${label}'s line?` : "How do I open a line?",
       "What is in the pool right now?",
     ];
   }

@@ -48,7 +48,7 @@ export async function multicall(calls, chunk = 400) {
   return out;
 }
 
-// logs in chunks; returns parsed [{ name, args, blockNumber, tx, logIndex }]
+// logs in chunks; returns parsed [{ name, args, blockNumber, tx, logIndex, address }]. address: one, or a list
 export async function getLogs({ address, iface, from, to }) {
   const c = config();
   const out = [];
@@ -58,7 +58,7 @@ export async function getLogs({ address, iface, from, to }) {
     for (const l of logs) {
       let ev = null;
       try { ev = iface.parseLog(l); } catch {}
-      if (ev) out.push({ name: ev.name, args: ev.args, blockNumber: l.blockNumber, tx: l.transactionHash, logIndex: l.index ?? l.logIndex });
+      if (ev) out.push({ name: ev.name, args: ev.args, blockNumber: l.blockNumber, tx: l.transactionHash, logIndex: l.index ?? l.logIndex, address: l.address });
     }
   }
   return out;

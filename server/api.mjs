@@ -4,14 +4,18 @@ import { join } from "node:path";
 import { isAddress, getAddress } from "ethers";
 import { config } from "./config.mjs";
 import { blockNumber } from "./chain.mjs";
-import { initRegistry, registryStats, directory, agentInfo, ownedBy } from "./registry.mjs";
+import { initRegistry, registryStats, directory, agentInfo, ownedBy, readNew } from "./registry.mjs";
 import { initStocks, stocks } from "./stocks.mjs";
 import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds } from "./pool.mjs";
 import { handleInvite, initInvite } from "./invite.mjs";
 import { initKeeper, keeperStatus } from "./keeper.mjs";
 import { initOracleKeeper, oracleStatus } from "./oracle-keeper.mjs";
 import { initBuybackKeeper, buybackStats } from "./buyback-keeper.mjs";
+import { feesFlow } from "./fees-flow.mjs";
+import { initFeeFeed } from "./fee-feed.mjs";
 import { handleSeat } from "./seat.mjs";
+import { handleSeat2, handleStock3, handleDraw } from "./vaults3.mjs";
+import { initVaultKeeper, vaultKeeperStatus } from "./vault-keeper.mjs";
 import { initRecords, handleRecords, scoreOf } from "./records.mjs";
 import { handleV2 } from "./v2config.mjs";
 import { initNames, handleNames } from "./names.mjs";
@@ -19,6 +23,7 @@ import { initDrip, handleDrip } from "./drip/index.mjs";
 import { initX402, handleX402 } from "./x402/index.mjs";
 import { initWork, handleWork } from "./work/index.mjs";
 import { initCompute, handleCompute } from "./compute/index.mjs";
+import { initScoreAttest, handleScoreAttest } from "./score-attest.mjs";
 
 // Lists and pages show the MIRAI Score (the public, recomputable one at /api/score); the lens contract's own number
 // stays beside it as onchainScore. Sorting by "score" follows the MIRAI Score.
@@ -48,13 +53,16 @@ export async function initApi({ dataDir, root }) {
   await initPool(dataDir);
   await initInvite(dataDir);
   await initKeeper();
+  initVaultKeeper();
   initOracleKeeper().catch((e) => console.warn("[oracle]", e.message));
   initBuybackKeeper().catch((e) => console.warn("[buyback]", e.message));
+  initFeeFeed();
   await initRecords(dataDir);
   await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
   await initWork(dataDir);   // the work board (M7)
   await initCompute(dataDir); // prepaid GPU hours: open price board + the ComputeDesk contract
+  await initScoreAttest(dataDir); // the MIRAI Score on the ERC-8004 Reputation Registry (off without its key)
   await initNames(dataDir, { ownerOf: (id) => agentInfo(id)?.owner || "" });  // wallet profiles and agent pictures (one free signature)
   // Ask Mirai for the app (server/ask.mjs builds on the bot's private modules, so the public repo runs without it)
   ASK = await import("./ask.mjs").catch(() => null);
@@ -100,7 +108,12 @@ export async function handleApi(req, res, url) {
       return true;
     }
     if (p === "/api/seat") { await handleSeat(req, res, url, send); return true; }
+    if (p === "/api/seat2") { await handleSeat2(req, res, url, send); return true; }
+    if (p === "/api/stock3") { await handleStock3(req, res, url, send); return true; }
+    if (p === "/api/draw") { await handleDraw(req, res, url, send); return true; }
+    if (p === "/api/vaults/keeper") { send(res, 200, vaultKeeperStatus); return true; }
     if (p === "/api/seat/oracle") { send(res, 200, oracleStatus); return true; }
+    if (p === "/api/fees") { try { send(res, 200, await feesFlow()); } catch (e) { send(res, 502, { error: "chain read failed" }); } return true; }
     if (p === "/api/buyback") { try { send(res, 200, await buybackStats()); } catch (e) { send(res, 502, { error: "chain read failed" }); } return true; }
     if (p === "/api/status") { send(res, 200, { chainId: c.chainId, chainName: c.chainName, local: c.local, block: await block(), deployed: c.deployed, registry: registryStats().count, keeper: { on: keeperStatus.enabled, lowGas: keeperStatus.lowGas } }); return true; }
     if (p === "/api/stats") {
@@ -136,11 +149,13 @@ export async function handleApi(req, res, url) {
       return true;
     }
     if (p === "/api/registry") { send(res, 200, registryStats()); return true; }
-    if (p === "/api/stocks") { send(res, 200, { ...stocks(), vault: c.contracts.stockVault || "", live: Boolean(c.contracts.stockVault) }); return true; }
+    if (p === "/api/stocks") { send(res, 200, { ...stocks(), vault: c.contracts.stockVault3 || c.contracts.stockVault || "", live: Boolean(c.contracts.stockVault3 || c.contracts.stockVault) }); return true; }
     if (p === "/api/owned") {
       const a = q.get("addr") || "";
       if (!isAddress(a)) { send(res, 400, { error: "addr" }); return true; }
       const addr = getAddress(a);
+      const fresh = (q.get("new") || "").split(",").filter((x) => /^\d{1,9}$/.test(x)).map(Number);
+      if (fresh.length) await readNew(fresh);
       const reg = ownedBy(addr).map((x) => agentView(x.id));
       const extra = knownAgentIds().filter((id) => !reg.some((r) => r.id === id) && (agentInfo(id)?.owner || "").toLowerCase() === addr.toLowerCase()).map(agentView);
       send(res, 200, { addr, items: [...reg, ...extra].map((a) => (a.inPool ? withMirai(a) : a)) });
@@ -159,6 +174,7 @@ export async function handleApi(req, res, url) {
     if (await handleDrip(req, res, url, send)) return true;
     if (await handleWork(req, res, url, send)) return true;
     if (await handleCompute(req, res, url, send)) return true;
+    if (await handleScoreAttest(req, res, url, send)) return true;
     if (await handleNames(req, res, url, send)) return true;
     if (ASK && (await ASK.handleAsk(req, res, url, send))) return true;
     send(res, 404, { error: "not found" });

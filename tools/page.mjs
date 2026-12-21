@@ -2,7 +2,8 @@
 // node tools/page.mjs  → writes public/<name>.html for every source page.
 // Front-matter: title, desc, css, js, body (body class), bare (no site.css; site.js only with sitejs: 1),
 // chrome (the shared header + footer; on by default unless bare), studio (concept A pages: the home frame with the
-// studio panel; implies bare + chrome + site.js), frame (the clearing frame to preload, e.g. 001).
+// studio panel; implies bare + chrome + site.js), frame (the clearing frame to preload, e.g. 001), noindex (keep it
+// out of search engines).
 // The shared header and footer come from public/js/chrome-markup.js and are written into the page, so they are on
 // the first paint and persist through cross-page view transitions. A page may place them with <!--header--> and
 // <!--footer--> markers; otherwise the header opens <body> and the footer closes it.
@@ -42,7 +43,8 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
-  <meta name="description" content="${desc}">
+  <meta name="description" content="${desc}">${meta.noindex ? `
+  <meta name="robots" content="noindex, nofollow">` : ""}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MIRAI">
   <meta property="og:title" content="${title}">
@@ -56,16 +58,17 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   <meta name="twitter:image" content="https://miraifi.family/img/og.jpg?v=5">
   <meta name="theme-color" content="#0b0b0c">
   <script>document.documentElement.dataset.theme="dark"</script>
-  <link rel="icon" href="/favicon.ico?v=3" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=3">
-  <link rel="apple-touch-icon" href="/img/fav-180.png?v=3">
+  <link rel="icon" href="/favicon.ico?v=5" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/fav-32.png?v=5">
+  <link rel="apple-touch-icon" href="/img/fav-180.png?v=5">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/chakra-petch-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/js/vt-safe.js"></script>${studioHead}
   ${bare ? "" : '<link rel="stylesheet" href="/css/site.css">'}
   ${chrome ? '<link rel="stylesheet" href="/css/chrome.css">' : ""}
-  ${css}
+  ${css}${meta.telegram ? `
+  <script src="/js/tg-boot.js"></script>` : ""}
   <script src="/config.js"></script>
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/jsm/"}}</script>
   ${siteJs ? '<script type="module" src="/js/site.js"></script>' : ""}

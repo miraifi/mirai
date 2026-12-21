@@ -1,14 +1,18 @@
 // GPU providers behind MIRAI Compute sessions. One small interface, so the provider can be swapped without touching
 // the session service:
 //
-//   launch({ gpu, name, sshKey, stopAt, idem }) → { id, costPerHour, gpuType }     rent one machine with that GPU
+//   launch({ gpu, name, sshKey, stopAt, idem, avoid }) → { id, costPerHour, gpuType, key }     rent one machine with that GPU;
+//                 `avoid` lists the keys of offers that already gave a bad machine
 //   get(id)       → { status: "starting" | "running" | "ended" | "gone", ssh: { host, port, user, command } | null, costPerHour, startedAt }
+//   check(id, gpu) → { ok, why } once the machine's GPU has done a short job (gpucheck.mjs), null while it has not
 //   terminate(id) → true once the machine is released (also true when it is already gone)
 //   balance()     → USD left on the provider account, or null when the provider does not say
 //
-// COMPUTE_PROVIDER picks one: "runpod" (needs COMPUTE_PROVIDER_KEY_FILE, a file holding the API key; never in the
-// repo or the browser) or "mock" (local test chain only: no machine, no cost).
+// COMPUTE_PROVIDER picks one or more: "runpod" (needs COMPUTE_PROVIDER_KEY_FILE, a file holding the API key; never in
+// the repo or the browser), or "mock" (local test chain only: no machine, no cost). Several names with commas between
+// them work as one: each launch takes the cheapest machine on offer across them, and moves on when one has none.
 import { readFileSync } from "node:fs";
+import { CHECK_PY, readCheck } from "./gpucheck.mjs";
 
 export class ProviderError extends Error {
   constructor(message, { retry = false, capacity = false, funds = false, price = false, status = 0 } = {}) { super(message); this.retry = retry; this.capacity = capacity; this.funds = funds; this.price = price; this.status = status; }
@@ -22,7 +26,7 @@ const RUNPOD_GPUS = {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, base = "https://api.runpod.io/v2", fetchFn = fetch } = {}) {
+export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, minCuda = "", base = "https://api.runpod.io/v2", fetchFn = fetch } = {}) {
   if (!apiKey) throw new Error("runpod: no API key");
   async function call(method, path, body, headers = {}) {
     for (let attempt = 0; ; attempt++) {
@@ -70,21 +74,23 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, base = "https
       for (const id of types) for (const tier of tiers) {
         const g = list?.find((x) => x.id === id), k = tier.toLowerCase();
         if (list && !(g && g[k] && Number(g.price?.[k]) > 0)) continue;       // not sold on this tier
-        out.push({ type: id, cloud: tier, price: g ? Number(g.price[k]) : 0 });
+        out.push({ type: id, cloud: tier, price: g ? Number(g.price[k]) : 0, key: `${id}|${tier}` });
       }
       return out.sort((a, b) => a.price - b.price);
     },
-    async launch({ gpu, name, sshKey, stopAt, idem, maxCost = 0 }) {
+    async launch({ gpu, name, sshKey, stopAt, idem, maxCost = 0, avoid = [] }) {
       if (!RUNPOD_GPUS[gpu]) throw new ProviderError("this GPU model is not offered by the provider");
       const all = await this.offers(gpu);
-      const tries = maxCost > 0 ? all.filter((o) => o.price <= maxCost) : all;
+      const fits = maxCost > 0 ? all.filter((o) => o.price <= maxCost) : all;
+      // a type and tier that gave a bad machine goes last, not out: the next machine of that kind is usually a good one
+      const tries = [...fits.filter((o) => !avoid.includes(o.key)), ...fits.filter((o) => avoid.includes(o.key))];
       if (all.length && !tries.length) throw new ProviderError(`every ${gpu} machine costs more than the limit right now`, { price: true });
       let last;
       for (let i = 0; i < tries.length; i++) {
         const o = tries[i];
         const body = {
           name, image, cloud: o.cloud, disk, startSsh: true, ports: ["22/tcp", "8888/http"],
-          gpu: { id: o.type, count: 1 },
+          gpu: { id: o.type, count: 1, ...(minCuda ? { minCudaVersion: minCuda } : {}) },   // the image needs a driver at least this new
           // the user's own key: the provider starts sshd with the key in PUBLIC_KEY when the request sets one
           env: { PUBLIC_KEY: sshKey, SSH_PUBLIC_KEY: sshKey },
           ...(stopAt ? { stopAt: new Date(stopAt).toISOString() } : {}),
@@ -92,7 +98,7 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, base = "https
         try {
           const p = await call("POST", "/pods", body, idem ? { "idempotency-key": `${idem}-${o.type}-${o.cloud}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 128) } : {});
           if (!p?.id) throw new ProviderError("the provider returned no machine id");
-          return { id: p.id, costPerHour: Number(p.cost) || o.price, gpuType: o.type, cloud: o.cloud };
+          return { id: p.id, costPerHour: Number(p.cost) || o.price, gpuType: o.type, cloud: o.cloud, key: o.key };
         } catch (e) {
           last = e;
           if (e.funds || !(e.capacity || e.status === 403)) throw e;   // no capacity for this offer: try the next one
@@ -103,6 +109,14 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, base = "https
     async get(id) {
       try { return view(await call("GET", `/pods/${encodeURIComponent(id)}`)); }
       catch (e) { if (e.status === 404) return { status: "gone", ssh: null, costPerHour: 0, startedAt: 0, raw: "404" }; throw e; }
+    },
+    // runs the GPU job inside the machine through the provider; needs no SSH key
+    async check(id, gpu) {
+      let r;
+      try { r = await call("POST", `/pods/${encodeURIComponent(id)}/exec`, { command: ["python3", "-c", CHECK_PY], timeoutSeconds: 25 }); }
+      catch { return null; }                                               // the container is still coming up: asked again
+      if (r?.timedOut) return null;
+      return readCheck(r?.stdout, gpu) || { ok: false, name: "", why: String(r?.stderr || "").trim().split("\n").pop().slice(0, 160) || "the GPU job failed" };
     },
     async terminate(id) {
       try { await call("DELETE", `/pods/${encodeURIComponent(id)}`); return true; }
@@ -115,7 +129,7 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, base = "https
 }
 
 // ── mock: a pretend machine for the local test chain. It is "starting" for a moment, then "running".
-export function mock({ startMs = 3000, costPerHour = 0 } = {}) {
+export function mock({ startMs = 3000, costPerHour = 0, bad = 0 } = {}) {   // bad: this many machines fail the GPU test first
   const pods = new Map();
   let n = 0;
   return {
@@ -123,8 +137,8 @@ export function mock({ startMs = 3000, costPerHour = 0 } = {}) {
     async launch({ gpu, stopAt }) {
       if (process.env.COMPUTE_MOCK_FAIL === gpu) throw new ProviderError(`no ${gpu} machine is free at the provider right now`, { capacity: true, status: 400 });
       const id = `mock-${++n}-${Date.now().toString(36)}`;
-      pods.set(id, { gpu, createdAt: Date.now(), stopAt: stopAt || 0, gone: false });
-      return { id, costPerHour, gpuType: `mock ${gpu}` };
+      pods.set(id, { gpu, createdAt: Date.now(), stopAt: stopAt || 0, gone: false, bad: n <= bad });
+      return { id, costPerHour, gpuType: `mock ${gpu}`, key: `mock-${n}` };
     },
     async get(id) {
       const p = pods.get(id);
@@ -133,23 +147,78 @@ export function mock({ startMs = 3000, costPerHour = 0 } = {}) {
       const up = Date.now() - p.createdAt >= startMs;
       return { status: up ? "running" : "starting", ssh: up ? { host: "127.0.0.1", port: 2222, user: "root", command: "ssh root@127.0.0.1 -p 2222", kind: "direct" } : null, costPerHour, startedAt: up ? p.createdAt + startMs : 0, raw: up ? "RUNNING" : "STARTING" };
     },
+    async check(id) { const p = pods.get(id); return !p || p.gone ? null : p.bad ? { ok: false, name: "", why: "the GPU did not compute" } : { ok: true, name: p.gpu, why: "" }; },
     async terminate(id) { const p = pods.get(id); if (p) p.gone = true; return true; },
     async balance() { return 1000; },
   };
+}
+
+// ── several providers as one. A launch asks every provider for offers, tries them cheapest first (skipping a provider
+// whose account is under the minimum balance), and moves to the next when one has no machine. Machine ids carry the
+// provider's name ("name:123"); an id without a known prefix belongs to the first provider (sessions opened before).
+export function multi(list, { minBalance = 5 } = {}) {
+  const by = new Map(list.map((p) => [p.name, p]));
+  const split = (id) => { const s = String(id), i = s.indexOf(":"); const p = i > 0 ? by.get(s.slice(0, i)) : null; return p ? [p, s.slice(i + 1)] : [list[0], s]; };
+  const bal = new Map();                                    // name → { v, at }, read at most once a minute
+  const balanceOf = async (p) => { const c = bal.get(p.name); if (c && Date.now() - c.at < 60_000) return c.v; const v = await p.balance().catch(() => null); bal.set(p.name, { v, at: Date.now() }); return v; };
+  return {
+    name: list.map((p) => p.name).join("+"),
+    gpus: [...new Set(list.flatMap((p) => p.gpus))],
+    providers: list,
+    async offers(gpu) {
+      const all = await Promise.all(list.filter((p) => p.gpus.includes(gpu) && p.offers).map(async (p) => (await p.offers(gpu).catch(() => [])).map((o) => ({ ...o, provider: p.name }))));
+      return all.flat().sort((a, b) => a.price - b.price);
+    },
+    async launch(o) {
+      const able = [];
+      for (const p of list.filter((x) => x.gpus.includes(o.gpu))) { const b = await balanceOf(p); if (b == null || b >= minBalance) able.push(p); }
+      if (!able.length) throw new ProviderError("no provider can rent a machine right now", { funds: true });
+      // cheapest provider first, by its cheapest offer under the limit; a provider that lists no prices goes last
+      // or only offers that already gave a bad machine
+      const avoidOf = (p) => (o.avoid || []).filter((k) => k.startsWith(p.name + ":")).map((k) => k.slice(p.name.length + 1));
+      const best = await Promise.all(able.map(async (p) => { const offs = p.offers ? await p.offers(o.gpu).catch(() => []) : [], no = avoidOf(p); const ok = offs.filter((x) => !(o.maxCost > 0) || x.price <= o.maxCost), fresh = ok.find((x) => !no.includes(x.key)); return { p, price: fresh ? fresh.price : offs.length && !ok.length ? Infinity : 1e9 }; }));
+      best.sort((a, b) => a.price - b.price);
+      let last;
+      for (const { p, price } of best) {
+        if (price === Infinity) { last = new ProviderError(`every ${o.gpu} machine at ${p.name} costs more than the limit`, { price: true }); continue; }
+        try { const m = await p.launch({ ...o, avoid: avoidOf(p) }); return { ...m, id: `${p.name}:${m.id}`, key: `${p.name}:${m.key || ""}`, provider: p.name }; }
+        catch (e) { last = e; if (!(e.capacity || e.price || e.funds || e.status === 403)) throw e; }
+      }
+      throw last || new ProviderError(`no ${o.gpu} machine is free at any provider right now`, { capacity: true });
+    },
+    async get(id) { const [p, x] = split(id); return p.get(x); },
+    async check(id, gpu) { const [p, x] = split(id); return p.check ? p.check(x, gpu) : { ok: true, name: "", why: "" }; },
+    async terminate(id) { const [p, x] = split(id); return p.terminate(x); },
+    async balance() { const v = (await Promise.all(list.map(balanceOf))).filter((x) => x != null); return v.length ? Math.max(...v) : null; },
+  };
+}
+
+function keyFrom(file, name) {
+  if (!file) { console.warn(`[compute] ${name} needs its key file`); return ""; }
+  try { const t = readFileSync(file, "utf8").trim(); const k = t.startsWith("{") ? JSON.parse(t).apiKey || "" : t; if (!k) console.warn(`[compute] ${name} key file is empty`); return k; }
+  catch (e) { console.warn(`[compute] ${name} key not readable:`, e.message); return ""; }
 }
 
 // the provider named by the environment, or null (sessions stay off)
 export function providerFromEnv({ local = false } = {}) {
   const which = String(process.env.COMPUTE_PROVIDER || "").toLowerCase();
   if (!which) return null;
-  if (which === "mock") { if (!local) { console.warn("[compute] the mock provider runs on the local test chain only"); return null; } return mock({ startMs: Number(process.env.COMPUTE_MOCK_START_MS || 3000) }); }
+  if (which.includes(",")) {
+    const list = which.split(",").map((w) => w.trim()).filter(Boolean).map((w) => one(w, local)).filter(Boolean);
+    if (!list.length) return null;
+    return list.length === 1 ? list[0] : multi(list, { minBalance: Number(process.env.COMPUTE_MIN_BALANCE) || 5 });
+  }
+  return one(which, local);
+}
+function one(which, local) {
+  if (which === "mock") { if (!local) { console.warn("[compute] the mock provider runs on the local test chain only"); return null; } return mock({ startMs: Number(process.env.COMPUTE_MOCK_START_MS || 3000), bad: Number(process.env.COMPUTE_MOCK_BAD || 0) }); }
   if (which === "runpod") {
     const f = process.env.COMPUTE_PROVIDER_KEY_FILE;
     if (!f) { console.warn("[compute] COMPUTE_PROVIDER=runpod needs COMPUTE_PROVIDER_KEY_FILE"); return null; }
     let apiKey = "";
     try { const t = readFileSync(f, "utf8").trim(); apiKey = t.startsWith("{") ? JSON.parse(t).apiKey || "" : t; } catch (e) { console.warn("[compute] provider key not readable:", e.message); return null; }
     if (!apiKey) { console.warn("[compute] provider key file is empty"); return null; }
-    return runpod({ apiKey, image: process.env.COMPUTE_IMAGE || "runpod/pytorch:3.1.0-cu1320-torch280-ubuntu2404", cloud: ["SECURE", "COMMUNITY"].includes(process.env.COMPUTE_CLOUD) ? process.env.COMPUTE_CLOUD : "AUTO", disk: Number(process.env.COMPUTE_DISK_GB || 40) });
+    return runpod({ apiKey, image: process.env.COMPUTE_IMAGE || "runpod/pytorch:3.1.0-cu1320-torch280-ubuntu2404", cloud: ["SECURE", "COMMUNITY"].includes(process.env.COMPUTE_CLOUD) ? process.env.COMPUTE_CLOUD : "AUTO", disk: Number(process.env.COMPUTE_DISK_GB || 40), minCuda: process.env.COMPUTE_MIN_CUDA || (process.env.COMPUTE_IMAGE ? "" : "12.9") });
   }
   console.warn(`[compute] unknown COMPUTE_PROVIDER "${which}"`);
   return null;

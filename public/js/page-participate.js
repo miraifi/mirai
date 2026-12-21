@@ -72,7 +72,7 @@ document.addEventListener("click", async (e) => {
 
 /* ---------- seat vault ---------- */
 const SYM = () => "$" + (S.tokenSymbol || "MIRAI");
-const seatOn = () => Boolean(S.contracts?.seatVault && S.ca);
+const seatOn = () => Boolean((S.contracts?.seatVault2 || S.contracts?.seatVault) && S.ca);
 const fmtTok = (v, d) => (Number(v) / 10 ** d).toLocaleString("en-US", { maximumFractionDigits: 0 });
 const when = (t) => new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 async function seat() {
@@ -84,7 +84,8 @@ async function seat() {
     const i = await c.seatInfo(/^\d+$/.test(id) ? id : null, owner);
     const d = i.decimals, now = Date.now() / 1000;
     if (/^0x0+$/.test(i.token)) { $("#seatTag").textContent = "not open yet"; $("#seatNote").textContent = `The seat vault is deployed; ${SYM()} is not connected to it yet.`; return; }
-    const stale = !i.price || now - i.price.at > i.maxAge;
+    const stale = !i.price || (i.checks ? !i.price.live : now - i.price.at > i.maxAge);
+    const pxUsd = i.price ? i.price.usd ?? Number(i.price.px) / 1e6 : 0;
     const cover = !i.price || i.price.vol || stale ? i.cover.stress : i.cover.base;
     const free = c.fromUsd6(i.free), minLine = c.fromUsd6(i.minLine);
     $("#seatTag").textContent = free >= minLine ? "open" : "waiting for capacity";
@@ -92,7 +93,7 @@ async function seat() {
       ? `Live on Robinhood Chain. The vault can back ${fmt.usd(free, 0)} of new lines right now. Its USDG is staked in the pool as sponsor ${i.sponsorId}, so the vault contract itself holds none.`
       : `Live on Robinhood Chain. Its USDG is staked in the pool as sponsor ${i.sponsorId} (the vault contract itself holds none) and backs ${fmt.usd(c.fromUsd6(i.linesOut), 0)} of open seat lines. ${fmt.usd(free, 0)} is free, under the $${minLine} smallest line, so new lines open as more USDG is added.`;
     const rows = [
-      ["Price the vault uses", i.price ? `$${(Number(i.price.px) / 1e6).toFixed(6)} per ${SYM()}${i.price.vol ? " · moving" : ""}${stale ? " · old" : ""}` : "no price yet", !i.price],
+      ["Price the vault uses", i.price ? `$${pxUsd.toFixed(7)} per ${SYM()}${i.checks ? (stale ? " · lending waits for a steady price" : " · the lowest of now, the last hour and the last 7 days") : `${i.price.vol ? " · moving" : ""}${stale ? " · old" : ""}`}` : "no price yet", !i.price],
       ["Cover asked", `${cover / 10000}x the line`],
       ["USDG behind seat lines", fmt.usd(c.fromUsd6(i.backing), 2) + " · staked in the pool"],
       ["Seat lines out now", fmt.usd(c.fromUsd6(i.linesOut), 0)],
@@ -102,6 +103,8 @@ async function seat() {
     if (i.book) {
       if (i.book.open) {
         rows.push(["This agent's stake", `${fmtTok(i.book.staked, d)} ${SYM()}`], ["Line it supports", fmt.usd(c.fromUsd6(i.supported), 0) + ` · tier ${i.book.tier}`]);
+        if (i.checks) rows.push(["Free to borrow now", i.book.available > 0n ? fmt.usd(c.fromUsd6(i.book.available), 2) : `$0 · ${i.book.why}`]);
+        if (i.book.calledAt) rows.push(["Stake is low", `Add ${SYM()} or repay before ${when(i.book.calledAt + i.callDelay)}. After that part of the stake is sold to repay the loan.`]);
         if (i.book.fees > 0n) rows.push(["Fees to claim", fmt.usd(c.fromUsd6(i.book.fees))]);
         if (i.book.pending > 0n) rows.push(["Release asked", `${fmtTok(i.book.pending, d)} ${SYM()} · ${i.book.releaseAt <= now ? "ready now" : "from " + when(i.book.releaseAt)}`]);
       } else rows.push(["This agent", "no seat line yet"]);
@@ -126,11 +129,16 @@ async function seatAct(b, act) {
       if (!(Number(amt) > 0)) return toast(`Enter how much ${SYM()} to stake`);
       if (i.book?.open) await c.seatStake(id, amt, d);
       else {
+        if (i.mayOpenAt && now < i.mayOpenAt) return toast(`This wallet can open its next seat line from ${when(i.mayOpenAt)}`);
         if (i.lastOpen && now < i.lastOpen + i.cooldown) return toast(`One new seat line per wallet every 7 days. Next from ${when(i.lastOpen + i.cooldown)}`);
+        if (i.checks && !i.price?.live) return toast(`New lines wait for a steady ${SYM()} price. Try again later.`);
         const { value, cover } = await c.seatValue(amt, d);
         let line = [(value * 10000n) / BigInt(cover), i.line1 || 50_000_000n, i.free].reduce((x, y) => (y < x ? y : x));
-        line = (line / 1_000_000n) * 1_000_000n;
+        const unit = i.lineStep || 1_000_000n;
+        line = (line / unit) * unit;
+        if (i.weekOpen != null && line > i.weekOpen) line = (i.weekOpen / unit) * unit;
         if (line < i.minLine) {
+          if (i.weekOpen != null && i.weekOpen < i.minLine) return toast("The vault has opened its limit of new lines for this week. Try again next week.");
           if (i.free < i.minLine) return toast(`The vault has ${fmt.usd(c.fromUsd6(i.free), 0)} free right now; new lines open as it is funded`);
           return toast(`That stake is worth ${fmt.usd(c.fromUsd6(value))}; a $${c.fromUsd6(i.minLine)} line needs ${fmt.usd(c.fromUsd6(i.minLine) * cover / 10000)} at ${cover / 10000}x cover`);
         }

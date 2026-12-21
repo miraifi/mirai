@@ -81,7 +81,7 @@ function view(ctx, s) {
     ${termsForm("ls")}
     <p class="go-why" id="lsWhy" hidden></p>
     <div class="input-row"><button class="btn primary" type="button" data-ls="list">Review the steps</button></div>
-    <p class="hint">The agent moves into AgentLease's escrow until you delist it, or end a lease early yourself. Meanwhile nobody can borrow on its line except a renter, through the lease and within its deposit. It needs no open loan, no default, and no declared wallet after the move (the registry clears it).</p>` : `<p class="note">No agent of yours to list.</p>`}</div>`;
+    <p class="hint">The agent moves into AgentLease's escrow until you delist it, or end a lease early yourself. Meanwhile nobody can borrow on its line except a renter, through the lease and within its deposit.${g.lineVaults().length ? " A $MIRAI or stock line belongs to you, not to the agent: it lends nothing while the agent is in escrow." : ""} It needs no open loan, no default, and no declared wallet after the move (the registry clears it).</p>` : `<p class="note">No agent of yours to list.</p>`}</div>`;
 
   const mine = s.mineListed.length ? s.mineListed.map((x) => {
     const l = x.lease;

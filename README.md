@@ -24,10 +24,18 @@ block in the city. Reviews can be bought. Repayments can't.
 | MiraiLens | `0xA06d5e45fCff119e858Ef26C59181a0cefE45c8D` |
 | InviteBond | `0x4C4B9E603546269Af1FB8F3Cf204739A0F1Bce1A` |
 | TreasurySponsor | `0xcc02888C01198dCB93f020646DD2d3Ef1a7752c0` |
-| StockVault | `0xdF2492e22898643cf4Fc6299033Ede904F2D3378` |
-| SeatVault | `0xBC27dE7eBff0D912049c98725a7d5169b1d2080e` |
+| SeatVault2 ($MIRAI lines) | `0xec73B5A132f5A17d9cB393777a52ab910299ae5c` |
+| StockVault3 (stock token lines) | `0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15` |
+| EthosLane | `0x7A4cbA53638966e19E3a98b5456505df4f9A138C` |
+| ComputeDesk (prepaid GPU hours) | `0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a` |
+| TimelockController (48 hours) | `0x9D4823e2Eaf105a3E361f2E1Ae5EB91DA14379cD` |
+| MiraiGuard | `0x3bB1F8369e30378a9fE860115fecDC5f1DB2dDDA` |
 
-Deployed at block 114,065,398. Source verified on [Sourcify](https://repo.sourcify.dev/4663/0x59225f52d334E0C86ef6301e25CccF3cA56dD5E1)
+Earlier vaults, still on chain and closed to new lines: StockVault `0xdF2492e22898643cf4Fc6299033Ede904F2D3378`,
+StockVault2 `0x4bce4206A844Ba477cD9d3a4c045b13e9cb43B49`, SeatVault `0xBC27dE7eBff0D912049c98725a7d5169b1d2080e`. The
+full list is at [miraifi.family/protocol](https://miraifi.family/protocol#addresses).
+
+The pool was deployed at block 114,065,398. Source verified on [Sourcify](https://repo.sourcify.dev/4663/0x59225f52d334E0C86ef6301e25CccF3cA56dD5E1)
 (exact match). USDG: `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`. ERC-8004 identity registry:
 `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`.
 
@@ -35,8 +43,9 @@ The contracts are experimental and have had no third-party audit. Read them befo
 
 ## MIRAI Score
 
-A score from 0 to 1000 and a floor in the block city (lot, footing, frame, tower, skyline). A point is earned only by
-money **someone else** left at risk on the agent, for real time, repaid on time. It is a pure function of public data:
+A score from 0 to 1000 and a floor in the block city (lot, footing, frame, tower, skyline). Points are earned by money
+**someone else** left at risk on the agent, for real time, repaid on time, and by x402 income from outside payers. Loans
+on the agent's own stock tokens add a few points, 50 at most, and never count toward a floor. It is a pure function of public data:
 [`server/score.mjs`](server/score.mjs), weights at [`/api/score/weights`](https://miraifi.family/api/score/weights),
 inputs at [`/api/snapshot`](https://miraifi.family/api/snapshot). Tests: `node --test server/score.test.mjs`.
 

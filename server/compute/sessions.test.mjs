@@ -2,19 +2,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runpod, mock, ProviderError } from "./providers.mjs";
-import { usedWadOf, sshKeyOk, openMessage } from "./sessions.mjs";
+import { usedWadOf, sshKeyOk, openMessage, launchStep, awayStep } from "./sessions.mjs";
+import { readCheck, CHECK_PY } from "./gpucheck.mjs";
 
 const WAD = 10n ** 18n;
 const res = (status, body, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, text: async () => (body == null ? "" : JSON.stringify(body)) });
 
-test("minutes are rounded up, whole hours are exact, never above the escrow", () => {
+test("by the minute: minutes are rounded up, whole hours are exact, never above the escrow", () => {
   const r = (ms, hours = 2n * WAD) => ({ runAt: 1_000_000, endAt: 1_000_000 + ms, hoursWad: hours.toString() });
-  assert.equal(usedWadOf({ hoursWad: WAD.toString() }), 0n);                  // never ran
+  const m = (x) => usedWadOf(x, Date.now(), "minute");
+  assert.equal(m({ hoursWad: WAD.toString() }), 0n);                          // never ran
+  assert.equal(m(r(0)), 0n);
+  assert.equal(m(r(1)), WAD / 60n);                                           // any running time counts as a minute
+  assert.equal(m(r(60_000)), WAD / 60n);
+  assert.equal(m(r(60_001)), 2n * (WAD / 60n));
+  assert.equal(m(r(3600_000)), WAD);
+  assert.equal(m(r(3 * 3600_000)), 2n * WAD);                                 // capped at the escrow
+  assert.equal(m(r(40 * 60_000, WAD / 2n)), WAD / 2n);
+});
+
+test("by the second (the default): seconds are rounded up, whole hours are exact, never above the escrow", () => {
+  const r = (ms, hours = 2n * WAD) => ({ runAt: 1_000_000, endAt: 1_000_000 + ms, hoursWad: hours.toString() });
+  const sec = (n) => (BigInt(n) * WAD + 3599n) / 3600n;
+  assert.equal(usedWadOf({ hoursWad: WAD.toString() }), 0n);
   assert.equal(usedWadOf(r(0)), 0n);
-  assert.equal(usedWadOf(r(1)), WAD / 60n);                                   // any running time counts as a minute
-  assert.equal(usedWadOf(r(60_000)), WAD / 60n);
-  assert.equal(usedWadOf(r(60_001)), 2n * (WAD / 60n));
-  assert.equal(usedWadOf(r(3600_000)), WAD);
+  assert.equal(usedWadOf(r(1)), sec(1));                                      // any running time counts as a second
+  assert.equal(usedWadOf(r(1000)), sec(1));
+  assert.equal(usedWadOf(r(1001)), sec(2));
+  assert.equal(usedWadOf(r(90_500)), sec(91));                                // 1 min 30.5 s → 91 seconds, not 2 minutes
+  assert.ok(usedWadOf(r(90_500)) < usedWadOf(r(90_500), Date.now(), "minute"));
+  assert.equal(usedWadOf(r(60_000)), sec(60));                                // a minute is 60 seconds
+  assert.equal(usedWadOf(r(3600_000)), WAD);                                  // a whole hour is exactly one hour token
+  assert.equal(usedWadOf(r(7200_000)), 2n * WAD);
   assert.equal(usedWadOf(r(3 * 3600_000)), 2n * WAD);                         // capped at the escrow
   assert.equal(usedWadOf(r(40 * 60_000, WAD / 2n)), WAD / 2n);
 });
@@ -48,7 +67,7 @@ test("runpod: launch tries the cheapest offer first, sends the user's key, moves
   const p = runpod({ apiKey: "k", image: "img", fetchFn });
   assert.deepEqual((await p.offers("h100")).map((o) => `${o.type.slice(-4)} ${o.cloud} ${o.price}`), ["PCIe COMMUNITY 1.99", "HBM3 COMMUNITY 2.69", "PCIe SECURE 2.89", " NVL SECURE 3.19", "HBM3 SECURE 4.39"]);
   const m = await p.launch({ gpu: "h100", name: "mirai-1", sshKey: "ssh-ed25519 AAAA", stopAt: 1_800_000_000_000, idem: "x" });
-  assert.deepEqual(m, { id: "pod1", costPerHour: 2.69, gpuType: "NVIDIA H100 80GB HBM3", cloud: "COMMUNITY" });
+  assert.deepEqual(m, { id: "pod1", costPerHour: 2.69, gpuType: "NVIDIA H100 80GB HBM3", cloud: "COMMUNITY", key: "NVIDIA H100 80GB HBM3|COMMUNITY" });
   assert.equal(calls[0].url, "https://api.runpod.io/v2/pods");
   assert.equal(calls[0].headers.authorization, "Bearer k");
   assert.equal(calls[0].body.gpu.id, "NVIDIA H100 PCIe");
@@ -127,4 +146,60 @@ test("runpod: a machine with only the provider's SSH proxy is still starting, si
   direct = true;
   const b = await p.get("p");
   assert.equal(b.status, "running"); assert.equal(b.ssh.command, "ssh root@1.2.3.4 -p 40022"); assert.equal(b.ssh.kind, "direct");
+});
+
+test("the GPU test: right answer from the right model only", () => {
+  assert.deepEqual(readCheck("noise\nGPU-CHECK ok NVIDIA GeForce RTX 4090\n", "rtx4090"), { ok: true, name: "NVIDIA GeForce RTX 4090", why: "" });
+  assert.equal(readCheck("GPU-CHECK ok NVIDIA A100-SXM4-80GB", "a100").ok, true);
+  assert.equal(readCheck("GPU-CHECK ok NVIDIA GeForce RTX 3090", "rtx4090").ok, false);
+  assert.equal(readCheck("RuntimeError: CUDA unknown error\nGPU-CHECK bad\n", "rtx4090").ok, false);
+  assert.equal(readCheck("Setting up ssh", "rtx4090"), null);
+  assert.ok(!/["$`\\]/.test(CHECK_PY), "safe inside a double-quoted shell string");
+});
+
+test("runpod: the GPU test runs inside the machine; a CUDA error fails it, a container still coming up is asked again", async () => {
+  let next, asked;
+  const p = runpod({ apiKey: "k", image: "i", fetchFn: async (url, o) => { asked = { url, body: JSON.parse(o.body) }; return next; } });
+  next = res(200, { stdout: "GPU-CHECK ok NVIDIA GeForce RTX 4090\n", stderr: "", exitCode: 0, timedOut: false });
+  assert.equal((await p.check("p1", "rtx4090")).ok, true);
+  assert.match(asked.url, /\/pods\/p1\/exec$/); assert.equal(asked.body.command[2], CHECK_PY);
+  next = res(200, { stdout: "", stderr: "Traceback\nRuntimeError: CUDA unknown error\n", exitCode: 1, timedOut: false });
+  assert.deepEqual(await p.check("p1", "rtx4090"), { ok: false, name: "", why: "RuntimeError: CUDA unknown error" });
+  next = res(200, { stdout: "", stderr: "", exitCode: null, timedOut: true });
+  assert.equal(await p.check("p1", "rtx4090"), null);
+  next = res(409, { detail: "Pod container is starting, retry shortly" });
+  assert.equal(await p.check("p1", "rtx4090"), null);
+});
+
+test("runpod: an offer that gave a bad machine goes last", async () => {
+  const order = [];
+  const p = runpod({ apiKey: "k", image: "i", minCuda: "12.9", fetchFn: async (url, o) => { if (url.endsWith("/catalog/gpus")) return res(200, CAT); const b = JSON.parse(o.body); order.push(`${b.gpu.id}|${b.cloud}`); assert.equal(b.gpu.minCudaVersion, "12.9"); return res(400, { detail: "no capacity" }); } });
+  await assert.rejects(p.launch({ gpu: "h100", name: "n", sshKey: "s", maxCost: 2.7, avoid: ["NVIDIA H100 PCIe|COMMUNITY"] }));
+  assert.deepEqual(order, ["NVIDIA H100 80GB HBM3|COMMUNITY", "NVIDIA H100 PCIe|COMMUNITY"]);
+});
+
+test("a launch: time starts only after the GPU test; a bad, slow or silent machine is swapped; too late gives the hours back", async () => {
+  const t = { launch: 1000, machine: 400, check: 200 }, ssh = { command: "ssh" };
+  let now = 0, status = "starting", chk = null;
+  const prov = { get: async () => ({ status, ssh, costPerHour: 0.4 }), check: async () => chk };
+  const r = { podId: "p", gpu: "rtx4090", launchAt: 0, machineAt: 0 }, look = () => launchStep(r, prov, t, () => now);
+  assert.equal((await look()).go, "wait");
+  now = 401; assert.equal((await look()).go, "swap", "too slow to start");
+  now = 100; status = "running"; assert.equal((await look()).go, "wait", "up, but the test has not answered");
+  assert.equal(r.upAt, 100);
+  now = 200; chk = { ok: false, why: "CUDA unknown error" }; assert.deepEqual(await look(), { go: "swap", why: "CUDA unknown error" });
+  chk = { ok: true }; assert.deepEqual(await look(), { go: "run", ssh, cost: 0.4 });
+  now = 301; chk = null; assert.equal((await look()).go, "swap", "silent for longer than the limit");
+  status = "ended"; assert.equal((await look()).go, "swap");
+  now = 1001; for (const s of ["ended", "starting", "running"]) { status = s; assert.equal((await look()).go, "stop", s); }
+  chk = { ok: true }; status = "running"; assert.equal((await look()).go, "run", "a good machine is taken even at the last moment");
+});
+
+test("a machine out of reach: a short drop is waited out, a long one ends the session at the moment it dropped", () => {
+  const r = {}, t = { away: 100 };
+  assert.equal(awayStep(r, { unreachable: true }, t, 1000), false); assert.equal(r.awayAt, 1000);
+  assert.equal(awayStep(r, { unreachable: true }, t, 1090), false);
+  assert.equal(awayStep(r, {}, t, 1095), false); assert.equal(r.awayAt, 0);
+  awayStep(r, { unreachable: true }, t, 2000);
+  assert.equal(awayStep(r, { unreachable: true }, t, 2101), true); assert.equal(r.awayAt, 2000);
 });

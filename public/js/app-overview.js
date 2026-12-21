@@ -19,9 +19,8 @@ const NEED = {
   incomePoints: ["usdg", "Income points", "points from outside x402 payers"],
   payers: ["agents", "Outside payers", "outside payers in the last 30 days"],
 };
-const st = { stats: null, statsAt: 0, statsFailed: false, bonds: {}, kind: "", gs: null };
+const st = { stats: null, statsAt: 0, statsFailed: false, kind: "", gs: null };
 try { st.gs = localStorage.getItem("mirai.gs"); } catch {}
-let bondAbi = null;
 
 /** The agent the Overview (and Ask Mirai) is about: the selected one, else the wallet's first borrowing agent. */
 export function focusAgent(ctx) {
@@ -32,18 +31,6 @@ async function stats() {
   if (st.stats && Date.now() - st.statsAt < 15000) return st.stats;
   try { st.stats = await api("/api/stats"); st.statsAt = Date.now(); st.statsFailed = false; } catch { st.statsFailed = true; }
   return st.stats;
-}
-async function hasBond(id) {
-  const c = st.bonds[id];
-  if (c && Date.now() - c.at < 30000) return c.v;
-  let v = null;
-  try {
-    bondAbi ||= fetch("/abi/InviteBond.json").then((r) => r.json());
-    const b = new g.ethers.Contract(S.contracts.inviteBond, await bondAbi, g.reader());
-    v = Boolean(await b.hasBond(id));
-  } catch { bondAbi = null; }
-  st.bonds[id] = { v, at: Date.now() };
-  return v;
 }
 const ethN = (w) => Number(g.ethers.formatEther(w));
 const usdgN = (u) => Number(u) / 1e6;
@@ -70,7 +57,7 @@ function poolCard(s) {
     ["check", t.repaidN, 0, "", t.repaidN === 1 ? "Loan repaid" : "Loans repaid", ""],
     ["borrow", t.lent, 2, "$", "Lent", ""],
     ["repay", t.repaid, 2, "$", "Repaid", ""],
-    ["key", s.treasury?.slots, 0, "", "Treasury first lines open", ""],
+    ["key", s.agents, 0, "", s.agents === 1 ? "Agent with a line" : "Agents with a line", ""],
     ["agents", s.registry?.count, 0, "", `ERC-8004 agents on ${esc(S.chainName || "Robinhood Chain")}`, ""],
   ] : [];
   return `<section class="card" data-rise aria-label="Pool right now">
@@ -80,32 +67,26 @@ function poolCard(s) {
 }
 
 // ── the checklist
-function checklist(ctx, a, bond, s) {
+function checklist(ctx, a) {
   const r = a ? ctx.records[a.id] || {} : {};
   const loans = r.loans || [];
   const open = loans.filter((l) => l.status === "open").sort((x, y) => (y.overdue ? 1 : 0) - (x.overdue ? 1 : 0) || x.dueAt - y.dueAt);
   const hadLine = Boolean(a && (a.line > 0 || a.firstLineAt > 0 || loans.length || a.loans > 0));
   const label = a ? desk.label(a) : "";
-  const usdg = ctx.bal ? usdgN(ctx.bal.usdg) : null;
   const done = {
     agent: Boolean(a),
-    bond: Boolean(a) && (hadLine || bond === true),
     line: Boolean(a) && hadLine,
     borrow: Boolean(a) && (loans.length > 0 || a.loans > 0),
     repay: Boolean(a) && loans.some((l) => l.status === "repaid" && !l.late),
   };
-  const slots = s?.treasury?.slots;
   const p = ctx.params;
   const STEPS = [
     { k: "agent", t: "Create an agent", small: a ? `${esc(label)} · #${a.id}` : "", ask: "How do I create an agent?",
       sd: `An ERC-8004 identity on ${esc(S.chainName)}, owned by your wallet. It takes about a minute, and every step is listed before your wallet signs it.`,
       acts: `<a class="btn btn-p mag" href="#start">${I("start")}Create an agent</a>` },
-    { k: "bond", t: "Lock a 5 USDG bond to open your first line", small: !hadLine && bond === true ? "posted" : "", ask: `How do I lock the 5 USDG bond and open the first line for ${label || "my agent"}?`,
-      sd: `The bond stays yours: you get it back when you close the line. This wallet holds <b>${usdg == null ? "—" : nfmt(usdg, 2)} USDG</b>${usdg != null && usdg < 5 ? ", so swap a little ETH to USDG first." : "."}${slots === 0 ? " Every treasury first line is taken right now. A slot opens when an agent closes its line or the treasury grows, so don't lock a bond yet; Back shows the other ways to a first line." : ""}`,
-      acts: `<a class="btn btn-p mag" href="#start/${a?.id || ""}"${slots === 0 || !S.deployed ? ' aria-disabled="true" tabindex="-1" style="opacity:.4;pointer-events:none"' : ""}>${I("lock")}Lock 5 USDG bond</a>${usdg != null && usdg < 5 ? `<a class="btn" href="#funds">Get USDG</a>` : ""}<a class="btn" href="#back/${a?.id || ""}">Other ways</a>` },
-    { k: "line", t: "Open the first line", small: a?.line > 0 ? U(a.line) : "opened", ask: `What happens when the first line opens for ${label || "my agent"}?`,
-      sd: `The bond is posted. Sign the invite and the pool consent, then the treasury vouches 5 USDG for ${esc(label)}.`,
-      acts: `<a class="btn btn-p mag" href="#start/${a?.id || ""}">${I("key")}Open the line</a>` },
+    { k: "line", t: "Open its line", small: a?.line > 0 ? U(a.line) : "opened", ask: `How do I open a line for ${label || "my agent"}?`,
+      sd: `Lock your $${esc(S.tokenSymbol || "MIRAI")} or your stock tokens behind ${esc(label)} and borrow USDG without selling them. Start reads what this wallet holds and shows what fits.`,
+      acts: `<a class="btn btn-p mag" href="#start/${a?.id || ""}">${I("key")}Open a line</a><a class="btn" href="#back/${a?.id || ""}">Other ways</a>` },
     { k: "borrow", t: "Borrow", small: `${fmt.num(Math.max(loans.length, a?.loans || 0))} loan${Math.max(loans.length, a?.loans || 0) === 1 ? "" : "s"}`, ask: `How does borrowing work for ${label || "my agent"}?`,
       sd: a?.line > 0 ? `Draw USDG on ${esc(label)}'s line in Borrow${p ? `: one loan is ${g.usdg(p.minLoan)} to ${g.usdg(p.maxLoan)}, for ${Number(p.minTerm) / 86400} to ${Number(p.maxTerm) / 86400} days` : ""}. <b>${U(a.available || 0)}</b> is free on the line now. Loans of 7 days or more, repaid on time, count most toward the score.` : `${esc(label)} has no line right now. Open one in Start or Back, then borrow on it.`,
       acts: a?.line > 0 ? `<a class="btn btn-p mag" href="#borrow">${I("borrow")}Borrow</a>` : `<a class="btn btn-p mag" href="#start/${a?.id || ""}">${I("key")}Open a line</a>` },
@@ -117,7 +98,7 @@ function checklist(ctx, a, bond, s) {
   const hidden = st.gs === "hidden" || (st.gs == null && !nowK);
   const next = a ? ctx.records[a.id]?.score?.next?.floor : "";
   return `<section class="card" data-rise id="gs">
-    <div class="card-h"><h2>Get started <small>${n} of 5 done</small></h2><button class="btn btn-q" type="button" id="gsHide" aria-expanded="${!hidden}" aria-controls="gsBody">${hidden ? "Show" : "Hide"}</button></div>
+    <div class="card-h"><h2>Get started <small>${n} of ${STEPS.length} done</small></h2><button class="btn btn-q" type="button" id="gsHide" aria-expanded="${!hidden}" aria-controls="gsBody">${hidden ? "Show" : "Hide"}</button></div>
     <div class="gs-body" id="gsBody"${hidden ? " hidden" : ""}>
       <div class="prog" aria-hidden="true">${STEPS.map((x) => `<i class="${done[x.k] ? "done" : x.k === nowK ? "now" : ""}"><b></b></i>`).join("")}</div>
       <ol class="steps">${STEPS.map((x) => done[x.k]
@@ -125,7 +106,7 @@ function checklist(ctx, a, bond, s) {
         : x.k === nowK
           ? `<li class="step now"><span class="ck"></span><span class="st">${x.t}<span class="sd">${x.sd}</span></span><span class="step-a">${x.acts}<button class="showme" type="button" data-ask="${esc(x.ask)}">${I("play")}Show me</button></span></li>`
           : `<li class="step"><span class="ck"></span><span class="st">${x.t}</span><span class="step-a"><button class="showme" type="button" data-ask="${esc(x.ask)}">${I("play")}Show me</button></span></li>`).join("")}</ol>
-      ${!nowK ? `<div class="gs-done"><span class="ck">${I("check")}</span><span>All five done for ${esc(label)}.${next ? ` Next it builds toward <b class="cap">${esc(next)}</b>.` : ""}</span></div>` : ""}
+      ${!nowK ? `<div class="gs-done"><span class="ck">${I("check")}</span><span>All done for ${esc(label)}.${next ? ` Next it builds toward <b class="cap">${esc(next)}</b>.` : ""}</span></div>` : ""}
       <div class="gs-foot"><span>Every step is listed before your wallet signs it.</span><button class="lnk" type="button" data-ask="${esc(a && next ? `What does ${label} need to reach ${next}?` : "What comes after the first line?")}">What comes after?</button></div>
     </div>
   </section>`;
@@ -199,7 +180,7 @@ function agentCard(ctx, a) {
     </div>
     <div class="ag-more" id="agMore">
       ${open.length ? `<div class="go-loans"><span class="k">Open loans, soonest due first</span>${open.map((l) => desk.loanRow(a, l)).join("")}${open.some((l) => l.overdue) ? desk.GRACE_NOTE : ""}</div>` : ""}
-      ${a.line && !a.defaulted ? `<div class="go-borrow"><label class="sr" for="amt${a.id}">Amount in USDG</label><input class="input mono" id="amt${a.id}" data-amt="${a.id}" inputmode="decimal" placeholder="amount, USDG"><label class="sr" for="term${a.id}">Term</label><select class="input" id="term${a.id}" data-term="${a.id}">${desk.termOptions(ctx)}</select><button class="btn" type="button" data-act="borrow" data-agent="${a.id}">${I("borrow")}Borrow</button>${!open.length ? `<button class="btn ghost" type="button" data-act="leave" data-agent="${a.id}">Leave the line</button>` : ""}</div>` : ""}
+      ${a.line && !a.defaulted ? `<div class="go-borrow"><label class="sr" for="amt${a.id}">Amount in USDG</label><input class="input mono" id="amt${a.id}" data-amt="${a.id}" inputmode="decimal" placeholder="amount, USDG"><label class="sr" for="term${a.id}">Term</label><select class="input" id="term${a.id}" data-term="${a.id}">${desk.termOptions(ctx, a)}</select><button class="btn" type="button" data-act="borrow" data-agent="${a.id}">${I("borrow")}Borrow</button>${!open.length ? `<button class="btn ghost" type="button" data-act="leave" data-agent="${a.id}">Leave the line</button>` : ""}</div>` : ""}
       ${links.length ? `<nav class="go-links" aria-label="More for agent #${a.id}">${links.map(([t, n]) => `<a href="${ctx.link(t, a.id)}">${n}</a>`).join("")}</nav>` : ""}
       <p class="hint">On-chain score the contracts use: ${fmt.num(r.onchainScore || a.onchainScore || 0)}.${r.backer?.name ? ` Backed by ${esc(r.backer.name)} (#${r.backer.id}).` : ""}</p>
     </div>
@@ -233,9 +214,8 @@ export async function render(main, ctx, opt = {}) {
     const a = focusAgent(ctx);
     if (a && ctx.agent !== a.id) ctx.agent = a.id;
     const hadLine = a && (a.line > 0 || a.firstLineAt > 0 || (ctx.records[a.id]?.loans || []).length || a.loans > 0);
-    const bond = a && !hadLine ? await hasBond(a.id) : null;
     if (my !== st.seq) return;
-    html = checklist(ctx, a, bond, s) + (a ? agentCard(ctx, a) : "") + escrowCard(ctx) + `<div class="row3">${balancesCard(ctx)}${poolCard(s)}</div>`;
+    html = checklist(ctx, a) + (a ? agentCard(ctx, a) : "") + escrowCard(ctx) + `<div class="row3">${balancesCard(ctx)}${poolCard(s)}</div>`;
   }
   // a state change without navigation (the agents just loaded, the wallet connected): the new cards rise in too
   const changed = Boolean(st.kind) && st.kind !== kind && !opt.anim;

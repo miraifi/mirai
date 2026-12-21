@@ -7,7 +7,7 @@
 
 export const WORK_CHAIN = 4663;
 export const USDG_4663 = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
-export const STEPS = Object.freeze(["post", "apply", "award", "deliver", "accept", "reject", "cancel", "read"]);
+export const STEPS = Object.freeze(["post", "apply", "award", "deliver", "accept", "reject", "cancel", "read", "advance"]);
 /** Who may apply: every bar also needs no default on the agent's MIRAI record. */
 export const WHO = Object.freeze(["any", "record", "line", "proven"]);
 export const WHO_WORDS = Object.freeze({
@@ -104,6 +104,8 @@ export function workMessage(step, f = {}) {
     case "deliver": body = [`request: ${A(f.request)}`, `agent: ${N(f.agent)}`, `preview: ${S(f.preview)}`, `url: ${S(f.url)}`, `text: ${S(f.text)}`]; break;
     case "accept": body = [`request: ${A(f.request)}`, `tx: ${A(f.tx)}`]; break;
     case "reject": body = [`request: ${A(f.request)}`, `reason: ${String(f.reason)}`, `note: ${S(f.note)}`]; break;
+    // job advance: the awarded agent asks that the client pay its income box, so the payment repays its loans first
+    case "advance": body = [`request: ${A(f.request)}`, `agent: ${N(f.agent)}`, `pay to: ${A(f.box)}`]; break;
     default: body = [`request: ${A(f.request)}`];
   }
   return [...head, ...body, `issued: ${N(f.issued)}`].join("\n");

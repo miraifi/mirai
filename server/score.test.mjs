@@ -81,5 +81,79 @@ test("income counts outside payers, capped per payer, and ignores the agent's ow
 test("scores never exceed the max and the result explains every component", () => {
   const r = scoreAgent(10, snap({ loans: { 1: loan(1) } }));
   assert.ok(r.score >= 0 && r.score <= WEIGHTS.max);
-  assert.deepEqual(r.components.map((c) => c.key), ["held", "matured", "backing", "tenure", "recourse", "income"]);
+  assert.deepEqual(r.components.map((c) => c.key), ["held", "matured", "backing", "tenure", "recourse", "income", "secured"]);
+});
+
+// ── weights 1.1.0 ──
+const V = { seat2: "0x5ea7000000000000000000000000000000000002", stock3: "0x570c000000000000000000000000000000000003", ethos: "0xe705000000000000000000000000000000000004" };
+// the vaults as they are live: created a few hours before the loan, so far younger than 30 days
+const live = (loans, over = {}) => snap({
+  sources: { treasury: 1, seat: 2, stock: 3, seat2: 70, stock3: 71, ethos: 72 },
+  sponsors: { 70: { owner: V.seat2, enrolledAt: T0 - 3600, children: [], defaultsBacked: 0 }, 71: { owner: V.stock3, enrolledAt: T0 - 3600, children: [], defaultsBacked: 0 }, 72: { owner: V.ethos, enrolledAt: T0 - 3600, children: [], defaultsBacked: 0 } },
+  loans: Object.fromEntries(loans.map((l) => [l.id, l])), ...over,
+});
+const week = (id, k, o = {}) => loan(id, { sponsor: 71, at: T0 + k * 8 * DAY, repaidAt: T0 + k * 8 * DAY + 7 * DAY, payer: A, ...o });
+
+test("the second $MIRAI vault and the Ethos lane count from day one, for the record and for the backing now", () => {
+  for (const sponsor of [70, 72]) {
+    const s = live([loan(1, { sponsor })], { agents: { 10: { owner: A, sponsor, line: 10 } } });
+    const r = scoreAgent(10, s);
+    assert.equal(pts(r, "held"), 7); assert.equal(pts(r, "matured"), 2); assert.equal(pts(r, "backing"), 2);
+    assert.equal(r.rung, 1); assert.equal(pts(r, "secured"), 0);
+  }
+});
+
+test("a stock vault is never someone else's money, however old it is", () => {
+  const s = live([], { agents: { 10: { owner: A, sponsor: 71, line: 50 } } });
+  s.sponsors[71].enrolledAt = T0 - 400 * DAY; s.loans = { 1: week(1, 0) };
+  const r = scoreAgent(10, s);
+  assert.equal(pts(r, "held"), 0); assert.equal(pts(r, "matured"), 0); assert.equal(pts(r, "backing"), 0);
+});
+
+test("a stock-backed loan held a week and repaid on time earns 5 points and no floor", () => {
+  for (const sponsor of [3, 71]) {
+    const r = scoreAgent(10, live([week(1, 0, { sponsor })]));
+    assert.equal(pts(r, "secured"), 5); assert.equal(r.rung, 0); assert.equal(r.details.backedRepaid, 0); assert.equal(r.details.securedRepaid, 1);
+    assert.equal(r.score, Math.round(pts(r, "tenure") + 5));
+  }
+});
+
+test("held under 7 days, late, still open or paid off by the vault: no secured points", () => {
+  assert.equal(pts(scoreAgent(10, live([week(1, 0, { repaidAt: T0 + 7 * DAY - 1 })])), "secured"), 0);
+  assert.equal(pts(scoreAgent(10, live([week(1, 0, { late: true })])), "secured"), 0);
+  assert.equal(pts(scoreAgent(10, live([week(1, 0, { status: "open", repaidAt: undefined })])), "secured"), 0);
+  assert.equal(pts(scoreAgent(10, live([week(1, 0, { payer: V.stock3.toUpperCase().replace("0X", "0x") })])), "secured"), 0);
+});
+
+test("a $MIRAI vault that sells the stake to repay earns the agent nothing", () => {
+  const r = scoreAgent(10, live([loan(1, { sponsor: 70, payer: V.seat2 })]));
+  assert.equal(pts(r, "held"), 0); assert.equal(pts(r, "matured"), 0); assert.equal(r.rung, 0);
+});
+
+test("ten loans side by side count once; one after another they stop at 50", () => {
+  const same = Array.from({ length: 10 }, (_, i) => week(i + 1, 0));
+  assert.equal(pts(scoreAgent(10, live(same)), "secured"), 5);
+  const row = Array.from({ length: 12 }, (_, i) => week(i + 1, i));
+  const r = scoreAgent(10, live(row, { now: T0 + 120 * DAY }));
+  assert.equal(pts(r, "secured"), WEIGHTS.secured.max); assert.equal(r.rung, 0);
+});
+
+test("a long loan does not hide the shorter ones that ran one after another beside it", () => {
+  const r = scoreAgent(10, live([week(1, 0, { term: 30 * DAY, repaidAt: T0 + 30 * DAY }), week(2, 0), week(3, 1), week(4, 2)]));
+  assert.equal(pts(r, "secured"), 15);
+});
+
+test("an unknown source id never counts as the protocol", () => {
+  const s = live([loan(1, { sponsor: undefined })]); s.sources = {};
+  assert.equal(pts(scoreAgent(10, s), "held"), 0);
+  const t = live([loan(1, { sponsor: -1 })]); t.sources = { treasury: -1, seat: -1, seat2: -1, stock3: -1, ethos: -1 };
+  assert.equal(pts(scoreAgent(10, t), "held"), 0); assert.equal(pts(scoreAgent(10, t), "secured"), 0);
+});
+
+test("with everything maxed out the score still stops at 1,000", () => {
+  const big = Array.from({ length: 40 }, (_, i) => loan(i + 1, { sponsor: 1, principal: 500, at: T0 + i * 15 * DAY, repaidAt: T0 + i * 15 * DAY + 14 * DAY }));
+  const st = Array.from({ length: 12 }, (_, i) => week(100 + i, i));
+  const income = { 10: Array.from({ length: 40 }, (_, i) => ({ from: "0x10000000000000000000000000000000000000" + String(10 + i), usdg: 20, at: T0 + 595 * DAY })) };
+  const r = scoreAgent(10, live([...big, ...st], { now: T0 + 600 * DAY, agents: { 10: { owner: A, sponsor: 1, line: 1000 } } }), { income });
+  assert.ok(r.score <= WEIGHTS.max); assert.equal(pts(r, "secured"), 50);
 });

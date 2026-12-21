@@ -1,0 +1,2287 @@
+[
+ {
+  "type": "constructor",
+  "inputs": [
+   {
+    "name": "pool_",
+    "type": "address",
+    "internalType": "contract IMiraiPool"
+   },
+   {
+    "name": "usdg_",
+    "type": "address",
+    "internalType": "contract IERC20"
+   },
+   {
+    "name": "registry_",
+    "type": "address",
+    "internalType": "contract IIdentityRegistry"
+   },
+   {
+    "name": "stakeToken_",
+    "type": "address",
+    "internalType": "contract IERC20"
+   },
+   {
+    "name": "market_",
+    "type": "address",
+    "internalType": "contract ISeatMarket"
+   },
+   {
+    "name": "operator_",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "owner_",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "DEAD",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "EPOCH",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "LINE_STEP",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "acceptOwnership",
+  "inputs": [],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "books",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "tuple",
+    "internalType": "struct Book",
+    "components": [
+     {
+      "name": "owner",
+      "type": "address",
+      "internalType": "address"
+     },
+     {
+      "name": "tier",
+      "type": "uint8",
+      "internalType": "uint8"
+     },
+     {
+      "name": "counted",
+      "type": "uint8",
+      "internalType": "uint8"
+     },
+     {
+      "name": "open",
+      "type": "bool",
+      "internalType": "bool"
+     },
+     {
+      "name": "defaulted",
+      "type": "bool",
+      "internalType": "bool"
+     },
+     {
+      "name": "tierSince",
+      "type": "uint40",
+      "internalType": "uint40"
+     },
+     {
+      "name": "openedAt",
+      "type": "uint40",
+      "internalType": "uint40"
+     },
+     {
+      "name": "raisedAt",
+      "type": "uint40",
+      "internalType": "uint40"
+     },
+     {
+      "name": "usedAt",
+      "type": "uint40",
+      "internalType": "uint40"
+     },
+     {
+      "name": "releaseAt",
+      "type": "uint40",
+      "internalType": "uint40"
+     },
+     {
+      "name": "calledAt",
+      "type": "uint40",
+      "internalType": "uint40"
+     },
+     {
+      "name": "staked",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "pendingRelease",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "fees",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "settledDefaults",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "lost",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "seized",
+      "type": "uint256",
+      "internalType": "uint256"
+     }
+    ]
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "breakerTripped",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "burnSeized",
+  "inputs": [],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "callStake",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "claimFees",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "draw",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "term",
+    "type": "uint32",
+    "internalType": "uint32"
+   },
+   {
+    "name": "to",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "maxFee",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "drawable",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "available",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "why",
+    "type": "uint8",
+    "internalType": "enum Stop"
+   },
+   {
+    "name": "price",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "finalize",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "fund",
+  "inputs": [
+   {
+    "name": "assets",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "hasSponsorId",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "health",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "stakeValue",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "owed",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "thin",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "loanRecorded",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "market",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract ISeatMarket"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "mayOpenAt",
+  "inputs": [
+   {
+    "name": "owner_",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "onDefault",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "onERC721Received",
+  "inputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "",
+    "type": "bytes",
+    "internalType": "bytes"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "bytes4",
+    "internalType": "bytes4"
+   }
+  ],
+  "stateMutability": "pure"
+ },
+ {
+  "type": "function",
+  "name": "open",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "line",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "c",
+    "type": "tuple",
+    "internalType": "struct Consent",
+    "components": [
+     {
+      "name": "agentId",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "sponsorId",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "owner",
+      "type": "address",
+      "internalType": "address"
+     },
+     {
+      "name": "maxPremiumBps",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "nonce",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "deadline",
+      "type": "uint256",
+      "internalType": "uint256"
+     }
+    ]
+   },
+   {
+    "name": "sig",
+    "type": "bytes",
+    "internalType": "bytes"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "openLoansOf",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256[]",
+    "internalType": "uint256[]"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "operator",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "owner",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "payout",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "pendingOwner",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "pool",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract IMiraiPool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "processDefault",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "promote",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "raise",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "rearm",
+  "inputs": [],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "recordLoan",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "recover",
+  "inputs": [
+   {
+    "name": "amountIn",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "minUsdgOut",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "registerIdentity",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "id",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "registry",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract IIdentityRegistry"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "release",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "renounceOwnership",
+  "inputs": [],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "requestRelease",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "rescue",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "amountIn",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "minUsdgOut",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "resetBreaker",
+  "inputs": [],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "restakeBuffer",
+  "inputs": [
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "rules",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "tuple",
+    "internalType": "struct Rules",
+    "components": [
+     {
+      "name": "calmCoverBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "strictCoverBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "rescueBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "maxSlipBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "seizeBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "bookFeeBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "depthShareBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "breakerBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "breakerFloor",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "minOpenLine",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "weekOpen",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "weekRaise",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "loansPerTier",
+      "type": "uint8",
+      "internalType": "uint8"
+     },
+     {
+      "name": "maxOpenLoans",
+      "type": "uint8",
+      "internalType": "uint8"
+     },
+     {
+      "name": "tierWait",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "minCountedTerm",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "maxCountedTerm",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "minHeld",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "maxLoanTerm",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "ownerCooldown",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "reopenWait",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "releaseDelay",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "callDelay",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "idleAfter",
+      "type": "uint32",
+      "internalType": "uint32"
+     }
+    ]
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "seller",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract ISeatSeller"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "setFeeder",
+  "inputs": [
+   {
+    "name": "feeder",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "on",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "setMarket",
+  "inputs": [
+   {
+    "name": "market_",
+    "type": "address",
+    "internalType": "contract ISeatMarket"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "setOperator",
+  "inputs": [
+   {
+    "name": "operator_",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "setPayout",
+  "inputs": [
+   {
+    "name": "payout_",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "setRules",
+  "inputs": [
+   {
+    "name": "r",
+    "type": "tuple",
+    "internalType": "struct Rules",
+    "components": [
+     {
+      "name": "calmCoverBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "strictCoverBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "rescueBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "maxSlipBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "seizeBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "bookFeeBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "depthShareBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "breakerBps",
+      "type": "uint16",
+      "internalType": "uint16"
+     },
+     {
+      "name": "breakerFloor",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "minOpenLine",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "weekOpen",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "weekRaise",
+      "type": "uint64",
+      "internalType": "uint64"
+     },
+     {
+      "name": "loansPerTier",
+      "type": "uint8",
+      "internalType": "uint8"
+     },
+     {
+      "name": "maxOpenLoans",
+      "type": "uint8",
+      "internalType": "uint8"
+     },
+     {
+      "name": "tierWait",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "minCountedTerm",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "maxCountedTerm",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "minHeld",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "maxLoanTerm",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "ownerCooldown",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "reopenWait",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "releaseDelay",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "callDelay",
+      "type": "uint32",
+      "internalType": "uint32"
+     },
+     {
+      "name": "idleAfter",
+      "type": "uint32",
+      "internalType": "uint32"
+     }
+    ]
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "setSeller",
+  "inputs": [
+   {
+    "name": "seller_",
+    "type": "address",
+    "internalType": "contract ISeatSeller"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "setSponsorId",
+  "inputs": [
+   {
+    "name": "id",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "sponsorId",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "stake",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "stakeToken",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract IERC20"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "supportedBy",
+  "inputs": [
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "line",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "live",
+    "type": "bool",
+    "internalType": "bool"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "tierCeiling",
+  "inputs": [
+   {
+    "name": "tier",
+    "type": "uint8",
+    "internalType": "uint8"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "pure"
+ },
+ {
+  "type": "function",
+  "name": "totals",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "tuple",
+    "internalType": "struct Totals",
+    "components": [
+     {
+      "name": "staked",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "seized",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "lossToRecover",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "buffer",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "bookFees",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "principalOut",
+      "type": "uint256",
+      "internalType": "uint256"
+     },
+     {
+      "name": "repaid",
+      "type": "uint256",
+      "internalType": "uint256"
+     }
+    ]
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "transferOwnership",
+  "inputs": [
+   {
+    "name": "newOwner",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "trim",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "unstake",
+  "inputs": [
+   {
+    "name": "shares",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "to",
+    "type": "address",
+    "internalType": "address"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "assets",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "function",
+  "name": "usdg",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "",
+    "type": "address",
+    "internalType": "contract IERC20"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "weekRoom",
+  "inputs": [],
+  "outputs": [
+   {
+    "name": "toOpen",
+    "type": "uint256",
+    "internalType": "uint256"
+   },
+   {
+    "name": "toRaise",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "stateMutability": "view"
+ },
+ {
+  "type": "function",
+  "name": "withdrawBuffer",
+  "inputs": [
+   {
+    "name": "to",
+    "type": "address",
+    "internalType": "address"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ],
+  "outputs": [],
+  "stateMutability": "nonpayable"
+ },
+ {
+  "type": "event",
+  "name": "BreakerReset",
+  "inputs": [],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "BufferRestaked",
+  "inputs": [
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "BufferWithdrawn",
+  "inputs": [
+   {
+    "name": "to",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "CallCleared",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "Drawn",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "to",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "price",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "FeesClaimed",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "to",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "LineOpened",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "owner",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "line",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "LineRaised",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "line",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "LineTrimmed",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "line",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "LoanRecorded",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "counted",
+    "type": "bool",
+    "indexed": false,
+    "internalType": "bool"
+   },
+   {
+    "name": "late",
+    "type": "bool",
+    "indexed": false,
+    "internalType": "bool"
+   },
+   {
+    "name": "bookFee",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "LossRecovered",
+  "inputs": [
+   {
+    "name": "sold",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "usdgOut",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "lossLeft",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "MarketSet",
+  "inputs": [
+   {
+    "name": "market",
+    "type": "address",
+    "indexed": false,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "OperatorChanged",
+  "inputs": [
+   {
+    "name": "operator",
+    "type": "address",
+    "indexed": false,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "OwnershipTransferStarted",
+  "inputs": [
+   {
+    "name": "previousOwner",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "newOwner",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "OwnershipTransferred",
+  "inputs": [
+   {
+    "name": "previousOwner",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "newOwner",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "PayoutSet",
+  "inputs": [
+   {
+    "name": "payout",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "ReleaseRequested",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "releaseAt",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "Released",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "to",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "remaining",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "Rescued",
+  "inputs": [
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "sold",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "usdgOut",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "due",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "RulesSet",
+  "inputs": [],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "SeizedBurned",
+  "inputs": [
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "SellerSet",
+  "inputs": [
+   {
+    "name": "seller",
+    "type": "address",
+    "indexed": false,
+    "internalType": "address"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "SponsorIdSet",
+  "inputs": [
+   {
+    "name": "sponsorId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "StakeCalled",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "stakeValue",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "owed",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "StakeFunded",
+  "inputs": [
+   {
+    "name": "from",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "assets",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "shares",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "StakeSeized",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "loanId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "loss",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "StakeUnlocked",
+  "inputs": [
+   {
+    "name": "to",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "shares",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "assets",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "Staked",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "owner",
+    "type": "address",
+    "indexed": true,
+    "internalType": "address"
+   },
+   {
+    "name": "amount",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   },
+   {
+    "name": "total",
+    "type": "uint256",
+    "indexed": false,
+    "internalType": "uint256"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "event",
+  "name": "TierChanged",
+  "inputs": [
+   {
+    "name": "agentId",
+    "type": "uint256",
+    "indexed": true,
+    "internalType": "uint256"
+   },
+   {
+    "name": "from",
+    "type": "uint8",
+    "indexed": false,
+    "internalType": "uint8"
+   },
+   {
+    "name": "to",
+    "type": "uint8",
+    "indexed": false,
+    "internalType": "uint8"
+   }
+  ],
+  "anonymous": false
+ },
+ {
+  "type": "error",
+  "name": "AgentBlocked",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "AlreadyRecorded",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "BadRules",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "BadTerm",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "BookOpen",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "CannotDraw",
+  "inputs": [
+   {
+    "name": "why",
+    "type": "uint8",
+    "internalType": "enum Stop"
+   }
+  ]
+ },
+ {
+  "type": "error",
+  "name": "Cooldown",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "DefaultPending",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "ExceedsBuffer",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "LendingStopped",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "LineOutOfRange",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "LoanOpen",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NoBook",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NoPrice",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NoRoom",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NoSponsorId",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotAgentOwner",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotAllowed",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotBookOwner",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotCovered",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotOurLine",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotOurLoan",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotPayout",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotPool",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NotRepaid",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "NothingToDo",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "OverLimit",
+  "inputs": [
+   {
+    "name": "available",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ]
+ },
+ {
+  "type": "error",
+  "name": "OwnableInvalidOwner",
+  "inputs": [
+   {
+    "name": "owner",
+    "type": "address",
+    "internalType": "address"
+   }
+  ]
+ },
+ {
+  "type": "error",
+  "name": "OwnableUnauthorizedAccount",
+  "inputs": [
+   {
+    "name": "account",
+    "type": "address",
+    "internalType": "address"
+   }
+  ]
+ },
+ {
+  "type": "error",
+  "name": "PayoutLocked",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "PayoutNotSet",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "PriceTooLow",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "ReentrancyGuardReentrantCall",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "SafeCastOverflowedUintDowncast",
+  "inputs": [
+   {
+    "name": "bits",
+    "type": "uint8",
+    "internalType": "uint8"
+   },
+   {
+    "name": "value",
+    "type": "uint256",
+    "internalType": "uint256"
+   }
+  ]
+ },
+ {
+  "type": "error",
+  "name": "SafeERC20FailedOperation",
+  "inputs": [
+   {
+    "name": "token",
+    "type": "address",
+    "internalType": "address"
+   }
+  ]
+ },
+ {
+  "type": "error",
+  "name": "SoldTooMuch",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "SponsorNotAuthorized",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "StakeIsFine",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "TooEarly",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "ZeroAddress",
+  "inputs": []
+ },
+ {
+  "type": "error",
+  "name": "ZeroAmount",
+  "inputs": []
+ }
+]

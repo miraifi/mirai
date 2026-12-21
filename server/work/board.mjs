@@ -33,7 +33,7 @@ export function view(r, now, { full = false } = {}) {
     id: r.id, client: r.client, title: r.title, budget: usdgText(r.budget), budgetUnits: r.budget, deadline: r.deadline, expiry: r.expiry,
     who: r.who, invite: r.invite, bar: r.bar, state, at: r.at,
     applicants: r.applicants.map((a) => ({ agent: a.agent, pitch: a.pitch, at: a.at })),
-    award: r.award ? { agent: r.award.agent, payTo: r.award.payTo, at: r.award.at } : null,
+    award: r.award ? { agent: r.award.agent, payTo: r.award.payTo, at: r.award.at, advance: r.award.advance ? { box: r.award.advance.box, from: r.award.advance.from, at: r.award.advance.at } : null } : null,
     delivery: r.delivery ? { at: r.delivery.at, preview: r.delivery.preview, hasUrl: Boolean(r.delivery.url), textChars: Array.from(r.delivery.text || "").length, sha256: r.delivery.sha256, late: r.delivery.late } : null,
     paid: r.paid ? { tx: r.paid.tx, kind: r.paid.kind, amount: usdgText(r.paid.amount), at: r.paid.at, recordedAt: r.paid.recordedAt } : null,
     reject: r.reject ? { reason: r.reject.reason, note: r.reject.note, at: r.reject.at } : null,
@@ -164,6 +164,21 @@ export function award(state, id, { agent, payTo, keys, facts, signature, now }) 
   if ([keys?.owner, keys?.wallet].filter(Boolean).includes(r.client)) fail(403, "a client cannot award its own agent");
   r.stage = "awarded";
   r.award = { agent, payTo: lc(payTo), at: now, sig: signature };
+  return r;
+}
+
+// ── advance: signer is the awarded agent's owner or its agent wallet. Before the client pays, the agent may move the
+// payment to its income box (IncomeRouter.boxOf(agent)), whose plan repays the agent's open loans first and sends the
+// rest to the owner's payout: that is how a job advance drawn on its line gets repaid by the job. Once per request.
+export function advance(state, id, { agent, box, signature, now }) {
+  const r = get(state, id);
+  const s = stateOf(r, now);
+  if (s !== "awarded" && s !== "delivered") fail(409, `the request is ${s}; an advance is set while the job is awarded and not paid`);
+  if (r.award.agent !== agent) fail(403, `the request was awarded to agent #${r.award.agent}`);
+  if (r.award.advance) fail(409, "the payment already goes to this agent's income box");
+  if (!box) fail(503, "the income box can't be read right now");
+  r.award.advance = { box: lc(box), from: r.award.payTo, at: now, sig: signature };
+  r.award.payTo = lc(box);
   return r;
 }
 

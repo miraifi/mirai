@@ -1,0 +1,40 @@
+/* The language picker (public/js/i18n.js): a pill beside "Open app" on the site, a square beside the chain status in the app. */
+.i18n-pick { position: relative; flex: none; }
+.i18n-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px 0 11px; border-radius: 999px; cursor: pointer;
+  font: 500 13px/1 var(--c-body, inherit); letter-spacing: .02em; color: var(--c-ink, #f1f0ec);
+  background: rgba(14, 14, 16, .58); border: 1px solid rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  transition: background-color .2s, border-color .2s; }
+.i18n-btn:hover, .i18n-pick.on .i18n-btn { background: rgba(26, 26, 29, .8); border-color: rgba(216, 192, 138, .35); }
+.i18n-btn svg { display: block; opacity: .85; }
+.i18n-btn b { font-weight: 600; }
+.i18n-list { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 196px; margin: 0; padding: 6px; list-style: none;
+  background: #121214; border: 1px solid rgba(255, 255, 255, .09); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+  opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .16s, transform .16s; }
+.i18n-pick.on .i18n-list { opacity: 1; transform: none; pointer-events: auto; }
+.i18n-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 36px; padding: 0 12px; border-radius: 9px; cursor: pointer;
+  font: 400 14px/1 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Malgun Gothic", sans-serif; color: #d9d7d0; outline: none; }
+.i18n-list li:hover, .i18n-list li:focus { background: rgba(255, 255, 255, .06); color: #fff; }
+.i18n-list li[aria-selected="true"] { color: #d8c08a; }
+.i18n-list li[aria-selected="true"]::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #d8c08a; box-shadow: 0 0 8px rgba(216, 192, 138, .6); }
+.i18n-note { margin: 14px auto 0; font: 400 12px/1.5 system-ui, sans-serif; color: var(--faint, #6c6b67); text-align: center; }
+.i18n-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* CJK text: keep line breaks at proper points (the glyphs themselves fall back to the system fonts) */
+html:is([lang="zh"], [lang="zh-TW"], [lang="ja"], [lang="ko"]) :is(p, li, dd, td) { word-break: normal; line-break: strict; }
+
+/* the app's top bar */
+header.top .i18n-btn { height: 32px; padding: 0 10px 0 9px; border-radius: var(--r2, 8px); background: transparent; border-color: var(--line, #1f1f23); -webkit-backdrop-filter: none; backdrop-filter: none; }
+header.top .i18n-btn:hover, header.top .i18n-pick.on .i18n-btn { background: rgba(255, 255, 255, .04); }
+
+@media (max-width: 960px) {
+  .hdr-r .i18n-btn { height: 34px; padding: 0 10px; gap: 5px; background: rgba(28, 28, 31, .8); }
+}
+@media (max-width: 760px) {
+  header.top .i18n-btn b { display: none; }
+  header.top .i18n-btn { padding: 0 8px; }
+}
+@media (max-width: 420px) {
+  .hdr-r .i18n-btn b { display: none; }
+  .hdr-r .i18n-btn { padding: 0 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .i18n-list { transition: none; } }

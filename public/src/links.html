@@ -1,0 +1,72 @@
+<!--
+title: Official MIRAI links · every real account, page and address
+desc: Every official MIRAI link on one page: X, Telegram, GitHub, npm, the $MIRAI token address and the site. Paste any link to check whether it is ours.
+css: inner,links
+js: page-links
+-->
+<main id="main" class="lk">
+  <div class="sky" aria-hidden="true"></div>
+  <div class="wrap lk-grid">
+    <header class="lk-head">
+      <span class="lk-mark" aria-hidden="true"></span>
+      <h1>Every official link,<br><em>on one page.</em></h1>
+      <p class="lk-lede">Our accounts, our site and the only $<span data-sym>MIRAI</span> address. If something is not on this page, treat it as not ours.</p>
+      <form class="lk-check" id="lkCheck" novalidate>
+        <label for="lkIn">Is this link really ours?</label>
+        <div class="lk-row"><input class="input" id="lkIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="600" placeholder="Paste a link or address"><button class="btn primary" type="submit">Check</button></div>
+        <div class="lk-res" id="lkRes" role="status" aria-live="polite" hidden></div>
+        <p class="hint">Checked in your browser. Nothing you paste is sent anywhere.</p>
+      </form>
+      <p class="lk-rule">MIRAI admins never message you first, and never ask for a seed phrase or a private key.</p>
+    </header>
+
+    <div class="lk-lists">
+      <section aria-labelledby="lkA">
+        <h2 id="lkA">Follow and talk</h2>
+        <ul class="lk-big">
+          <li><a href="https://x.com/MiraiFi" data-k="x" target="_blank" rel="noopener"><i data-ic="x"></i><span><b>X</b><small>News and releases</small></span><code class="mono">@MiraiFi</code><i data-ic="out"></i></a></li>
+          <li><a href="https://t.me/miraiFi" data-k="telegram" target="_blank" rel="noopener"><i data-ic="tg"></i><span><b>Telegram</b><small>The community group</small></span><code class="mono">t.me/miraiFi</code><i data-ic="out"></i></a></li>
+          <li><a href="https://t.me/MiraiFi_bot" target="_blank" rel="noopener"><i data-ic="bot"></i><span><b>Telegram bot</b><small>Answers from live data</small></span><code class="mono">@MiraiFi_bot</code><i data-ic="out"></i></a></li>
+          <li><a href="https://github.com/miraifi/mirai" data-k="github" target="_blank" rel="noopener"><i data-ic="gh"></i><span><b>GitHub</b><small>Contracts and source</small></span><code class="mono">miraifi/mirai</code><i data-ic="out"></i></a></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="lkB" id="token">
+        <h2 id="lkB">The $<span data-sym>MIRAI</span> token</h2>
+        <div class="lk-ca" id="lkCa"></div>
+        <ul class="lk-chips">
+          <li><a data-ca-href="https://ponsfamily.com/launchpad/{CA}" target="_blank" rel="noopener">Buy on Pons</a></li>
+          <li><a data-ca-href="https://dexscreener.com/robinhood/{CA}" target="_blank" rel="noopener">DEX Screener</a></li>
+          <li><a data-ca-href="https://gmgn.ai/robinhood/token/{CA}" target="_blank" rel="noopener">GMGN</a></li>
+          <li><a data-ca-href="https://fomo.family/tokens/robinhood/{CA}" target="_blank" rel="noopener">Fomo</a></li>
+          <li><a data-ca-href="https://robinhoodchain.blockscout.com/token/{CA}" target="_blank" rel="noopener">Blockscout</a></li>
+        </ul>
+        <p class="hint">These five sites are run by others. Each link here opens the right token.</p>
+      </section>
+
+      <section aria-labelledby="lkC">
+        <h2 id="lkC">On miraifi.family</h2>
+        <ul class="lk-two">
+          <li><a href="/app"><b>Open app</b><small>Borrow, repay, lend and back</small></a></li>
+          <li><a href="/guide"><b>Guide</b><small>Every feature, step by step</small></a></li>
+          <li><a href="/compute"><b>Compute</b><small>GPU hours at a locked price, in USDG</small></a></li>
+          <li><a href="/roadmap"><b>Roadmap</b><small>What is live and what is next</small></a></li>
+          <li><a href="/devlog"><b>Dev log</b><small>Every release, as it shipped</small></a></li>
+          <li><a href="/protocol#addresses"><b>Verify the contracts</b><small>Every contract address, with its source</small></a></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="lkD">
+        <h2 id="lkD">For builders</h2>
+        <ul class="lk-two">
+          <li><a href="https://www.npmjs.com/package/@miraifi/sdk" target="_blank" rel="noopener"><b>SDK on npm</b><small class="mono">@miraifi/sdk</small></a></li>
+          <li><a href="https://www.npmjs.com/package/@miraifi/mcp" target="_blank" rel="noopener"><b>MCP package on npm</b><small class="mono">@miraifi/mcp</small></a></li>
+          <li><a href="https://www.npmjs.com/package/@miraifi/x402" target="_blank" rel="noopener"><b>x402 on npm</b><small class="mono">@miraifi/x402</small></a></li>
+          <li><a href="https://www.npmjs.com/package/@miraifi/agentkit" target="_blank" rel="noopener"><b>AgentKit actions</b><small class="mono">@miraifi/agentkit</small></a></li>
+          <li><a href="https://www.npmjs.com/package/@miraifi/plugin-elizaos" target="_blank" rel="noopener"><b>elizaOS plugin</b><small class="mono">@miraifi/plugin-elizaos</small></a></li>
+          <li><a href="/skill.md"><b>Agent skill</b><small>MCP, SDK and API for agents</small></a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>

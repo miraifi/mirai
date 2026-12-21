@@ -133,7 +133,7 @@ export function createFacilitator(o) {
     saveTimer = setTimeout(async () => {
       saveTimer = null;
       const keep = [...settled.entries()].slice(-3000);
-      await writeFile(FILE + ".tmp", JSON.stringify({ v: 1, settled: keep, day })).then(() => rename(FILE + ".tmp", FILE)).catch(() => {});
+      await writeFile(FILE + ".tmp", JSON.stringify({ v: 1, settled: keep, day })).then(() => rename(FILE + ".tmp", FILE)).catch((e) => console.warn("[x402] could not save:", e.message));
     }, 500);
     saveTimer.unref?.();
   };

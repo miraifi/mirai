@@ -13,7 +13,7 @@ import { chainFromUrl } from "../../server/x402/rpc.mjs";
 
 const HAVE = Boolean(anvilBin());
 const skip = !HAVE && "anvil not installed";
-const PORT = 9330, BASE = `http://127.0.0.1:${PORT}`;
+const PORT = Number(process.env.X402_TEST_PORT || 9330), BASE = `http://127.0.0.1:${PORT}`;
 let A, server, seller, sdk;
 
 before(async () => {
@@ -67,6 +67,22 @@ test("borrowShortfall borrows max(shortfall, pool minimum) inside every cap", { 
   const big = await borrowShortfall({ signer: owner, agentId: 12, shortfall: 7_500_000n, maxBorrow: 10_000_000n, termDays: 90 });
   assert.equal(big.borrowed, 7_500_000n, "a shortfall above the minimum is borrowed as is");
   assert.ok(big.dueAt <= Math.floor(Date.now() / 1000) + 30 * 86400 + 60, "the term is clamped to the pool's 30 days");
+});
+
+test("a line backed by a vault borrows through the vault, inside its limits", { skip }, async () => {
+  const owner = await A.wallet(), vault = "0xec73B5A132f5A17d9cB393777a52ab910299ae5c";
+  await A.setAgent(13, owner.address, "0x0000000000000000000000000000000000000000");
+  await A.setLine(13, 9001, 50_000_000n);                        // 9001: the $MIRAI vault's backer id
+  await A.setOperator(13, vault, true);                          // the owner lets the vault borrow for the agent
+  await A.setDrawable("seat", 6_000_000n);
+  const client = new sdk.MiraiClient({ signer: owner });
+  assert.deepEqual(await client.route(13), { kind: "seat", to: vault, available: 6, why: "", maxTermDays: 10 });
+  await assert.rejects(borrowShortfall({ signer: owner, agentId: 13, shortfall: 7_000_000n, maxBorrow: 10_000_000n }), { code: "LINE_TOO_SMALL" });
+  const r = await borrowShortfall({ signer: owner, agentId: 13, shortfall: 5_500_000n, maxBorrow: 10_000_000n, termDays: 30 });
+  assert.equal(r.borrowed, 5_500_000n);
+  assert.ok(r.dueAt <= Math.floor(Date.now() / 1000) + 10 * 86400 + 60, "the term is clamped to the vault's 10 days");
+  assert.equal((await A.provider.getTransaction(r.hash)).to, vault);
+  await assert.rejects(client.prepareBorrow(13, 5, 11, owner.address), /at most 10 days/);
 });
 
 test("a short agent wallet borrows the gap from its line, then pays", { skip }, async () => {

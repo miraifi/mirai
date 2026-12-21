@@ -5,6 +5,8 @@
 //   GET /api/compute/prices     the board with 30 days of daily history per model
 //   GET /api/compute/quote      ?gpu=h100&hours=50&days=90 → the locked price and the cost in USDG
 //   GET /api/compute/hours      ?addr=0x… → that wallet's hour tokens and open sessions (once the desk is live)
+//   GET /api/compute/credit-plan ?agent=&gpu=&hours=&days=&term=&wallet= → lock hours with money from the agent's line
+//                               (unsigned borrow → approve → buy, the borrow dry-run first; credit.mjs)
 //   /api/compute/session…       renting the machine for an open session (sessions.mjs)
 //
 // Honest by construction: `live` flags say which parts work today. Until the desk is deployed the terms below are the
@@ -15,6 +17,7 @@ import { initPrices, board, priceOf, fresh, GPUS, SOURCES } from "./prices.mjs";
 import { initDesk, deskState, hoursOf } from "./desk.mjs";
 import { initPoster, posterStatus } from "./poster.mjs";
 import { initSessions, handleSessions, sessionsStatus, sessionPublic } from "./sessions.mjs";
+import { creditPlan } from "./credit.mjs";
 
 // the terms the desk starts with (read from the contract instead once it is deployed)
 export const DEFAULT_TERMS = { markupBps: 500, swapFeeBps: 500, maxPriceAgeHours: 36, swapWindowDays: 180, terms: [{ days: 30, premiumBps: 200 }, { days: 90, premiumBps: 600 }, { days: 180, premiumBps: 1200 }] };
@@ -86,6 +89,11 @@ export async function handleCompute(req, res, url, send) {
   if (p === "/api/compute/quote") {
     const r = quote(String(q.get("gpu") || "").toLowerCase(), Number(q.get("hours")), Number(q.get("days") || 90));
     send(res, r.error ? 400 : 200, r);
+    return true;
+  }
+  if (p === "/api/compute/credit-plan") {
+    const { status, ...r } = await creditPlan(Object.fromEntries(q));
+    send(res, status, r, "no-store");
     return true;
   }
   if (p === "/api/compute/hours") {

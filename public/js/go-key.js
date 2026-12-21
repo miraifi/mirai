@@ -20,7 +20,7 @@ export async function render(el, ctx) {
   if (!id && id !== 0) return;
   let s;
   try { s = await readAll(id); } catch (e) { $("#lkBody", el).innerHTML = `<div class="empty"><b>LineKey can't be read right now</b>${esc((await g.why(e)).text)}</div>`; return; }
-  $("#lkBody", el).innerHTML = view(id, s);
+  $("#lkBody", el).innerHTML = (await g.vaultNote(id, "A line key")) + view(id, s);
   bind(el, ctx, id, s);
 }
 

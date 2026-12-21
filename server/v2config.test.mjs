@@ -1,4 +1,4 @@
-// node --test server/v2config.test.mjs: the v2 config block, the Ethos attestation stub and the leases route, with
+// node --test server/v2config.test.mjs: the v2 config block, the Ethos lane while it is closed and the leases route, with
 // a fake request and response. No port, no chain (the leases route is only checked while AgentLease is absent).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Wallet } from "ethers";
 import { v2Config, v2Public, v2Reset, handleV2, V2_KEYS } from "./v2config.mjs";
-import { ethosMessage } from "../public/js/go-ethos-msg.js";
+import { readProfile } from "./ethos.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "mirai-v2cfg-"));
@@ -29,13 +29,6 @@ function call(method, path, body) {
     handleV2(req, res, new URL("http://x" + path), send).then((handled) => { if (!handled) resolve({ code: 0, body: null }); });
   });
 }
-async function signed(over = {}) {
-  const owner = Wallet.createRandom(), issuedAt = Math.floor(Date.now() / 1000);
-  const f = { agentId: 9, owner: owner.address, profileId: 4242, profileWallet: owner.address, issuedAt, ...over };
-  const msg = ethosMessage({ chainId: 31337, lane: LANE, ...f });
-  return { ...f, ownerSignature: await owner.signMessage(msg) };
-}
-
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
 test("reads the v2 block; a missing or bad address is empty", () => {
@@ -49,10 +42,10 @@ test("reads the v2 block; a missing or bad address is empty", () => {
   assert.equal(p.ethosLane, LANE);
 });
 
-test("mainnet today: Phase 1 contracts live, Phase 2 still empty", () => {
+test("mainnet today: Phase 1 and the Ethos lane live, the rest still empty", () => {
   process.env.CHAIN_ID = "4663"; v2Reset();
   const p = v2Public();
-  const PHASE1 = ["autoRepay", "lineKey", "agentLease", "incomeRouter"];
+  const PHASE1 = ["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane"];
   for (const k of V2_KEYS) {
     if (PHASE1.includes(k)) assert.match(p[k], /^0x[0-9a-fA-F]{40}$/, k);
     else assert.equal(p[k], "", k);
@@ -60,48 +53,26 @@ test("mainnet today: Phase 1 contracts live, Phase 2 still empty", () => {
   assert.ok(p.fromBlock > 0);
 });
 
-test("GET /api/ethos/attest describes the route and says it is not open", async () => {
-  local({ ethosLane: LANE });
-  const r = await call("GET", "/api/ethos/attest");
-  assert.equal(r.code, 200);
-  assert.equal(r.body.open, false);
-  assert.equal(r.body.contract.route, "POST /api/ethos/attest");
-  assert.match(r.body.contract.message, /MIRAI Ethos lane · attest/);
+test("the Ethos lane is closed without its contract or its key, and signs nothing", async () => {
+  process.env.ETHOS_ATTESTER_KEY_FILE = join(dir, "no-such-key.json");
+  const owner = Wallet.createRandom().address;
+  for (const v2 of [{}, { ethosLane: LANE }]) {
+    local(v2);
+    const g = await call("GET", "/api/ethos/attest"); assert.equal(g.code, 200); assert.equal(g.body.open, false); assert.equal(g.body.contract.route, "POST /api/ethos/attest");
+    const l = await call("GET", "/api/ethos/lane?owner=" + owner); assert.equal(l.code, 200); assert.equal(l.body.live, false); assert.equal(l.body.stop, "closed");
+    const p = await call("POST", "/api/ethos/attest", { agentId: 9, owner }); assert.equal(p.code, 503); assert.equal(p.body.signature, undefined);
+  }
+  for (const bad of ["not json", "[]", { agentId: -1, owner }, { agentId: "9x", owner }, { agentId: 9, owner: "0x12" }]) assert.equal((await call("POST", "/api/ethos/attest", bad)).code, 400);
+  assert.equal((await call("DELETE", "/api/ethos/attest")).code, 405);
 });
 
-test("POST checks the request, then refuses without an attester key", async () => {
-  local({ ethosLane: LANE });
-  delete process.env.ETHOS_ATTESTER_KEY_FILE;
-  assert.equal((await call("POST", "/api/ethos/attest", "not json")).code, 400);
-  assert.equal((await call("POST", "/api/ethos/attest", { ...(await signed()), profileId: 0 })).code, 400);
-  assert.equal((await call("POST", "/api/ethos/attest", { ...(await signed()), issuedAt: 1 })).code, 400);
-  const bad = await signed(); bad.ownerSignature = (await signed()).ownerSignature;
-  assert.equal((await call("POST", "/api/ethos/attest", bad)).code, 401);
-  const other = await signed({ profileWallet: Wallet.createRandom().address });
-  assert.equal((await call("POST", "/api/ethos/attest", other)).code, 401, "a separate profile wallet must sign too");
-  const ok = await call("POST", "/api/ethos/attest", await signed());
-  assert.equal(ok.code, 503);
-  assert.equal(ok.body.code, "no_attester");
-  assert.match(ok.body.error, /not open yet/);
-});
-
-test("POST with an attester key file present still signs nothing (501)", async () => {
-  local({ ethosLane: LANE });
-  const f = join(dir, "attester-placeholder.json"); writeFileSync(f, "{}");
-  process.env.ETHOS_ATTESTER_KEY_FILE = f;
-  const r = await call("POST", "/api/ethos/attest", await signed());
-  delete process.env.ETHOS_ATTESTER_KEY_FILE;
-  assert.equal(r.code, 501);
-  assert.equal(r.body.code, "not_built");
-});
-
-test("POST without a lane address says the lane is not deployed", async () => {
-  local({});
-  const owner = Wallet.createRandom(), issuedAt = Math.floor(Date.now() / 1000);
-  const f = { agentId: 9, owner: owner.address, profileId: 7, profileWallet: owner.address, issuedAt };
-  const r = await call("POST", "/api/ethos/attest", { ...f, ownerSignature: await owner.signMessage(ethosMessage({ chainId: 31337, lane: "", ...f })) });
-  assert.equal(r.code, 503);
-  assert.equal(r.body.code, "no_lane");
+test("only an active Ethos profile that lists this very wallet counts", () => {
+  const a = "0x5EB8Afb52104eCf67E9723B778855039dEAfD7c5", good = { profileId: 10, displayName: "ze<b>ta", score: 1431, status: "ACTIVE", userkeys: ["address:" + a, "profileId:10"] };
+  assert.deepEqual(readProfile(good, a.toLowerCase()), { id: 10, name: "zebta", score: 1431, flagged: false, link: "https://app.ethos.network/profile/" + a });
+  for (const o of [{ profileId: null }, { profileId: 0 }, { profileId: "10" }, { status: "INACTIVE" }, { status: "MERGED" }, { userkeys: [] }, { userkeys: ["profileId:10"] }, { score: "1431" }, { score: 2801 }, { score: null }]) assert.equal(readProfile({ ...good, ...o }, a), null, JSON.stringify(o));
+  assert.equal(readProfile(null, a), null);
+  // what the live API answers for a wallet it has never seen: a number, and no profile
+  assert.equal(readProfile({ profileId: null, score: 1200, status: "INACTIVE", userkeys: ["address:" + a] }, a), null);
 });
 
 test("leases: not live without an AgentLease address; other paths fall through", async () => {
