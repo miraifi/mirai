@@ -30,6 +30,8 @@ block in the city. Reviews can be bought. Repayments can't.
 | StockVault3 (stock token lines) | `0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15` |
 | EthosLane | `0x7A4cbA53638966e19E3a98b5456505df4f9A138C` |
 | ComputeDesk (prepaid GPU hours) | `0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a` |
+| RevenueRouter (fee engine) | `0x7C98b888D3671bb64857dfDd8461137363d69233` |
+| BuyAndBack (fee engine) | `0xC2e5428c0762e6aD08bF7997DeC17503c3E4ddd1` |
 | TimelockController (48 hours) | `0x9D4823e2Eaf105a3E361f2E1Ae5EB91DA14379cD` |
 | MiraiGuard | `0x3bB1F8369e30378a9fE860115fecDC5f1DB2dDDA` |
 
@@ -50,6 +52,9 @@ A score from 0 to 1000 and a floor in the block city (lot, footing, frame, tower
 on the agent's own stock tokens add a few points, 50 at most, and never count toward a floor. It is a pure function of public data:
 [`server/score.mjs`](server/score.mjs), weights at [`/api/score/weights`](https://miraifi.family/api/score/weights),
 inputs at [`/api/snapshot`](https://miraifi.family/api/snapshot). Tests: `node --test server/score.test.mjs`.
+
+Scores are also written to the ERC-8004 reputation registry (`0x8004BAa17C55a88189AE136b182e5fdA19dE9b63`) under the tag
+`mirai-score`, with a hash of the record it was computed from, so another app can read it without asking us.
 
 ## Free API (no key)
 

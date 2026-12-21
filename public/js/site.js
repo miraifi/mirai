@@ -122,6 +122,7 @@ async function live() {
     const f = $("#ftrBlock");
     if (f) f.textContent = `${s.chainName} · chain ${s.chainId} · block ${fmt.num(s.block)}`;
     $$("[data-block]").forEach((el) => (el.textContent = fmt.num(s.block)));
+    $$("[data-jobs]").forEach((el) => { el.textContent = fmt.num(s.jobs || 0); el.hidden = !s.jobs; });
     $$("[data-blockline]").forEach((el) => (el.innerHTML = `<i class="dot"></i>live · block ${fmt.num(s.block)}`));
     M.status = s;
     document.dispatchEvent(new CustomEvent("mirai:status", { detail: s }));

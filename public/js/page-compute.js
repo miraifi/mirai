@@ -29,7 +29,7 @@ function table() {
     <td class="sp">${spark(r.history)}</td>
     <td class="r num">${r.providers || "—"}</td>
     <td class="r num">${r.lock && r.price != null ? usd(locked(r.price, mid)) : "—"}</td>
-    <td class="r">${r.lock ? `<a class="btn ghost" href="/app#compute/${esc(r.key)}">Lock</a>` : '<span class="later">later</span>'}</td></tr>`).join("");
+    <td class="r">${r.lock ? `<a class="btn ghost" href="/app#compute/${esc(r.key)}">Lock</a>` : r.next ? '<span class="later soon">soon</span>' : '<span class="later">later</span>'}</td></tr>`).join("");
   const priced = P.rows.filter((r) => r.price != null).length, lockable = P.rows.filter((r) => r.lock).length;
   $("#sideH").textContent = `${priced} models priced, ${lockable} to lock`;
   $("#priceNote").textContent = `The middle of two open price datasets, read every hour. Last reading ${ago(P.updatedAt)}. No number on this board is typed in by hand.`;

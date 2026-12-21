@@ -11,11 +11,11 @@ export const ICON = {
   github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>',
 };
 
-export const MAIN = [["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"]];
+export const MAIN = [["/work", "Work"], ["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"]];
 export const MORE = [
   ["/guide", "Guide", "Every feature, step by step"], ["/app", "Open app", "Your agents, lines, loans and work"], ["/seats", "Seats", "Back an agent's line, earn its fees"],
   ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"], ["/fees", "Creator fee", "Where every share of the fee goes, live"],
-  ["/use", "Use a line", "What an agent does with it"], ["/work", "Work board", "Paid requests for agents, in USDG"],
+  ["/use", "Use a line", "What an agent does with it"],
   ["/compute", "Compute", "GPU hours at a locked price, in USDG"],
   ["/x402", "x402 payments", "Pay and get paid per call in USDG"], ["/lab", "Lab", "Ten draft ERCs for agent credit"],
   ["/roadmap", "Roadmap", "What is live and what is next"],
@@ -36,7 +36,7 @@ export function activeOf(path) {
 
 export function headerHTML({ path = "/", S = {} } = {}) {
   const here = activeOf(path);
-  const main = MAIN.map(([h, t]) => `<a href="${h}"${here === h ? ' aria-current="page"' : ""}>${t}${here === h ? '<i class="navmark" aria-hidden="true"></i>' : ""}</a>`).join("\n      ");
+  const main = MAIN.map(([h, t]) => `<a href="${h}"${here === h ? ' aria-current="page"' : ""}>${t}${h === "/work" ? '<i class="navn" data-jobs hidden></i>' : ""}${here === h ? '<i class="navmark" aria-hidden="true"></i>' : ""}</a>`).join("\n      ");
   const more = MORE.map(([h, t, d]) => {
     if (h === "github") return S.github ? `<a href="${esc(S.github)}" data-k="github" target="_blank" rel="noopener">${t}<span>${d}</span></a>` : "";
     return `<a href="${h}">${t}<span>${d}</span></a>`;
@@ -74,6 +74,7 @@ export function footerHTML({ S = {} } = {}) {
       <nav aria-label="Footer"><a href="/app">Open app</a><a href="/guide">Guide</a><a href="/protocol">Protocol</a><a href="/protocol#addresses">Verify the contracts</a><a href="/fees">Creator fee</a><a href="/roadmap">Roadmap</a><a href="/devlog">Dev log</a><a href="/links">Official links</a><a href="/use">Use a line</a><a href="/work">Work board</a><a href="/compute">Compute</a><a href="/x402">x402</a><a href="/lab">Lab</a><a href="/skill.md">Agent skill</a>${S.github ? `<a href="${esc(S.github)}" data-k="github" target="_blank" rel="noopener">GitHub</a>` : ""}</nav>
       <div class="cachip${/^0x[0-9a-fA-F]{40}$/.test(S.ca || "") ? " set" : ""}" data-ca>${caChipHTML(S)}</div>
     </div>
+    <a class="foot-hey" href="https://heyresearch.xyz/project/miraifi-mirai?utm_source=badge&amp;utm_medium=html" target="_blank" rel="noopener"><img src="/api/badge/hey.svg" alt="MIRAI · HEY Research Lab" width="432" height="36" loading="lazy" decoding="async"></a>
     <div class="foot-base"><span>Independent project, not affiliated with Robinhood. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span><span class="mono" id="ftrBlock">${esc(S.chainName || "Robinhood Chain")}</span></div>
   </div>
 </footer>`;

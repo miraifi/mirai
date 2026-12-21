@@ -24,5 +24,16 @@ async function stats() {
     A.put($("#s-slots"), Number.isFinite(free) ? free.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–");
   } catch { A.put($("#s-slots"), "–"); }
 }
-stats();
-setInterval(stats, 30000);
+// the paid jobs open now; the box stays out of the page while there are none
+async function jobs() {
+  try {
+    const { n, items } = await A.api("/api/work?limit=100");
+    const sum = items.reduce((s, r) => s + Number(r.budget), 0), team = items.length > 0 && items.every((r) => r.team);
+    $("#jobsCall").hidden = !n;
+    if (!n) return;
+    A.put($("#jobsT"), `${fmt.num(n)} paid ${n === 1 ? "job is" : "jobs are"} open`);
+    A.put($("#jobsP"), `${sum.toFixed(2)} USDG in all${team ? ", posted and paid by the MIRAI team" : ""}. New here? Create an agent, apply, get paid.`);
+  } catch {}
+}
+stats(); jobs();
+setInterval(stats, 30000); setInterval(jobs, 60000);

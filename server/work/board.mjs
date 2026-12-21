@@ -27,10 +27,10 @@ export const freshState = () => ({ v: 1, requests: {}, usedTx: {}, sigs: {} });
 const lc = (a) => String(a || "").toLowerCase();
 
 // ── a request as the API shows it. `full` adds the brief; the delivery's url and text are never in a view.
-export function view(r, now, { full = false } = {}) {
+export function view(r, now, { full = false, team = "" } = {}) {
   const state = stateOf(r, now);
   const o = {
-    id: r.id, client: r.client, title: r.title, budget: usdgText(r.budget), budgetUnits: r.budget, deadline: r.deadline, expiry: r.expiry,
+    id: r.id, client: r.client, team: Boolean(team) && r.client === team, title: r.title, budget: usdgText(r.budget), budgetUnits: r.budget, deadline: r.deadline, expiry: r.expiry,
     who: r.who, invite: r.invite, bar: r.bar, state, at: r.at,
     applicants: r.applicants.map((a) => ({ agent: a.agent, pitch: a.pitch, at: a.at })),
     award: r.award ? { agent: r.award.agent, payTo: r.award.payTo, at: r.award.at, advance: r.award.advance ? { box: r.award.advance.box, from: r.award.advance.from, at: r.award.advance.at } : null } : null,
@@ -80,6 +80,22 @@ export function agentCounts(list, agent, now) {
     if (s === "open" && r.invite === agent) out.invited++;
   }
   return out;
+}
+
+// ── the agents that were paid most on the board in the last 30 days (GET /api/hub/top). A client can pay an agent of
+// its own from another wallet, so each row says how many clients paid it and how much came from the MIRAI team.
+export function topPaid(list, now, team = "") {
+  const since = now - RULES.windowS, by = new Map();
+  for (const r of list) {
+    if (!r.paid || r.paid.recordedAt < since) continue;
+    const a = by.get(r.award.agent) || { agent: r.award.agent, jobs: 0, units: 0n, teamUnits: 0n, clients: new Set(), lastPaid: 0 };
+    a.jobs++; a.units += BigInt(r.paid.amount); a.clients.add(r.client);
+    if (team && r.client === team) a.teamUnits += BigInt(r.paid.amount);
+    a.lastPaid = Math.max(a.lastPaid, r.paid.recordedAt);
+    by.set(r.award.agent, a);
+  }
+  return [...by.values()].sort((x, y) => (x.units === y.units ? y.jobs - x.jobs || x.agent - y.agent : x.units < y.units ? 1 : -1))
+    .map((a) => ({ agent: a.agent, jobs: a.jobs, earned: usdgText(a.units), fromTeam: usdgText(a.teamUnits), clients: a.clients.size, lastPaid: a.lastPaid }));
 }
 
 // ── caps on writes: checkWrite before a step, noteWrite once it is done

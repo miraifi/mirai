@@ -730,6 +730,7 @@ html:active-view-transition-type(page)::view-transition-new(root) { animation: 3
 .cp-top .cp-per { font: 400 12px var(--f-body); color: var(--mute); margin-left: 3px; }
 .cp-top .cp-chg { display: block; font-size: 11.5px; line-height: 16px; color: var(--mute); }
 .cp-top .cp-chg.up { color: var(--up, #8fd0a0); } .cp-top .cp-chg.dn { color: var(--down, #e08a7a); }
+.seg button.cp-soon { cursor: default; color: var(--dim); } .seg button.cp-soon small { font-size: 11px; color: var(--brass); margin-left: 2px; }
 .cp-terms { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12.5px; color: var(--mute); }
 .cp-sel { height: 32px; width: auto; max-width: 62%; font-size: 12.5px; padding: 0 10px; }
 .cp-how p { font-size: 12.5px; line-height: 19px; color: var(--mute); margin: 0 0 8px; }

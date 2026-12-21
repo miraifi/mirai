@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { Wallet, Interface, JsonRpcProvider } from "ethers";
 import { config } from "./config.mjs";
 import { withRpc, isRevert } from "./chain.mjs";
-import { inTurn } from "./keeper-turn.mjs";
+import { inTurn, sendRoomy } from "./keeper-turn.mjs";
 import { IO, readMarket, poolSqrt, pxFromSqrt, ethUsd, ADDR } from "./market.mjs";
 
 const KEY_FILE = process.env.KEEPER_KEY_FILE || join(homedir(), ".config", "mirai", "keeper.json");
@@ -84,7 +84,7 @@ async function tick() {
     try { await withRpc((p) => p.call({ from: signer.address, to: oracle, data })); }
     catch (e) { if (isRevert(e)) { console.warn("[oracle] post would revert:", e.shortMessage || e.message); return; } throw e; }
     const w = signer.connect(new JsonRpcProvider(c.rpc[0], c.chainId, { staticNetwork: true }));
-    const { tx, rc } = await inTurn(async () => { const t = await w.sendTransaction({ to: oracle, data }); return { tx: t, rc: await t.wait(1, 120_000) }; });
+    const { tx, rc } = await inTurn(() => sendRoomy(w, { to: oracle, data }));
     if (rc?.status === 1) { oracleStatus.posted++; oracleStatus.lastTx = tx.hash; oracleStatus.lastPrice = Number(d.price); oracleStatus.volatile = d.volatile; oracleStatus.lastPost = Math.floor(Date.now() / 1000); oracleStatus.note = d.note; }
     console.log(`[oracle] post ${d.price}${d.volatile ? " volatile" : ""} ${rc?.status === 1 ? "ok" : "failed"} ${tx.hash}${d.note ? " (" + d.note + ")" : ""}`);
   } catch (e) { console.warn("[oracle]", e.shortMessage || e.message); }

@@ -72,7 +72,7 @@ function buyBox(ctx) {
   const loTerm = P ? Number(P.minTerm) / 86400 : 1, hiTerm = P ? Number(P.maxTerm) / 86400 : 30;
   const termDays = [1, 3, 7, 14, 21, 30].filter((d) => d >= loTerm && d <= hiTerm);
   if (!termDays.includes(st.term)) st.term = termDays.includes(7) ? 7 : termDays[0];
-  box.innerHTML = `<div class="card-h"><h2>Lock GPU hours</h2><div class="seg" role="tablist" aria-label="GPU" id="gpuSeg"><span class="ind"></span>${gpus.map((x) => `<button type="button" role="tab" data-gpu="${esc(x.key)}" aria-selected="${x.key === st.gpu}">${esc(x.name.replace(" 80GB", ""))}</button>`).join("")}</div></div>
+  box.innerHTML = `<div class="card-h"><h2>Lock GPU hours</h2><div class="seg" role="tablist" aria-label="GPU" id="gpuSeg"><span class="ind"></span>${gpus.map((x) => `<button type="button" role="tab" data-gpu="${esc(x.key)}" aria-selected="${x.key === st.gpu}">${esc(x.name.replace(" 80GB", ""))}</button>`).join("")}${D.gpus.filter((x) => x.next && !x.lock).map((x) => `<button type="button" role="tab" aria-selected="false" disabled class="cp-soon"><span>${esc(x.name)}</span> <small>soon</small></button>`).join("")}</div></div>
     <div class="cb">
       <div class="leg leg-in"><div class="leg-top"><label for="cpHours">Hours</label><span class="mono" id="cpBal"></span></div><div class="leg-mid"><input class="amt" id="cpHours" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="10" aria-describedby="cpMsg"><span class="tokc"><span class="t">${I("cal")}</span><span id="cpSym">hours</span></span></div></div>
       <div class="slip cp-terms"><span>They last</span><div class="seg" role="group" aria-label="Expiry" id="termSeg"><span class="ind"></span>${terms.map((t) => `<button type="button" data-days="${t.days}" aria-pressed="${t.days === st.days}">${t.days} days</button>`).join("")}</div></div>
@@ -100,7 +100,11 @@ function buyBox(ctx) {
   const msg = (t, warn) => { const m = $("#cpMsg", box); m.textContent = t; m.className = "qmsg" + (warn ? " warn" : ""); };
   const series = () => D.series.find((s) => s.gpu === st.gpu && s.days === st.days && s.open) || null;
   const clear = () => { st.quote = null; ["#qMkt", "#qAdd", "#qPer", "#qExp", "#qCost", "#qLoan", "#qFee", "#qDue"].forEach((k) => ($(k, box).textContent = "—")); };
+  // only the expiries this GPU has a series open for (all of them before the contract is live)
+  const has = (d) => !L.desk || D.series.some((s) => s.gpu === st.gpu && s.days === d && s.open);
   const paint = (instant) => {
+    if (!has(st.days)) st.days = (terms.find((t) => has(t.days)) || terms[0]).days;
+    $$("[data-days]", termSeg).forEach((b) => (b.hidden = !has(+b.dataset.days)));
     $$("[data-gpu]", gpuSeg).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gpu === st.gpu)));
     $$("[data-days]", termSeg).forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.days === st.days)));
     segInd(gpuSeg, $(`[data-gpu="${st.gpu}"]`, gpuSeg), instant); segInd(termSeg, $(`[data-days="${st.days}"]`, termSeg), instant);

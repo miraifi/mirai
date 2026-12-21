@@ -25,7 +25,7 @@ on a fork of Robinhood Chain (see `contracts/test/fork/` for the pattern). Never
 
 - The contracts in `config/deployments.json` for chain 4663: the pool, lens, invite bond, treasury and seat vaults,
   the stock vaults, the Ethos lane, the seat oracle, the compute desk and its hour tokens, the creator-fee splitter, the seat and
-  stock funders, the pool price reader, `MiraiGuard` and the timelock, and the v2 agent contracts (AutoRepay, LineKey,
+  stock funders, the pool price reader, the fee engine (RevenueRouter, BuyAndBack, their price check and router), `MiraiGuard` and the timelock, and the v2 agent contracts (AutoRepay, LineKey,
   AgentLease, IncomeRouter).
 - The site and its API at miraifi.family, the hosted MCP server, and the npm packages `@miraifi/*`.
 

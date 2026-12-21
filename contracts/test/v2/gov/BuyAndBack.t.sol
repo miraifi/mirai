@@ -6,10 +6,9 @@ import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.so
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-import {IPriceOracle} from "../../../src/interfaces/IPriceOracle.sol";
 import {BuyAndBack} from "../../../src/v2/gov/BuyAndBack.sol";
 import {GuardianPause} from "../../../src/v2/gov/GuardianPause.sol";
-import {IMiraiSwapRouter} from "../../../src/v2/gov/interfaces/IGovDeps.sol";
+import {IMiraiSwapRouter, IBuyPrice} from "../../../src/v2/gov/interfaces/IGovDeps.sol";
 
 import {GovTestBase} from "./GovTestBase.sol";
 import {MockSwapRouter} from "./mocks/GovMocks.sol";
@@ -22,7 +21,7 @@ contract BuyAndBackTest is GovTestBase {
     function test_buy_sendsTheTokensToTheSink() public {
         _fundBuyBack(700e6); // day budget = 100
         vm.expectEmit(true, false, false, true, address(buyBack));
-        emit BuyAndBack.Bought(stranger, 100e6, 100_000e18, MIRAI_PRICE);
+        emit BuyAndBack.Bought(stranger, 100e6, 100_000e18, MIRAI_PRICE * 1e12);
         vm.prank(stranger);
         uint256 got = buyBack.buy(100e6, 0);
         assertEq(got, 100_000e18);
@@ -74,7 +73,7 @@ contract BuyAndBackTest is GovTestBase {
     function test_buy_priceFloorFromTheOracle() public {
         _fundBuyBack(700e6);
         (uint256 price, uint256 floorOut) = buyBack.quoteFloor(100e6);
-        assertEq(price, MIRAI_PRICE);
+        assertEq(price, MIRAI_PRICE * 1e12);
         assertEq(floorOut, 98_500e18); // 100,000 less 1.5%
         // a venue paying 2% under the oracle is refused
         swapRouter.setRate(980e18);
@@ -90,6 +89,22 @@ contract BuyAndBackTest is GovTestBase {
         vm.expectRevert("router: minOut");
         buyBack.buy(100e6, 100_001e18);
         buyBack.buy(100e6, 99_000e18);
+    }
+
+    /// @dev $0.0000133 a token, about where it trades: whole USDG base units would call that 13 and miss by 2%.
+    function test_buy_floorIsExactFarUnderACent() public {
+        BuyAndBack bb = new BuyAndBack(
+            IERC20(address(usdg)),
+            IERC20(address(mirai)),
+            IMiraiSwapRouter(address(swapRouter)),
+            IBuyPrice(address(new FixedBuyPrice(13.3e12))),
+            address(0),
+            address(this),
+            guardian
+        );
+        (uint256 price, uint256 floorOut) = bb.quoteFloor(1e6);
+        assertEq(price, 13.3e12);
+        assertApproxEqRel(floorOut, uint256(1e24) * 10 / 133 * 9_850 / 10_000, 1e6);
     }
 
     function test_buy_unusablePrices() public {
@@ -138,7 +153,7 @@ contract BuyAndBackTest is GovTestBase {
             IERC20(address(usdg)),
             IERC20(address(0)),
             IMiraiSwapRouter(address(0)),
-            IPriceOracle(address(0)),
+            IBuyPrice(address(0)),
             safe,
             address(this),
             guardian
@@ -209,5 +224,17 @@ contract BuyAndBackTest is GovTestBase {
         } catch {
             assertEq(usdg.balanceOf(address(buyBack)), balance);
         }
+    }
+}
+
+contract FixedBuyPrice {
+    uint256 internal immutable _p;
+
+    constructor(uint256 p) {
+        _p = p;
+    }
+
+    function getPrice(address) external view returns (uint256, uint256, bool) {
+        return (_p, block.timestamp, false);
     }
 }

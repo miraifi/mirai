@@ -20,6 +20,7 @@
 //             whole escrow back after the contract's session timeout (reclaim).
 //   desk    · a machine is released when its escrow is used up, and well before the reclaim time; the provider is
 //             also told to stop it by itself (stopAt). A machine priced far above the board price is refused.
+import { roomy } from "../keeper-turn.mjs";
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -100,7 +101,7 @@ async function send(fn, args) {
   return withRpc(async (p) => {
     const c = new Contract(d.address, ABI, new Wallet(key.privateKey, p));
     await c[fn].staticCall(...args);
-    const tx = await c[fn](...args);
+    const tx = await c[fn](...args, { gasLimit: roomy(await c[fn].estimateGas(...args)) });
     const rc = await tx.wait();
     if (!rc || rc.status !== 1) throw new Error("the settlement failed on chain");
     return tx.hash;

@@ -10,7 +10,7 @@
 //
 // The choice: ?lang=<code> (saved), then the saved choice, then the browser's first language on a first visit.
 // /js/vt-safe.js runs the same choice before the first paint and hides the page until it is translated (1.5 s at most).
-const VER = "fc0db218";
+const VER = "12655f9b";
 export const LANGS = [
   ["en", "English", "EN"], ["zh", "简体中文", "简"], ["zh-TW", "繁體中文", "繁"], ["ko", "한국어", "KO"], ["ja", "日本語", "JA"],
   ["vi", "Tiếng Việt", "VI"], ["ru", "Русский", "RU"], ["es", "Español", "ES"], ["tr", "Türkçe", "TR"], ["id", "Bahasa Indonesia", "ID"],
@@ -51,7 +51,7 @@ const ATTRS = ["placeholder", "title", "aria-label", "alt"];
 const KEEP_CLASS = /(?:^|\s)(?:mono|addr|notranslate|hash|tx|num)(?:\s|$)/;
 const LETTERS = /[A-Za-z]{2}/;
 
-const skipEl = (el) => SKIP.has(el.localName) || el.closest?.("[translate=no],[data-i18n=off],.i18n-pick") !== null;
+const skipEl = (el) => SKIP.has(el.localName) || el.closest?.("[translate=no],[data-i18n=off],.i18n-pick,.code,.app-pre") !== null;   // .code: a code box keeps its line breaks
 const keepWhole = (n) => ATOMIC.has(n.localName) || !!n.id || n.getAttribute("translate") === "no" || KEEP_CLASS.test(n.getAttribute("class") || "") || n.isContentEditable;
 function allInline(el) {
   for (const c of el.children) {
@@ -112,7 +112,7 @@ const done = new WeakMap();                // element → the text it was last s
 // Values move ("28,454 agents", "5h ago", "Split: 0.01 ETH"): when a key has no translation of its own, it is looked up
 // with every number, date and address replaced by a slot, and the page's own values go back into the translation. Tag
 // numbers are left alone. A line joined with " · " is looked up part by part.
-const NUM = /<\/?\d+\/?>|0x[0-9a-fA-F]{4,}(?:…[0-9a-fA-F]{4})?|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: \d{4})?(?:, \d{1,2}:\d{2} UTC)?|\d+(?:,\d{3})*(?:\.\d+)?/g;
+const NUM = /<\/?\d+\/?>|\b[0-9a-f]{16}\b|0x[0-9a-fA-F]{4,}(?:…[0-9a-fA-F]{4})?|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: \d{4})?(?:, \d{1,2}:\d{2} UTC)?|\d+(?:,\d{3})*(?:\.\d+)?/g;
 function byNumbers(key) {
   const nums = [], m = key.replace(NUM, (x) => (x[0] === "<" ? x : (nums.push(x), "{}")));
   const tr = nums.length ? dictN?.[hash(m)] : undefined;
@@ -126,10 +126,13 @@ function byTicker(key) {
   return tr && tr.replaceAll("AAPL", t);
 }
 const one = (key) => dict[hash(key)] ?? byNumbers(key) ?? byTicker(key);
+// "Open" is a button on most pages and the state of a paid request on the work board: the state has its own words
+const WORK = /^\/work\b/.test(location.pathname);
+const stateKey = (key, el) => (key === "Open" && (WORK || !el || el.localName === "dd") ? "Open (state)" : key);
 function byParts(key) {
   if (!key.includes(" · ")) return undefined;
   let hit = false;
-  const out = key.split(" · ").map((p) => { const tr = one(p); if (tr === undefined) return p; hit = true; return tr; });
+  const out = key.split(" · ").map((p) => { const tr = one(stateKey(p)) ?? one(p); if (tr === undefined) return p; hit = true; return tr; });
   return hit ? out.join(" · ") : undefined;
 }
 const look = (kind, key) => { if (seen && !seen.has(key)) seen.set(key, kind); return dict ? one(key) ?? byParts(key) : undefined; };
@@ -144,7 +147,7 @@ function attrs(el) {
 function unit(el) {
   const nodes = [], key = norm(serialize(el, nodes));
   if (key && wordy(key) && done.get(el) !== key) {
-    const tr = look("u", key);
+    const tr = look("u", stateKey(key, el)) ?? look("u", key);
     const ops = tr && tr !== key ? plan(tr, nodes, key) : null;
     if (ops) { el.replaceChildren(build(ops, nodes)); done.set(el, norm(serialize(el, []))); }
   }
@@ -153,7 +156,7 @@ function unit(el) {
 }
 function text(n) {
   const v = n.data, key = norm(v); if (!key || !LETTERS.test(key)) return;
-  const tr = look("t", key); if (!tr || tr === key) return;
+  const tr = look("t", stateKey(key, n.parentElement || n)) ?? look("t", key); if (!tr || tr === key) return;
   const lead = v.match(/^\s*/)[0], tail = v.match(/\s*$/)[0];
   n.data = lead + tr + tail;
 }
@@ -239,6 +242,7 @@ async function start() {
     } catch {}
   }
   if (!dict && !COLLECT) { unhide(); return; }
+  if (dict) { const ask = window.confirm; window.confirm = (m) => ask.call(window, look("a", norm(String(m ?? ""))) || m); }   // the browser's own yes/no box
   const run = () => {
     applying = true;
     try {

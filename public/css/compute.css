@@ -14,6 +14,7 @@
 .cp-tbl .src1 { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .cp-tbl .btn { height: 34px; padding: 0 14px; font-size: 13px; }
 .cp-tbl .later { color: var(--faint); font-size: 13px; }
+.cp-tbl .later.soon { color: var(--brass-l, #e4d3a2); }
 
 .cp-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .cp-steps > div { background: var(--bg); padding: 24px 20px; min-width: 0; }

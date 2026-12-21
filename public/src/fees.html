@@ -31,13 +31,22 @@ js: page-fees
       <p class="hint" id="moving" hidden></p>
       <ol class="flow" id="flow">
         <li class="fstep"><div class="fn">1</div><div><h3>Pons hook</h3><p>The creator fee of every trade collects here until Pons sweeps it to its escrow.</p><dl class="kv"><dt>Waiting now</dt><dd data-f="ponsK">—</dd></dl></div></li>
-        <li class="fstep"><div class="fn">2</div><div><h3>MiraiFeeSplitter</h3><p>Holds the creator fee role. Anyone can call the split; MIRAI's keeper runs it. <span data-f="shareP">10%</span> goes to the seat funder, the rest to the team.</p><dl class="kv"><dt>Split so far</dt><dd data-f="splitK">—</dd><dt>Seat share now</dt><dd data-f="shareK">—</dd><dt>Market cap / 20% at</dt><dd data-f="mcK">—</dd><dt>Fees before activation, paid to the team</dt><dd data-f="earlyK">—</dd></dl><p class="fa" data-a="splitter"></p></div></li>
+        <li class="fstep"><div class="fn">2</div><div><h3>MiraiFeeSplitter</h3><p>Holds the creator fee role. Anyone can call the split; MIRAI's keeper runs it. <span data-f="shareP">20%</span> goes to the seat funder, the rest to the team.</p><dl class="kv"><dt>Split so far</dt><dd data-f="splitK">—</dd><dt>Seat share now</dt><dd data-f="shareK">—</dd><dt>Market cap / 20% at</dt><dd data-f="mcK">—</dd><dt>Fees before activation, paid to the team</dt><dd data-f="earlyK">—</dd></dl><p class="fa" data-a="splitter"></p></div></li>
         <li class="fstep split2">
           <div class="fbranch"><div class="fn">3a</div><div><h3>Seat funder → seat vault</h3><p>Swaps its ETH to USDG and adds it to the seat vault, which backs the lines of agents whose owners stake $<span data-sym>MIRAI</span>.</p><dl class="kv"><dt>Received</dt><dd data-f="seatIn">—</dd><dt>Swapped</dt><dd data-f="seatSwapped">—</dd><dt>USDG added</dt><dd data-f="seatUsdg">—</dd><dt>ETH waiting to swap</dt><dd data-f="seatWait">—</dd><dt>Added by the team directly</dt><dd data-f="seatDirect">—</dd><dt>Seat vault USDG now</dt><dd data-f="seatFree">—</dd></dl><p class="fa" data-a="seatFunder"></p></div></div>
           <div class="fbranch"><div class="fn">3b</div><div><h3>Team wallet</h3><p>The rest of each split. From it the team sends the stock share below.</p><dl class="kv"><dt>Received</dt><dd data-f="teamIn">—</dd></dl><p class="fa" data-a="team"></p></div></div>
         </li>
         <li class="fstep"><div class="fn">4</div><div><h3>Stock funder → stock vault</h3><p>The team sends ETH equal to 10% of every split since 21 Dec 2026. The stock funder runs the same code as the seat funder: it swaps the ETH to USDG and adds it to the stock vault, and it has no way to send it anywhere else. The vault holds USDG, not stocks: it is the money lent to people who lock their own stock tokens as collateral.</p><dl class="kv"><dt>Committed so far</dt><dd data-f="stCommit">—</dd><dt>Received</dt><dd data-f="stIn">—</dd><dt>Still to send</dt><dd data-f="stOwed">—</dd><dt>USDG added</dt><dd data-f="stUsdg">—</dd><dt>Added by the team directly</dt><dd data-f="stDirect">—</dd><dt>Stock vault USDG now</dt><dd data-f="stockFree">—</dd></dl><p class="fa" data-a="stockFunder"></p></div></li>
       </ol>
+    </div>
+  </section>
+
+  <section class="floor tight" id="engine" hidden>
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">The fee engine</div><div><h2 class="fl-title">The pool's own revenue,<br><em>apart from the creator fee.</em></h2><p class="fl-lede">A quarter of every loan fee stays in the pool as its reserve. Once the reserve is over its floor, the part above can be sent here through the 48-hour timelock. A contract splits it three ways, and one part buys $<span data-sym>MIRAI</span> in small steps and burns it. USDG leaves it only through that split. Changing the shares or where a part goes waits 48 hours in public first.</p></div></div>
+      <dl class="kv"><dt>Pool reserve now</dt><dd data-e="reserve">—</dd><dt>Split so far</dt><dd data-e="split">—</dd><dt>Staked by the treasury</dt><dd data-e="treasury">—</dd><dt>Added to the pool's reserve</dt><dd data-e="back">—</dd><dt>Spent on $<span data-sym>MIRAI</span></dt><dd data-e="spent">—</dd><dt>$<span data-sym>MIRAI</span> bought and burned</dt><dd data-e="burned">—</dd><dt>Waiting to buy</dt><dd data-e="held">—</dd></dl>
+      <p class="muted fnote" data-e="rule"></p>
+      <p class="fa" data-e="router"></p><p class="fa" data-e="buyer"></p>
     </div>
   </section>
 

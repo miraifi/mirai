@@ -17,12 +17,12 @@ import {RevenueRouter} from "../src/v2/gov/RevenueRouter.sol";
 import {BuyAndBack} from "../src/v2/gov/BuyAndBack.sol";
 import {EthosLane} from "../src/v2/gov/EthosLane.sol";
 import {TokenSeatVault} from "../src/v2/gov/TokenSeatVault.sol";
-import {IStewardPool, IReserveFunder, IMiraiSwapRouter} from "../src/v2/gov/interfaces/IGovDeps.sol";
+import {IStewardPool, IReserveFunder, IMiraiSwapRouter, IBuyPrice} from "../src/v2/gov/interfaces/IGovDeps.sol";
 import {MockUSDG} from "../test/mocks/MockUSDG.sol";
 import {MockERC20} from "../test/mocks/MockERC20.sol";
 import {MockRegistry} from "../test/mocks/MockRegistry.sol";
 import {MockPriceOracle} from "../test/mocks/MockPriceOracle.sol";
-import {MockSwapRouter} from "../test/v2/gov/mocks/GovMocks.sol";
+import {MockSwapRouter, MockBuyPrice} from "../test/v2/gov/mocks/GovMocks.sol";
 
 /// @title DeployV2Gov
 /// @notice Deploys MIRAI's v2 governance set: a TimelockController (the Safe proposes, executes and cancels; no admin),
@@ -164,7 +164,7 @@ contract DeployV2Gov is MiraiDeployer {
             IERC20(c.usdg),
             IERC20(c.token),
             IMiraiSwapRouter(c.swapRouter),
-            IPriceOracle(c.oracle),
+            IBuyPrice(c.oracle == address(0) ? address(0) : address(new MockBuyPrice(c.oracle))),
             c.buyRecipient,
             tl,
             c.guardian

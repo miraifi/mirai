@@ -3,6 +3,7 @@
 // deployed; the key needs a little ETH for gas and holds no funds. A price is posted when it moved by 0.5% or more,
 // or when the posted one is older than 12 hours. The contract limits one post to maxMoveBps of the last price, so a
 // bigger move is walked there over several posts, and every post is simulated first.
+import { roomy } from "../keeper-turn.mjs";
 import { readFileSync } from "node:fs";
 import { Contract, Wallet, parseUnits } from "ethers";
 import { withRpc } from "../chain.mjs";
@@ -47,7 +48,7 @@ async function tick() {
       }
       if (!ids.length) return;
       await c.postPrices.staticCall(ids, prices);
-      const tx = await c.postPrices(ids, prices);
+      const tx = await c.postPrices(ids, prices, { gasLimit: roomy(await c.postPrices.estimateGas(ids, prices)) });
       await tx.wait();
       posterStatus.lastAt = Date.now(); posterStatus.lastTx = tx.hash; posterStatus.lastError = "";
       console.log(`[compute] posted ${ids.length} price${ids.length === 1 ? "" : "s"} · ${tx.hash}`);

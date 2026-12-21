@@ -53,3 +53,13 @@ interface IMiraiSwapRouter {
         external
         returns (uint256 amountOut);
 }
+
+/// @title IBuyPrice
+/// @notice The price source BuyAndBack holds every buy to. $MIRAI trades far under a cent, where a price in whole USDG
+///         base units would be rounded by several percent, so this one carries twelve more digits.
+interface IBuyPrice {
+    /// @return price USDG base units (6 decimals) per one whole token, times 1e12
+    /// @return updatedAt when the price was last updated
+    /// @return volatile_ true when the source asks buyers to wait
+    function getPrice(address token) external view returns (uint256 price, uint256 updatedAt, bool volatile_);
+}

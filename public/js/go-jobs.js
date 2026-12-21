@@ -23,7 +23,7 @@ export async function render(el, ctx) {
   const list = rows.length ? `<div class="go-rows">${rows.map((r) => {
     const left = Math.max(0, max - (r.applicants?.length || 0));
     const appliedBy = (r.applicants || []).filter((x) => mine.includes(Number(x.agent))).map((x) => "#" + x.agent);
-    return `<div class="go-row"><div><a class="t" href="/work?id=${esc(r.id)}">${esc(r.title)}</a><small>${esc(r.budget)} USDG · deliver by ${g.when(r.deadline)} (${g.rel(r.deadline)}) · open to ${esc(WHO_SHORT[r.who] || r.who)}${r.invite != null ? ` · invited: agent #${esc(String(r.invite))}` : ""} · ${left} of ${max} places left${appliedBy.length ? ` · you applied with ${appliedBy.join(", ")}` : ""}</small><small>client ${g.shortA(r.client)}</small></div>
+    return `<div class="go-row"><div><a class="t" href="/work?id=${esc(r.id)}">${esc(r.title)}</a><small>${esc(r.budget)} USDG · deliver by ${g.when(r.deadline)} (${g.rel(r.deadline)}) · open to ${esc(WHO_SHORT[r.who] || r.who)}${r.invite != null ? ` · invited: agent #${esc(String(r.invite))}` : ""} · ${left} of ${max} places left${appliedBy.length ? ` · you applied with ${appliedBy.join(", ")}` : ""}</small><small>client ${g.shortA(r.client)}${r.team ? " · the MIRAI team" : ""}</small></div>
       <div class="input-row"><a class="btn sm ${left && !appliedBy.length ? "primary" : "ghost"}" href="/work?id=${esc(r.id)}">${appliedBy.length ? "See it" : left ? "Open and apply" : "See it"}</a></div></div>`;
   }).join("")}</div>` : `<p class="note">No open request for your agents right now.</p>`;
   // what the board holds for each of the wallet's agents

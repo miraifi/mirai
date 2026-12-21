@@ -44,7 +44,8 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith(".html"))) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
   <meta name="description" content="${desc}">${meta.noindex ? `
-  <meta name="robots" content="noindex, nofollow">` : ""}
+  <meta name="robots" content="noindex, nofollow">` : ""}${meta.feed ? `
+  <link rel="alternate" type="application/rss+xml" title="MIRAI dev log" href="${meta.feed}">` : ""}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MIRAI">
   <meta property="og:title" content="${title}">

@@ -6,15 +6,20 @@ import * as g from "/js/go-v2.js";
 const { $, $$, esc, S, wallet, toast } = M;
 const E = g.ethers, box = $("#fund");
 const VIEW = ["function payout() view returns (address)", "function team() view returns (address)", "function sponsorId() view returns (uint256)", "function fund(uint256 assets)"];
+const ENGINE = ["function distribute() returns (uint256,uint256,uint256)", "function unsplit() view returns (uint256)"];
+const BUYER = ["function buy(uint256 amountIn, uint256 minOut) returns (uint256)", "function maxBuyNow() view returns (uint256)"];
+const SEND = ["function transfer(address to, uint256 amount) returns (bool)"];
+const DOLLAR = 1_000_000n;
 const FREE = ["function free(uint256 sponsorId) view returns (uint256)"];
 const GAS = E.parseEther("0.0004"); // kept back for the transactions
 const SYM = "$" + (S.tokenSymbol || "MIRAI");
 const VAULTS = [
-  { k: "ethos", at: S.v2?.ethosLane, name: "Ethos lane", what: "10 USDG first lines, nothing locked", start: 50 },
-  { k: "seat", at: S.contracts?.seatVault2, name: `${SYM} vault`, what: `lines backed by staked ${SYM}`, start: 50 },
-  { k: "stock", at: S.contracts?.stockVault3, name: "Stock vault", what: "lines backed by stock tokens", start: 0 },
+  { k: "ethos", at: S.v2?.ethosLane, name: "Ethos lane", what: "10 USDG first lines, nothing locked" },
+  { k: "seat", at: S.contracts?.seatVault2, name: `${SYM} vault`, what: `lines backed by staked ${SYM}` },
+  { k: "stock", at: S.contracts?.stockVault3, name: "Stock vault", what: "lines backed by stock tokens" },
+  { k: "engine", at: S.v2?.buyAndBack && S.v2?.revenueRouter, engine: true, name: "Fee engine", what: `split three ways; part of it buys and burns ${SYM}` },
 ].filter((v) => v.at);
-const want = Object.fromEntries(VAULTS.map((v) => [v.k, String(v.start)]));
+const ask = new URLSearchParams(location.search), want = Object.fromEntries(VAULTS.map((v) => [v.k, /^\d{1,6}(\.\d{1,6})?$/.test(ask.get(v.k) || "") ? ask.get(v.k) : "0"])); // /fund.html?engine=4 fills one field
 const six = (s) => { try { return String(s).trim() === "" ? 0n : g.toUnits(s); } catch { return null; } };
 const eth = (v, d = 4) => `${Number(E.formatEther(v)).toFixed(d)} ETH`;
 const see = (a, abi = VIEW) => new E.Contract(a, abi, g.reader());
@@ -24,9 +29,9 @@ async function look() {
   const [ethBal, usd, team, ...rest] = await Promise.all([
     p.getBalance(wallet.address), usdg.balanceOf(wallet.address),
     S.contracts.feeSplitter ? see(S.contracts.feeSplitter).team().catch(() => "") : "",
-    ...VAULTS.map(async (v) => { const c = see(v.at), [pay, id] = await Promise.all([c.payout(), c.sponsorId()]); return { ...v, pay, free: BigInt(await see(S.contracts.pool, FREE).free(id)) }; }),
+    ...VAULTS.map(async (v) => { if (v.engine) { const [w, max] = await Promise.all([see(v.at, ENGINE).unsplit(), see(S.v2.buyAndBack, BUYER).maxBuyNow()]); return { ...v, free: BigInt(w), max: BigInt(max) }; } const c = see(v.at), [pay, id] = await Promise.all([c.payout(), c.sponsorId()]); return { ...v, pay, free: BigInt(await see(S.contracts.pool, FREE).free(id)) }; }),
   ]);
-  return { eth: BigInt(ethBal), usdg: BigInt(usd), ours: [team, ...rest.map((v) => v.pay)].some((a) => a && g.same(a, wallet.address)), vaults: rest };
+  return { eth: BigInt(ethBal), usdg: BigInt(usd), ours: [team, ...rest.map((v) => v.pay || "")].some((a) => a && g.same(a, wallet.address)), vaults: rest };
 }
 
 // how much ETH buys `need` USDG now, with 1% to spare, and the quote for exactly that
@@ -56,7 +61,39 @@ const swapStep = (sw, total) => ({
     c.say(`Done: the wallet holds ${g.usdg(have)}.`);
   },
 });
-const fundSteps = (v) => [
+// The contract refuses a buy while the price runs ahead of its half-hour average. So this step waits: it asks the chain
+// every few seconds whether the buy would pass, and brings up the wallet only when it would. Nothing is sent before that.
+const heldBy = (e) => { const d = [e?.data, e?.info?.error?.data, e?.error?.data].find((x) => typeof x === "string") || ""; if (!d.startsWith("0x8b063d73")) return null; const [need, got] = E.AbiCoder.defaultAbiCoder().decode(["uint256", "uint256"], "0x" + d.slice(10)); return got > 0n ? Number(((need - got) * 1000n) / got) / 10 : 0; }; // V4TooLittleReceived(least, got)
+const buyStep = {
+  title: `Buy ${SYM} and burn it`, body: "At most what one buy may spend now. The contract refuses a price more than 2% above the pool's 30-minute average, on top of the pool's own 3% fee.",
+  skip: async () => ((await see(S.v2.buyAndBack, BUYER).maxBuyNow()) < DOLLAR ? "Nothing to buy with yet: a buy needs 1 USDG in the buyer and an hour since the last one." : false),
+  run: async (c) => {
+    const at = S.v2.buyAndBack, eye = see(at, BUYER), title = document.title, end = Date.now() + 3 * 3600_000; let misses = 0;
+    try {
+      for (;;) {
+        try {
+          const max = await eye.maxBuyNow();
+          if (max < DOLLAR) throw Object.assign(new Error("Somebody else just started this buy, so there is nothing left to buy with for the next hour."), { stop: true });
+          await eye.buy.staticCall(max, 0n, { from: wallet.address });
+          document.title = "Confirm in your wallet"; return await c.tx(new E.Contract(at, BUYER, await g.connect()), "buy", [max, 0n]);
+        } catch (e) {
+          const off = heldBy(e);
+          if (off == null && (e.stop || e.stage === "check" || e.code === "ACTION_REJECTED" || e.code === "CALL_EXCEPTION" || ++misses > 5)) throw e;
+          if (off != null) { misses = 0; c.say(`Waiting for the price: it is about ${off.toFixed(1)}% too high for this contract. Keep this page open. Your wallet asks as soon as it fits, and until then nothing is sent.`); }
+        }
+        document.title = "Waiting for the price"; if (Date.now() > end) throw new Error("The price stayed too high for three hours. Nothing was spent: the USDG stays in the buyer.");
+        await new Promise((r) => setTimeout(r, 8000));
+      }
+    } finally { document.title = title; }
+  },
+};
+// the fee engine: send the USDG, split it, and let its buyer spend what one buy may spend now
+const engineSteps = (v) => [
+  { title: `Send ${g.usdg(v.amt)} to the fee engine`, body: "It cannot be taken back: the contract only pays its three parts.", run: async (c) => c.tx(new E.Contract(S.contracts.usdg, SEND, await g.connect()), "transfer", [v.at, v.amt]) },
+  { title: "Split it", body: "One part is staked by the treasury, one goes to the buyer, one to the pool's reserve.", skip: async () => ((await see(v.at, ENGINE).unsplit()) < DOLLAR ? "Already split." : false), run: async (c) => c.tx(new E.Contract(v.at, ENGINE, await g.connect()), "distribute", [], { gasLimit: 1_500_000n }) },
+  buyStep,
+];
+const fundSteps = (v) => v.engine ? engineSteps(v) : [
   { title: `Approve ${g.usdg(v.amt)} for the ${v.name}`, body: "Exactly this amount, for this vault only.", skip: async () => ((await g.allowance(S.contracts.usdg, v.at)) >= v.amt ? "Your approval already covers it." : false), run: async (c) => c.tx(await g.usdgToken(true), "approve", [v.at, v.amt]) },
   { title: `Put ${g.usdg(v.amt)} in the ${v.name}`, body: "It backs lines right away.", run: async (c) => c.tx(new E.Contract(v.at, VIEW, await g.connect()), "fund", [v.amt]) },
 ];
@@ -76,9 +113,9 @@ async function paint() {
     return;
   }
   box.innerHTML = `<dl class="kv"><dt>Wallet</dt><dd class="mono">${g.shortA(wallet.address)}</dd><dt>It holds</dt><dd>${g.usdg(d.usdg)} and ${eth(d.eth)}</dd></dl>
-    <div class="go-form" style="margin-top:14px">${d.vaults.map((v) => `<div class="field wide"><label for="f_${v.k}">${esc(v.name)}: ${esc(v.what)}. Free now ${g.usdg(v.free)}</label><input class="input mono" id="f_${v.k}" inputmode="decimal" value="${esc(want[v.k])}"></div>`).join("")}</div>
+    <div class="go-form" style="margin-top:14px">${d.vaults.map((v) => `<div class="field wide"><label for="f_${v.k}">${esc(v.name)}: ${esc(v.what)}. ${v.engine ? `Waiting there ${g.usdg(v.free)}` : `Free now ${g.usdg(v.free)}`}</label><input class="input mono" id="f_${v.k}" inputmode="decimal" value="${esc(want[v.k])}"></div>`).join("")}</div>
     <p class="note" id="sum" style="margin-top:12px"></p><p class="go-why" id="fWhy" hidden></p>
-    <div class="input-row"><button class="btn primary" type="button" id="run">Fund</button></div>`;
+    <div class="input-row"><button class="btn primary" type="button" id="run">Fund</button>${d.vaults.some((v) => v.max >= DOLLAR) ? `<button class="btn" type="button" id="buy">Buy ${esc(SYM)} with the ${g.usdg(d.vaults.find((v) => v.engine).max)} waiting</button>` : ""}</div>`;
   const plan = () => {
     const list = d.vaults.map((v) => ({ ...v, amt: six($(`#f_${v.k}`).value) })), bad = list.find((v) => v.amt == null);
     const total = bad ? 0n : list.reduce((s, v) => s + v.amt, 0n), miss = total > d.usdg ? total - d.usdg : 0n;
@@ -88,6 +125,7 @@ async function paint() {
   };
   $$("input", box).forEach((i) => { i.oninput = () => { want[i.id.slice(2)] = i.value; plan(); }; });
   plan();
+  if ($("#buy")) $("#buy").onclick = async () => { busy = true; await g.steps({ title: `Buy ${SYM} and burn it`, intro: "The USDG is already in the buyer.", list: [buyStep] }); busy = false; paint(); };
   $("#run").onclick = async () => {
     const { list, total, miss } = plan(); if (!total) return;
     g.refuse($("#fWhy"), "");

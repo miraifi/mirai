@@ -61,7 +61,7 @@ const iso = (t) => (t ? new Date(t * 1000).toISOString().replace(".000Z", "Z") :
 function row(r) {
   return {
     id: r.id, title: fence(r.title, 200), budgetUsdg: r.budget, state: r.state, deadline: iso(r.deadline), applyUntil: iso(r.expiry),
-    who: r.who, invite: r.invite, client: r.client, applicants: r.applicants?.length || 0, awardedTo: r.award?.agent ?? null,
+    who: r.who, invite: r.invite, client: r.client, postedByMiraiTeam: Boolean(r.team), applicants: r.applicants?.length || 0, awardedTo: r.award?.agent ?? null,
     paid: r.paid ? { kind: r.paid.kind, tx: r.paid.tx } : null,
   };
 }
@@ -70,7 +70,7 @@ function row(r) {
 export function clientParagraph(f) {
   if (!f) return "No figures about this client could be read.";
   const bal = f.usdg != null ? ` Its wallet held ${f.usdg} USDG at ${iso(f.usdgAt)}.` : " Its USDG balance could not be read.";
-  return `Client ${f.client} on the MIRAI work board, last 30 days: ${f.posted} posted, ${f.paid} paid, ${f.rejectedAfterDelivery} rejected after delivery, ${f.cancelledAfterAward} cancelled after an award, ${f.closedUnpaid} closed unpaid after a delivery.${bal} Recompute the counts from GET ${f.recompute}.`;
+  return `${f.team ? "This client is the MIRAI team's own wallet. " : ""}Client ${f.client} on the MIRAI work board, last 30 days: ${f.posted} posted, ${f.paid} paid, ${f.rejectedAfterDelivery} rejected after delivery, ${f.cancelledAfterAward} cancelled after an award, ${f.closedUnpaid} closed unpaid after a delivery.${bal} Recompute the counts from GET ${f.recompute}.`;
 }
 
 export async function callWorkTool(name, args = {}, ctx = {}) {

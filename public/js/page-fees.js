@@ -65,6 +65,20 @@ function draw(d) {
   $("#ftx tbody").innerHTML = ev.length ? ev.map((e) => row(e, a)).join("") : `<tr><td colspan="4" class="muted">No movements yet.</td></tr>`;
 }
 
-async function load() { try { draw(await api("/api/fees")); } catch { /* keep the last numbers */ } }
+// the fee engine: shown once its contracts are live
+function engine(d) {
+  const box = $("#engine"); if (!box || !d?.live) return;
+  box.hidden = false;
+  const b = d.buyer, put = (k, v) => { const el = $(`[data-e="${k}"]`, box); if (el) el.textContent = v; };
+  const pct = (x) => `${x / 100}%`;
+  put("reserve", `${usdg(d.pool?.reserve)} · floor ${usdg(d.pool?.floor)}`);
+  put("split", `${usdg(d.totalSplit)} · ${pct(d.split.treasuryBps)} treasury, ${pct(d.split.buyBps)} buys, ${pct(d.split.reserveBps)} reserve`);
+  put("treasury", usdg(d.paid.treasury)); put("back", usdg(d.paid.reserve)); put("spent", usdg(b.spent)); put("held", usdg(b.held));
+  put("burned", `${Number(BigInt(b.bought) / 10n ** 18n).toLocaleString("en-US")} $${S.tokenSymbol || "MIRAI"}`);
+  put("rule", `One buy spends at most ${usdg(b.chunkMax)}, buys are at least ${b.gap / 60} minutes apart, a day spends at most one part in ${b.budgetDivisor} of what is on hand (or 1 USDG, if that is more), and a buy is refused when it would return over ${pct(b.maxSlippageBps)} less than the pool's 30-minute average price, the pool's own 3% fee included. Anyone can start a split or a buy.`);
+  for (const [k, n] of [["router", "RevenueRouter"], ["buyer", "BuyAndBack"]]) { const el = $(`[data-e="${k}"]`, box); if (el) el.innerHTML = `${n}: ${addrLink(d.addresses[k])}`; }
+}
+async function load() {
+  api("/api/fee-engine").then(engine).catch(() => {}); try { draw(await api("/api/fees")); } catch { /* keep the last numbers */ } }
 load();
 setInterval(load, 60_000);

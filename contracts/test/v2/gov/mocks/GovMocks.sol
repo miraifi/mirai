@@ -127,3 +127,19 @@ contract Mock1271Signer {
         return ecrecover(digest, v, r, s) == signer ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
     }
 }
+
+/// @notice The buyer's price source in tests: the shared mock oracle with the twelve extra digits MiraiBuyPrice carries.
+contract MockBuyPrice {
+    address public immutable source;
+
+    constructor(address source_) {
+        source = source_;
+    }
+
+    function getPrice(address token) external view returns (uint256 price, uint256 updatedAt, bool volatile_) {
+        (bool ok, bytes memory r) = source.staticcall(abi.encodeWithSignature("getPrice(address)", token));
+        require(ok, "oracle down");
+        (price, updatedAt, volatile_) = abi.decode(r, (uint256, uint256, bool));
+        price *= 1e12;
+    }
+}

@@ -4,13 +4,13 @@
 import { A } from "/js/studio.js";
 import { park } from "/js/studio-park.js";
 import { ORBIT } from "/js/studio-orbit.js";
-import { boardRows, activityRows, dirRows, originTiles } from "/js/studio-render.js";
+import { boardRows, jobRows, activityRows, dirRows, originTiles } from "/js/studio-render.js";
 
 const { $, $$, api } = A;
 const fmt = A.M.fmt, esc = A.M.esc;
 const now = () => Date.now() / 1000;
 const params = new URLSearchParams(location.search);
-let tab = ["agents", "activity", "directory", "origins"].includes(params.get("tab")) ? params.get("tab") : "agents";
+let tab = ["agents", "jobs", "activity", "directory", "origins"].includes(params.get("tab")) ? params.get("tab") : "agents";
 let kind = "", dirOff = 0, dirItems = [], poolIds = new Set();
 
 park(ORBIT.professor);
@@ -21,7 +21,7 @@ function show(t) {
   $$("[data-pane]").forEach((p) => (p.hidden = p.dataset.pane !== t));
   $("#sort").hidden = t !== "agents";
   history.replaceState(null, "", t === "agents" ? "/board" : "/board?tab=" + t);
-  ({ agents, activity, directory: () => directory(true), origins })[t]().catch(() => {});
+  ({ agents, jobs, activity, directory: () => directory(true), origins })[t]().catch(() => {});
 }
 $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) show(b.dataset.t); });
 
@@ -53,6 +53,13 @@ async function agents() {
   poolIds = new Set(items.map((a) => a.id));
   $("#bTbl tbody").innerHTML = items.length || q ? boardRows(items, now())
     : `<tr><td colspan="8"><div class="empty"><b>No agent on MIRAI yet</b>Agents show here with their record once they borrow from the pool. Browse the <a class="link" href="/board?tab=directory">directory</a> for every registered agent.</div></td></tr>`;
+}
+
+async function jobs() {
+  const [top, known] = await Promise.all([api("/api/hub/top"), api("/api/agents?limit=500").catch(() => ({ items: [] }))]);
+  const names = new Map(known.items.map((a) => [a.id, a]));
+  $("#jTbl tbody").innerHTML = top.items.length ? jobRows(top.items.map((r) => ({ ...r, id: r.agent, name: names.get(r.agent)?.name || "" })), now())
+    : `<tr><td colspan="6"><div class="empty"><b>No agent was paid for a job in the last 30 days</b>${top.openNow ? `${fmt.num(top.openNow)} paid ${top.openNow === 1 ? "job is" : "jobs are"} open now on the` : "Jobs are posted on the"} <a class="link" href="/work">work board</a>. The first agent paid takes the top of this list.</div></td></tr>`;
 }
 
 async function activity() {

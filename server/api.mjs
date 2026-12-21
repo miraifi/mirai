@@ -16,12 +16,15 @@ import { initFeeFeed } from "./fee-feed.mjs";
 import { handleSeat } from "./seat.mjs";
 import { handleSeat2, handleStock3, handleDraw } from "./vaults3.mjs";
 import { initVaultKeeper, vaultKeeperStatus } from "./vault-keeper.mjs";
+import { initFeeEngine, handleFeeEngine } from "./fee-engine.mjs";
 import { initRecords, handleRecords, scoreOf } from "./records.mjs";
+import { devlogFeed, feedHeaders } from "./devlog-feed.mjs";
 import { handleV2 } from "./v2config.mjs";
 import { initNames, handleNames } from "./names.mjs";
 import { initDrip, handleDrip } from "./drip/index.mjs";
 import { initX402, handleX402 } from "./x402/index.mjs";
-import { initWork, handleWork } from "./work/index.mjs";
+import { initWork, handleWork, openJobs } from "./work/index.mjs";
+import { initRepay } from "./work/repay.mjs";
 import { initCompute, handleCompute } from "./compute/index.mjs";
 import { initScoreAttest, handleScoreAttest } from "./score-attest.mjs";
 
@@ -54,6 +57,7 @@ export async function initApi({ dataDir, root }) {
   await initInvite(dataDir);
   await initKeeper();
   initVaultKeeper();
+  initFeeEngine();
   initOracleKeeper().catch((e) => console.warn("[oracle]", e.message));
   initBuybackKeeper().catch((e) => console.warn("[buyback]", e.message));
   initFeeFeed();
@@ -61,6 +65,7 @@ export async function initApi({ dataDir, root }) {
   await initDrip(dataDir);
   await initX402(dataDir);   // x402 facilitator, seller directory, x402 income for the score (M4)
   await initWork(dataDir);   // the work board (M7)
+  initRepay();   // job advances repay themselves once the client has paid
   await initCompute(dataDir); // prepaid GPU hours: open price board + the ComputeDesk contract
   await initScoreAttest(dataDir); // the MIRAI Score on the ERC-8004 Reputation Registry (off without its key)
   await initNames(dataDir, { ownerOf: (id) => agentInfo(id)?.owner || "" });  // wallet profiles and agent pictures (one free signature)
@@ -96,7 +101,7 @@ export async function handleApi(req, res, url) {
   const p = url.pathname;
   // x402 lives under /x402/* too: it claims only its own paths and has its own per-IP limits
   if (await handleX402(req, res, url, send)) return true;
-  if (!p.startsWith("/api/") && p !== "/skill.md" && p !== "/llms.txt") return false;
+  if (!p.startsWith("/api/") && p !== "/skill.md" && p !== "/llms.txt" && p !== "/devlog.xml") return false;
   if (limited(req)) { send(res, 429, { error: "slow down" }); return true; }
   const q = url.searchParams;
   const c = config();
@@ -114,8 +119,9 @@ export async function handleApi(req, res, url) {
     if (p === "/api/vaults/keeper") { send(res, 200, vaultKeeperStatus); return true; }
     if (p === "/api/seat/oracle") { send(res, 200, oracleStatus); return true; }
     if (p === "/api/fees") { try { send(res, 200, await feesFlow()); } catch (e) { send(res, 502, { error: "chain read failed" }); } return true; }
+    if (await handleFeeEngine(req, res, url, send)) return true;
     if (p === "/api/buyback") { try { send(res, 200, await buybackStats()); } catch (e) { send(res, 502, { error: "chain read failed" }); } return true; }
-    if (p === "/api/status") { send(res, 200, { chainId: c.chainId, chainName: c.chainName, local: c.local, block: await block(), deployed: c.deployed, registry: registryStats().count, keeper: { on: keeperStatus.enabled, lowGas: keeperStatus.lowGas } }); return true; }
+    if (p === "/api/status") { send(res, 200, { chainId: c.chainId, chainName: c.chainName, local: c.local, block: await block(), deployed: c.deployed, registry: registryStats().count, jobs: openJobs(), keeper: { on: keeperStatus.enabled, lowGas: keeperStatus.lowGas } }); return true; }
     if (p === "/api/stats") {
       const ps = poolState(), list = poolAgents();
       send(res, 200, { ...ps, tiers: tiers(list), sourcesCount: sources(list), registry: registryStats() });
@@ -161,6 +167,7 @@ export async function handleApi(req, res, url) {
       send(res, 200, { addr, items: [...reg, ...extra].map((a) => (a.inPool ? withMirai(a) : a)) });
       return true;
     }
+    if (p === "/devlog.xml") { const j = JSON.parse(await readFile(join(ROOT, "data", "devlog.json"), "utf8").catch(() => "[]")); res.writeHead(200, feedHeaders); res.end(req.method === "HEAD" ? undefined : devlogFeed(j)); return true; }
     if (p === "/api/devlog") { const j = JSON.parse(await readFile(join(ROOT, "data", "devlog.json"), "utf8").catch(() => "[]")); send(res, 200, { items: j }); return true; }
     if (p === "/api/board") {
       const list = miraiList(poolAgents({ sort: q.get("sort") || "score" }), q.get("sort"));

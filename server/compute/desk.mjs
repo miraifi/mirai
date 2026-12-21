@@ -11,6 +11,7 @@ const h = (v) => Number(formatUnits(v, 18));      // hours
 const u = (v) => Number(formatUnits(v, 6));       // USDG / USD
 const key = (b) => { try { return decodeBytes32String(b); } catch { return String(b); } };
 const MAX = (1n << 256n) - 1n;
+const TERMS = [7, 30, 90, 180];   // days; a term shows only while a series of it is open
 
 async function read() {
   const addr = config().contracts.computeDesk || "";
@@ -30,13 +31,13 @@ async function read() {
         const days = Math.max(0, Math.round((Number(s.expiry) - now) / 86400));
         return {
           id, token: s.token, symbol: extra[id][0], gpu: g?.key || "", gpuName: g?.name || "", expiry: Number(s.expiry), daysLeft: days, premiumBps: Number(s.premiumBps),
-          // which of the desk's standard terms this series was opened as (30, 90 or 180 days): the nearest one at or above what is left
-          days: [30, 90, 180].find((t) => days <= t) || 180,
+          // the term it is offered under: the nearest one at or above what is left
+          days: TERMS.find((t) => days <= t) || 180,
           cap: h(s.capHours), sold: h(s.soldHours), outstanding: h(s.outstanding), escrowed: h(s.escrowed), reserve: u(s.reserve),
           open: s.open && Number(s.expiry) > now && !paused, expired: Number(s.expiry) <= now, sweepAt: Number(s.sweepAt), swept: Number(s.sweepAt) <= now, coverageBps: cov === MAX ? null : Number(cov),
         };
       });
-      const premiums = [30, 90, 180].map((t) => { const s = S.series.find((x) => x.days === t && !x.expired); return s ? { days: t, premiumBps: s.premiumBps } : null; }).filter(Boolean);
+      const premiums = TERMS.map((t) => { const s = S.series.find((x) => x.days === t && x.open); return s ? { days: t, premiumBps: s.premiumBps } : null; }).filter(Boolean);
       S.terms = { markupBps: Number(markup), swapFeeBps: Number(swapFee), maxPriceAgeHours: Math.round(Number(maxAge) / 3600), sessionTimeoutHours: Math.round(Number(timeout) / 3600), swapWindowDays: Math.round(Number(sweep) / 86400), terms: premiums.length ? premiums : [{ days: 30, premiumBps: 200 }, { days: 90, premiumBps: 600 }, { days: 180, premiumBps: 1200 }] };
       S.totals = { reserve: u(total), outstanding: S.series.reduce((a, s) => a + s.outstanding, 0), sold: S.series.reduce((a, s) => a + s.sold, 0) };
       S.paused = paused; S.deployed = true; S.at = Date.now();

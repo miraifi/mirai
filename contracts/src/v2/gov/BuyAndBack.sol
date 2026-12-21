@@ -8,9 +8,8 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
-import {IPriceOracle} from "../../interfaces/IPriceOracle.sol";
 import {GuardianPause} from "./GuardianPause.sol";
-import {IMiraiSwapRouter} from "./interfaces/IGovDeps.sol";
+import {IMiraiSwapRouter, IBuyPrice} from "./interfaces/IGovDeps.sol";
 
 /// @title BuyAndBack
 /// @notice Turns the revenue router's buy leg (USDG) into $MIRAI in small, price-bounded chunks and sends every
@@ -30,6 +29,8 @@ contract BuyAndBack is GuardianPause, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant BPS = 10_000;
+    /// @notice Oracle prices are USDG base units per whole token, times this.
+    uint256 public constant PRICE_SCALE = 1e12;
     /// @notice No buy under this.
     uint256 public constant MIN_CHUNK = 1e6;
     /// @notice `chunkMax` never goes above this.
@@ -62,8 +63,8 @@ contract BuyAndBack is GuardianPause, ReentrancyGuard {
     uint8 public tokenDecimals;
     /// @notice The swap adapter.
     IMiraiSwapRouter public swapRouter;
-    /// @notice USDG price source for $MIRAI (the same interface the seat vaults use).
-    IPriceOracle public oracle;
+    /// @notice USDG price source for $MIRAI (MiraiBuyPrice).
+    IBuyPrice public oracle;
 
     BuyParams internal _bp;
 
@@ -107,7 +108,7 @@ contract BuyAndBack is GuardianPause, ReentrancyGuard {
         IERC20 usdg_,
         IERC20 token_,
         IMiraiSwapRouter swapRouter_,
-        IPriceOracle oracle_,
+        IBuyPrice oracle_,
         address recipient_,
         address owner_,
         address guardian_
@@ -187,7 +188,7 @@ contract BuyAndBack is GuardianPause, ReentrancyGuard {
         emit SwapRouterSet(address(swapRouter_));
     }
 
-    function setOracle(IPriceOracle oracle_) external onlyOwner {
+    function setOracle(IBuyPrice oracle_) external onlyOwner {
         oracle = oracle_;
         emit OracleSet(address(oracle_));
     }
@@ -268,7 +269,7 @@ contract BuyAndBack is GuardianPause, ReentrancyGuard {
         view
         returns (uint256 price, uint256 floorOut)
     {
-        IPriceOracle o = oracle;
+        IBuyPrice o = oracle;
         if (address(o) == address(0) || address(token) == address(0)) revert NotConfigured();
         uint256 updatedAt;
         bool volatile_;
@@ -282,7 +283,7 @@ contract BuyAndBack is GuardianPause, ReentrancyGuard {
         }
         if (volatile_) revert PriceVolatile();
         // tokens the oracle says amountIn buys, less the tolerance, rounded up
-        uint256 expected = Math.mulDiv(amountIn, 10 ** tokenDecimals, price);
+        uint256 expected = Math.mulDiv(amountIn, 10 ** tokenDecimals * PRICE_SCALE, price);
         floorOut = Math.mulDiv(expected, BPS - bp.maxSlippageBps, BPS, Math.Rounding.Ceil);
     }
 }

@@ -1,5 +1,6 @@
 // Public records API (M1): MIRAI Score, agent record, snapshot, desks, metrics, health, badge, line requests, use cases.
 // Free and keyless. Everything is read from the chain through the pool indexer; nothing here is sample data.
+import { heyBadge, badgeHeaders } from "./hey-badge.mjs";
 import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Contract, verifyMessage, isAddress } from "ethers";
@@ -166,6 +167,7 @@ export async function handleRecords(req, res, url, send) {
     send(res, lag != null && lag < 2000 ? 200 : 503, { ok: lag != null && lag < 2000, chainId: s.chainId, indexedBlock: s.block, head, lagBlocks: lag, at: Math.floor(Date.now() / 1000) });
     return true;
   }
+  if (p === "/api/badge/hey.svg") { const b = await heyBadge(); res.writeHead(200, badgeHeaders); res.end(b); return true; }
   if ((m = p.match(/^\/api\/badge\/(\d{1,9})(?:\.svg)?$/))) {
     res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" });
     res.end(badge(+m[1])); return true;

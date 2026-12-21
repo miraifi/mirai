@@ -48,6 +48,9 @@ export function boardRows(items, now) {
   if (!items.length) return `<tr><td colspan="8"><div class="empty"><b>No agent matches</b>Try a name, a number, a site or an owner.</div></td></tr>`;
   return items.map((a) => `<tr><td class="lead">${agentCell(a)}</td><td data-label="Tier"><span class="tier ${esc(a.tier)}">${tierName[a.tier] || "—"}</span></td><td class="r num" data-label="Score">${fmt.num(a.score || 0)}</td><td class="nowrap" data-label="Line">${lineCell(a)}</td><td class="r num" data-label="Loans repaid">${fmt.num(a.repaidN || 0)}</td><td data-label="7 days">${r7(a)}</td><td class="r num" data-label="Total repaid">${fmt.usd(a.repaid || 0)}</td><td class="muted nowrap" data-label="Last repaid" title="${a.lastRepaidAt ? fmt.utc(a.lastRepaidAt) : ""}">${fmt.ago(a.lastRepaidAt, now)}</td></tr>`).join("");
 }
+export function jobRows(items, now) {
+  return items.map((a) => `<tr><td class="lead">${agentCell(a)}</td><td class="r num" data-label="Jobs paid">${fmt.num(a.jobs)}</td><td class="r num" data-label="Earned">${esc(a.earned)} USDG</td><td class="r num" data-label="From the MIRAI team">${esc(a.fromTeam)} USDG</td><td class="r num" data-label="Clients">${fmt.num(a.clients)}</td><td class="muted nowrap" data-label="Last paid">${fmt.ago(a.lastPaid, now)}</td></tr>`).join("");
+}
 export const eventWord = { repaid: "Repaid", borrow: "Borrowed", default: "Defaulted", line: "New line", backer: "New backer", deposit: "Lent", withdraw: "Withdrew", left: "Left" };
 function who(e) {
   if (e.agent != null) return `<a href="${agentUrl(e.agent)}">#${e.agent} ${esc(e.agentName || "")}</a>`;

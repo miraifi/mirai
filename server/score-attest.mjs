@@ -20,6 +20,7 @@ import { config } from "./config.mjs";
 import { withRpc } from "./chain.mjs";
 import { knownAgentIds, loansOf } from "./pool.mjs";
 import { scoreOf } from "./records.mjs";
+import { roomy } from "./keeper-turn.mjs";
 
 export const REPUTATION_4663 = "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63";
 export const TAG = "mirai-score";
@@ -102,8 +103,7 @@ export async function run() {
       await writeFile(file, body);
       const args = [w.id, w.score, 0, TAG, w.tag2, `${SITE}/api/score?agent=${w.id}`, `${SITE}/api/score/attest?agent=${w.id}&block=${block}`, keccak256(Buffer.from(body))];
       try {
-        await R.giveFeedback.staticCall(...args);
-        const tx = await R.giveFeedback(...args);
+        const tx = await R.giveFeedback(...args, { gasLimit: roomy(await R.giveFeedback.estimateGas(...args)) });
         const rc = await tx.wait();
         S.posted[w.id] = { score: w.score, tag2: w.tag2, block, tx: tx.hash, at: Math.floor(Date.now() / 1000) };
         status.sent++;

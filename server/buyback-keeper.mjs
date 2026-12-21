@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { Wallet, Interface, JsonRpcProvider } from "ethers";
 import { config } from "./config.mjs";
 import { withRpc, isRevert } from "./chain.mjs";
-import { inTurn } from "./keeper-turn.mjs";
+import { inTurn, sendRoomy } from "./keeper-turn.mjs";
 import { ethUsd } from "./market.mjs";
 
 const KEY_FILE = process.env.KEEPER_KEY_FILE || join(homedir(), ".config", "mirai", "keeper.json");
@@ -69,7 +69,7 @@ async function send(to, data, label) {
   catch (e) { if (isRevert(e)) { buybackStatus.note = `${label} refused: ${e.shortMessage || e.message}`; return null; } throw e; }
   const c = config();
   const w = signer.connect(new JsonRpcProvider(c.rpc[0], c.chainId, { staticNetwork: true }));
-  const { tx, rc } = await inTurn(async () => { const t = await w.sendTransaction({ to, data }); return { tx: t, rc: await t.wait(1, 120_000) }; });
+  const { tx, rc } = await inTurn(() => sendRoomy(w, { to, data }));
   console.log(`[feesplit] ${label} ${rc?.status === 1 ? "ok" : "failed"} ${tx.hash}`);
   return rc?.status === 1 ? tx.hash : null;
 }

@@ -103,7 +103,7 @@ export async function advancePlan(r, q, now) {
       unsigned: txs,
       sign: lc(r.award.payTo) === lc(box) ? null : { message, post: `/api/work/${r.id}/advance`, body: { agent, box: lc(box), issuedAt: issued, signature: "<EIP-191 signature of message by the agent's owner or agent wallet>" }, within: "10 minutes" },
       order: ["plan (if listed)", "sign and post the advance, so the client pays the income box", "borrow"],
-      after: `When the client pays, poke the IncomeRouter for agent #${agent} (anyone may): it repays the advance from the box and releases the rest to the payout.`,
+      after: `When the client pays, the IncomeRouter is poked for agent #${agent} (MIRAI's keeper does it, and anyone may): the box releases what the loan does not need to the payout, and repays the advance once the loan is an hour old.`,
       note: "Nothing was sent. Sign these with your own wallet.",
     };
   }).catch((e) => ({ status: 502, error: "the chain could not be read right now: " + (e.shortMessage || e.message) }));

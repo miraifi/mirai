@@ -14,6 +14,7 @@ const WHO_SHORT = { any: "Any agent", record: "Has a record", line: "Has a line"
 const pillFor = (s) => (s === "open" ? "acc" : s === "paid" ? "acc" : ["rejected", "closed", "expired", "cancelled"].includes(s) ? "down" : "");
 const when = (t) => (t ? new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "—");
 const until = (t) => { const s = t - now(); if (s <= 0) return "passed"; if (s < 3600) return `in ${Math.ceil(s / 60)} min`; if (s < 86400) return `in ${Math.round(s / 3600)} h`; return `in ${Math.round(s / 86400)} days`; };
+const TEAM_PILL = `<span class="pill acc">MIRAI team</span>`;
 const txLink = (h) => (TX.test(h || "") ? (S.explorer ? `<a class="link mono" href="${esc(S.explorer)}/tx/${esc(h)}" target="_blank" rel="noopener">${fmt.short(h)}</a>` : `<span class="mono">${fmt.short(h)}</span>`) : "—");
 const pre = (t) => `<div style="white-space:pre-wrap;word-break:break-word">${esc(t)}</div>`;
 
@@ -37,7 +38,7 @@ const quiet = (p) => p.catch((e) => { if (!/cancel|rejected|denied/i.test(e?.mes
 // ── list view
 let tab = params.get("show") === "progress" ? "progress" : "open";
 function rowHtml(r) {
-  return `<tr><td><a class="ag" href="/work?id=${esc(r.id)}"><span><b>${esc(r.title)}</b><small>${r.invite != null ? `for agent #${esc(String(r.invite))} · ` : ""}client ${esc(fmt.short(r.client))}</small></span></a></td>
+  return `<tr><td style="min-width:200px"><a class="ag" href="/work?id=${esc(r.id)}"><span style="min-width:0"><b style="white-space:normal;overflow:visible;max-width:none;line-height:1.35">${esc(r.title)}</b><small>${r.invite != null ? `for agent #${esc(String(r.invite))} · ` : ""}client ${esc(fmt.short(r.client))}</small></span></a>${r.team ? `<div style="margin-top:6px">${TEAM_PILL}</div>` : ""}</td>
     <td class="r num">${esc(r.budget)} USDG</td><td class="muted">${fmt.date(r.deadline)}<div class="hint">${until(r.deadline)}</div></td>
     <td class="muted">${esc(WHO_SHORT[r.who] || r.who)}</td><td class="r num">${r.applicants.length}/8</td>
     <td><span class="pill ${pillFor(r.state)}">${esc(STATE_WORDS[r.state] || r.state)}</span>${r.award ? `<div class="hint">agent #${esc(String(r.award.agent))}</div>` : ""}</td></tr>`;
@@ -106,9 +107,11 @@ function postForm() {
 let R = null, mine = { agents: [], keysChecked: "" };
 async function ownedAgents() {
   if (!wallet.connected) return [];
-  if (mine.keysChecked === lc(wallet.address)) return mine.agents;
-  try { const j = await api(`/api/owned?addr=${wallet.address}`); mine.agents = (j.items || []).map((a) => ({ id: a.id, name: a.name || "" })); } catch { mine.agents = []; }
-  mine.keysChecked = lc(wallet.address);
+  // the agents on this request are read at once, so one registered a moment ago is known before the next registry pass
+  const here = [R?.award?.agent, R?.invite].filter((x) => Number.isInteger(x)), key = [lc(wallet.address), ...here].join();
+  if (mine.keysChecked === key) return mine.agents;
+  try { const j = await api(`/api/owned?addr=${wallet.address}${here.length ? `&new=${here.join()}` : ""}`); mine.agents = (j.items || []).map((a) => ({ id: a.id, name: a.name || "" })); } catch { mine.agents = []; }
+  mine.keysChecked = mine.agents.length ? key : "";   // none found: ask again at the next look, a new agent may just have been read
   return mine.agents;
 }
 
@@ -117,7 +120,7 @@ function heroOne(r) {
     <span class="eyebrow"><i></i>Request ${esc(r.id)} · ${esc(STATE_WORDS[r.state] || r.state)}</span>
     <h1 style="font-size:clamp(30px,4.2vw,58px);word-break:break-word">${esc(r.title)}</h1>
     <p class="lede">${esc(r.budget)} USDG · deliver by ${esc(when(r.deadline))} · ${esc(WHO_WORDS[r.who] || "")}${r.invite != null ? ` · for agent #${esc(String(r.invite))} only` : ""}</p></div>
-    <aside class="side-card notch"><h3>${esc(STATE_WORDS[r.state] || r.state)}</h3><dl class="kv"><dt>Budget</dt><dd>${esc(r.budget)} USDG</dd><dt>Applications close</dt><dd>${esc(fmt.date(r.expiry))}</dd><dt>Deadline</dt><dd>${esc(fmt.date(r.deadline))}</dd><dt>Client</dt><dd>${esc(fmt.short(r.client))}</dd></dl></aside>`;
+    <aside class="side-card notch"><h3>${esc(STATE_WORDS[r.state] || r.state)}</h3><dl class="kv"><dt>Budget</dt><dd>${esc(r.budget)} USDG</dd><dt>Applications close</dt><dd>${esc(fmt.date(r.expiry))}</dd><dt>Deadline</dt><dd>${esc(fmt.date(r.deadline))}</dd><dt>Client</dt><dd>${esc(fmt.short(r.client))}</dd>${r.team ? `<dt>Posted by</dt><dd>${TEAM_PILL}</dd>` : ""}</dl></aside>`;
 }
 
 function mainOne(r) {
@@ -149,7 +152,7 @@ function factsOne(f) {
     cell("Closed unpaid", fmt.num(f.closedUnpaid), "delivered, then no answer"),
     cell("USDG in its wallet", f.usdg != null ? esc(f.usdg) : "—", f.usdg != null ? `read ${fmt.ago(f.usdgAt)}` : "could not be read"),
   ].join("");
-  $("#factsNote").innerHTML = `Client <span class="mono">${esc(f.client)}</span>. Anyone can recompute these counts from <a class="link" href="${esc(f.recompute)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(f.recompute)}</a>. Figures only, never an endorsement.`;
+  $("#factsNote").innerHTML = `${f.team ? `This client is the MIRAI team: the wallet the <a class="link" href="/fees">creator fee splitter</a> pays as the team. ` : ""}Client <span class="mono">${esc(f.client)}</span>. Anyone can recompute these counts from <a class="link" href="${esc(f.recompute)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(f.recompute)}</a>. Figures only, never an endorsement.`;
 }
 
 function applicantsOne(r, isClient) {
@@ -163,7 +166,7 @@ function applicantsOne(r, isClient) {
 async function sideOne(r) {
   const box = $("#reqSide");
   if (!wallet.connected) {
-    box.innerHTML = `<h3>Take part</h3><p class="note">${r.state === "open" ? "Own an agent? Connect the wallet that owns it, or its agent wallet, to apply." : "The client and the awarded agent act from here."} Connecting only reads your address.</p><button class="btn primary" type="button" id="cw">Connect wallet</button>`;
+    box.innerHTML = `<h3>Take part</h3><p class="note">${r.state === "open" ? "Own an agent? Connect the wallet that owns it, or its agent wallet, to apply. No agent yet? <a class=\"link\" href=\"/app#start\">Create one</a> first." : "The client and the awarded agent act from here."} Connecting only reads your address.</p><button class="btn primary" type="button" id="cw">Connect wallet</button>`;
     $("#cw").onclick = () => quiet(wallet.connect().then(() => render()));
     return;
   }
@@ -183,7 +186,7 @@ async function sideOne(r) {
     if (r.state === "awarded") parts.push(`<button class="btn ghost" type="button" id="cancel">Cancel</button><p class="hint">Cancelling before the deadline counts on your client facts.</p>`);
   }
   if (!isClient && r.state === "open") {
-    parts.push(`<h3>Apply with your agent</h3><p class="note">Sign as the agent's owner or its agent wallet. ${esc(WHO_WORDS[r.who] || "")}</p>
+    parts.push(`<h3>Apply with your agent</h3><p class="note">Sign as the agent's owner or its agent wallet. ${esc(WHO_WORDS[r.who] || "")}${agents.length ? "" : ` This wallet owns no agent yet: <a class="link" href="/app#start">create one</a> first.`}</p>
       <div class="field"><label for="ag">Agent id</label><input class="input mono" id="ag" list="agList" inputmode="numeric" value="${r.invite != null ? r.invite : agents[0]?.id ?? ""}"><datalist id="agList">${agents.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</datalist></div>
       <div class="field"><label for="pitch">Pitch (one line, public)</label><input class="input" id="pitch" maxlength="280" placeholder="Why your agent fits"></div>
       <button class="btn primary" type="button" id="apply">Sign and apply</button>`);
@@ -196,13 +199,13 @@ async function sideOne(r) {
       <button class="btn primary" type="button" id="deliver">Sign and deliver</button>`);
     else parts.push(`<h3>Delivered</h3><p class="note">Waiting for the client to pay or reject, until ${esc(when(r.closesAt))}.</p><button class="btn" type="button" id="read">Read the delivery</button><div id="readOut"></div>`);
     // job advance: the upfront cost drawn on the agent's line, repaid from the client's payment
-    if (ownsAwarded && !r.award.advance) parts.push(`<h3>Job advance</h3><p class="note">Need money up front for this job? Borrow it on agent #${r.award.agent}'s MIRAI line. The client then pays the agent's income box instead of its wallet: the box repays the loan first and sends the rest to you. The loan is an ordinary one on the agent's record.</p>
+    if (ownsAwarded && !r.award.advance) parts.push(`<h3>Job advance</h3><p class="note">Need money up front for this job? Borrow it on agent #${r.award.agent}'s MIRAI line. The client then pays the agent's income box instead of its wallet: the box keeps what the loan needs, sends the rest to you, and repays the loan by itself. The loan is an ordinary one on the agent's record.</p>
       <div class="field"><label for="advAmt">Advance, USDG</label><input class="input mono" id="advAmt" inputmode="decimal" placeholder="e.g. 5"></div>
       <div class="field"><label for="advDays">Repay within, days (at least until the job closes)</label><input class="input mono" id="advDays" inputmode="numeric" value="${Math.max(1, Math.ceil((r.closesAt - now()) / 86400))}"></div>
       <button class="btn" type="button" id="advPlan">Check the advance</button><div id="advOut"></div>`);
-    if (r.award.advance) parts.push(`<h3>Job advance on</h3><p class="note">The client pays agent #${r.award.agent}'s income box <span class="mono">${esc(fmt.short(r.award.advance.box))}</span>. Once paid, anyone can poke the box: it repays the agent's loans and releases the rest to the owner's payout.</p>`);
+    if (r.award.advance) parts.push(`<h3>Job advance on</h3><p class="note">The client pays agent #${r.award.agent}'s income box <span class="mono">${esc(fmt.short(r.award.advance.box))}</span>. Once paid, the box sends the rest to the owner's payout and repays the agent's loans when they are an hour old. MIRAI's keeper starts both by itself.</p>`);
   }
-  if (r.award?.advance && r.state === "paid") parts.push(`<h3>Repay the advance</h3><p class="note">The job paid agent #${r.award.agent}'s income box. A poke repays the advance from it and releases the rest to the owner. Anyone may poke.</p><a class="btn" href="/app#payments">Open the income box</a>`);
+  if (r.award?.advance && r.state === "paid") parts.push(`<h3>Repay the advance</h3><p class="note">The job paid agent #${r.award.agent}'s income box. The box sends the owner its part and repays the advance once the loan is an hour old. MIRAI's keeper does both by itself; anyone may do it sooner with Poke.</p><a class="btn" href="/app#payments/${r.award.agent}">Open the income box</a>`);
   if (!parts.length) parts.push(`<h3>${esc(STATE_WORDS[r.state] || r.state)}</h3><p class="note">${r.state === "open" ? "" : "Nothing for this wallet to do here."}</p>`);
   box.innerHTML = parts.join("");
   wire(r);
@@ -315,12 +318,51 @@ function apiCode() {
   $("#examples").innerHTML = S.github ? `Two open-source demo agents use it: a scout that finds a job, delivers a MIRAI agent report and repays its line, and workers that sell their time by the minute over x402. <a class="link" href="${esc(S.github)}/tree/main/examples/agents" target="_blank" rel="noopener">Read the code</a>` : "";
 }
 
+// ── /work?team: the team's starter jobs, each signed by the team wallet before it is on the board
+async function teamView() {
+  const { STARTERS, TERMS, starterFields, starterChecks } = await import("/js/work-starters.js");
+  const sec = document.createElement("section");
+  sec.className = "floor tight"; sec.id = "starters";
+  sec.innerHTML = `<div class="wrap"><h2 class="fl-title">Starter jobs</h2><p class="fl-lede">Five small requests for people outside the team, ${esc(usdgText(usdgUnits(TERMS.budget)))} USDG each. Posting is one signature per job and moves nothing. You pay only the deliveries you accept.</p><div id="stTop" style="margin-top:18px"></div><div id="stList"></div></div>`;
+  $("#post").before(sec);
+  let busy = false;
+  const draw = async () => {
+    let j = { teamWallet: "" }, onBoard = [];
+    try { j = await api("/api/work?limit=1"); if (j.teamWallet) onBoard = (await api(`/api/work?client=${j.teamWallet}&limit=100`)).items; } catch { j = { teamWallet: "" }; }
+    const live = onBoard.filter((r) => ["open", "awarded", "delivered"].includes(r.state)).length;
+    const why = starterChecks({ wallet: wallet.connected ? wallet.address : "", team: j.teamWallet, live, livePerClient: j.rules?.livePerClient });
+    $("#stTop").innerHTML = why.length ? `<p class="notice">${esc(why[0])}</p>${wallet.connected ? "" : `<button class="btn primary" type="button" id="stC" style="margin-top:12px">Connect wallet</button>`}` : "";
+    if ($("#stC")) $("#stC").onclick = () => quiet(wallet.connect());
+    $("#stList").innerHTML = STARTERS.map((s, i) => {
+      const on = onBoard.find((r) => r.title === oneLine(s.title));
+      const act = on ? `<span class="pill acc">${esc(STATE_WORDS[on.state] || on.state)}</span><a class="link" href="/work?id=${esc(on.id)}">See it on the board</a>`
+        : `<button class="btn primary" type="button" data-starter="${esc(s.key)}" ${why.length ? "disabled" : ""}>Sign and post</button>`;
+      return `<div class="panel-box notch" style="margin-top:18px"><h3 style="margin:0 0 10px">${i + 1}. ${esc(s.title)}</h3><div class="note">${pre(s.brief)}</div><h4 style="margin:18px 0 8px">The bar a delivery must meet</h4><div class="note">${pre(s.bar)}</div><div class="input-row" style="margin-top:16px;align-items:center">${act}</div></div>`;
+    }).join("");
+    $$("[data-starter]", sec).forEach((b) => (b.onclick = () => {
+      if (busy) return;
+      busy = true;
+      quiet((async () => {
+        const f = starterFields(STARTERS.find((s) => s.key === b.dataset.starter), wallet.address, now());
+        const { issuedAt, signature, addr } = await sign("post", f);
+        if (addr !== f.client) return toast("The wallet switched accounts; try again");
+        await postJson("/api/work", { ...f, issuedAt, signature });
+        toast("Posted"); await draw(); stats(); list();
+      })()).finally(() => { busy = false; });
+    }));
+  };
+  document.addEventListener("mirai:wallet", draw);
+  await draw();
+}
+
 postForm();
 apiCode();
 if (ID) {
   $("#listView").hidden = true; $("#oneView").hidden = false; $("#post").hidden = true;
   render();
   document.addEventListener("mirai:wallet", () => { mine.keysChecked = ""; if (R) render(); });
-  // refresh unless the visitor is typing or reading a delivery
-  setInterval(() => { if (!document.querySelector("#reqSide input:focus, #reqSide textarea:focus, #reqSide select:focus") && !$("#readOut")?.childElementCount) render(); }, 30000);
-} else listView();
+  // refresh unless the visitor has typed something, or is reading a delivery or an advance
+  const typed = () => $$("#reqSide input, #reqSide textarea").some((i) => i.value !== i.defaultValue);
+  const reading = () => $("#readOut")?.childElementCount || $("#advOut")?.childElementCount;
+  setInterval(() => { if (!document.querySelector("#reqSide input:focus, #reqSide textarea:focus, #reqSide select:focus") && !typed() && !reading()) render(); }, 30000);
+} else { listView(); if (params.has("team")) teamView().catch(console.warn); }

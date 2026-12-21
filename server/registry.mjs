@@ -19,6 +19,8 @@ let busy = false, dirty = false;
 export async function initRegistry(dataDir) {
   FILE = join(dataDir, `registry-${config().chainId}.json`);
   try { Object.assign(S, JSON.parse(await readFile(FILE, "utf8"))); } catch {}
+  // a rehearsal on a copy of the chain reads only the agents it asks for: the full scan would ask the public node 28,000 times
+  if (config().local && process.env.REGISTRY_SCAN === "0") { S.count ||= 1_000_000; return; }
   loop();
   setInterval(loop, 60_000).unref();
   setInterval(fetchMeta, 4_000).unref();

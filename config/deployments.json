@@ -20,8 +20,8 @@
       "ethosLane": "0x7A4cbA53638966e19E3a98b5456505df4f9A138C",
       "tokenSeatVault": "",
       "poolSteward": "",
-      "revenueRouter": "",
-      "buyAndBack": "",
+      "revenueRouter": "0x7C98b888D3671bb64857dfDd8461137363d69233",
+      "buyAndBack": "0xC2e5428c0762e6aD08bF7997DeC17503c3E4ddd1",
       "timelock": "",
       "fromBlock": 126585904
     },

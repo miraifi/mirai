@@ -16,9 +16,9 @@ import {RevenueRouter} from "../../../src/v2/gov/RevenueRouter.sol";
 import {BuyAndBack} from "../../../src/v2/gov/BuyAndBack.sol";
 import {EthosLane} from "../../../src/v2/gov/EthosLane.sol";
 import {TokenSeatVault} from "../../../src/v2/gov/TokenSeatVault.sol";
-import {IStewardPool, IReserveFunder, IMiraiSwapRouter} from "../../../src/v2/gov/interfaces/IGovDeps.sol";
+import {IStewardPool, IReserveFunder, IMiraiSwapRouter, IBuyPrice} from "../../../src/v2/gov/interfaces/IGovDeps.sol";
 
-import {MockSwapRouter} from "./mocks/GovMocks.sol";
+import {MockSwapRouter, MockBuyPrice} from "./mocks/GovMocks.sol";
 
 /// @notice The MIRAI v1 system (pool, treasury, vaults on mocks) plus the v2 governance set, wired the way the deploy
 ///         script wires it: a TimelockController (the Safe proposes and executes) owns every governance contract, the
@@ -67,7 +67,7 @@ abstract contract GovTestBase is MiraiTestBase {
             IERC20(address(usdg)),
             IERC20(address(mirai)),
             IMiraiSwapRouter(address(swapRouter)),
-            IPriceOracle(address(oracle)),
+            IBuyPrice(address(new MockBuyPrice(address(oracle)))),
             address(0),
             address(timelock),
             guardian

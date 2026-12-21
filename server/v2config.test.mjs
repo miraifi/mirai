@@ -42,12 +42,12 @@ test("reads the v2 block; a missing or bad address is empty", () => {
   assert.equal(p.ethosLane, LANE);
 });
 
-test("mainnet today: Phase 1 and the Ethos lane live, the rest still empty", () => {
+test("mainnet today: Phase 1, the Ethos lane and the fee engine live, the rest still empty", () => {
   process.env.CHAIN_ID = "4663"; v2Reset();
   const p = v2Public();
-  const PHASE1 = ["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane"];
+  const LIVE = ["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane", "revenueRouter", "buyAndBack"];
   for (const k of V2_KEYS) {
-    if (PHASE1.includes(k)) assert.match(p[k], /^0x[0-9a-fA-F]{40}$/, k);
+    if (LIVE.includes(k)) assert.match(p[k], /^0x[0-9a-fA-F]{40}$/, k);
     else assert.equal(p[k], "", k);
   }
   assert.ok(p.fromBlock > 0);

@@ -10,6 +10,7 @@ const REG = new Interface(["function ownerOf(uint256) view returns (address)", "
 const ERC20 = new Interface(["function balanceOf(address) view returns (uint256)"]);
 const ERC1271 = new Interface(["function isValidSignature(bytes32,bytes) view returns (bytes4)"]);
 const ROUTER = new Interface(["function boxOf(uint256) view returns (address)"]);
+const SPLITTER = new Interface(["function team() view returns (address)"]);
 const ZERO = "0x0000000000000000000000000000000000000000";
 const lc = (a) => String(a || "").toLowerCase();
 
@@ -53,6 +54,13 @@ export const chainDeps = {
     const router = v2Public()?.incomeRouter;
     if (!router) return "";
     return lc(await call(router, ROUTER, "boxOf", [agent]));
+  },
+  /** The team's public wallet: the one the creator fee splitter pays as `team` (lower case), "" with no splitter. */
+  async teamWallet() {
+    const splitter = config().contracts.feeSplitter;
+    if (!splitter) return "";
+    const t = lc(await call(splitter, SPLITTER, "team", []));
+    return t === ZERO ? "" : t;
   },
   chainId: () => config().chainId,
 };

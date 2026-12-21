@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 // key: MIRAI's short name. gph: GPUPerHour slugs that are this model (their daily medians are averaged by offer
-// count). gd: GetDeploying slug. lock: the desk sells hours for it (the others are tracked on the board only).
+// count). gd: GetDeploying slug. lock: the desk sells hours for it (the others are tracked on the board only). next: the model the desk opens next (no date), shown as "soon".
 export const GPUS = [
   { key: "rtx4090", name: "RTX 4090", symbol: "c4090", gph: ["rtx-4090"], gd: "nvidia-rtx-4090", lock: true },
   { key: "a100", name: "A100 80GB", symbol: "cA100", gph: ["a100-sxm-80gb", "a100-pcie-80gb"], gd: "nvidia-a100", lock: true },
@@ -16,7 +16,7 @@ export const GPUS = [
   { key: "h200", name: "H200", symbol: "cH200", gph: ["h200-sxm"], gd: "nvidia-h200", lock: false },
   { key: "b200", name: "B200", symbol: "cB200", gph: ["b200-sxm"], gd: "nvidia-b200", lock: false },
   { key: "l40s", name: "L40S", symbol: "cL40S", gph: ["l40s"], gd: "nvidia-l40s", lock: false },
-  { key: "rtx5090", name: "RTX 5090", symbol: "c5090", gph: ["rtx-5090"], gd: "nvidia-rtx-5090", lock: false },
+  { key: "rtx5090", name: "RTX 5090", symbol: "c5090", gph: ["rtx-5090"], gd: "nvidia-rtx-5090", lock: false, next: true },
   { key: "mi300x", name: "MI300X", symbol: "cMI300X", gph: ["mi300x"], gd: "amd-mi300x", lock: false },
 ];
 export const SOURCES = [
@@ -88,7 +88,7 @@ export function build({ gph = {}, gd = {}, gphAt = 0, gdAt = 0 }) {
     const first = hist[0]?.price ?? null;
     const prices = hist.map((h) => h.price);
     return {
-      id, key: g.key, name: g.name, symbol: g.symbol, lock: g.lock, price,
+      id, key: g.key, name: g.name, symbol: g.symbol, lock: g.lock, ...(g.next && !g.lock ? { next: true } : {}), price,
       sources: { gpuperhour: a ? { price: a.price, date: a.date } : null, getdeploying: b ? { price: b.price, date: b.date } : null },
       readings: readings.length,
       providers: Math.max(a?.providers || 0, b?.providers || 0),
