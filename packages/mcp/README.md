@@ -12,6 +12,9 @@ claude mcp add --transport http mirai https://miraifi.family/mcp
 
 Any MCP client that speaks streamable HTTP: `https://miraifi.family/mcp`.
 
+Only want to look things up? `https://miraifi.family/mcp/data` has the 14 tools that read data or work out a price, and none that
+prepare a transaction: [DATA.md](DATA.md).
+
 ## Local (stdio)
 
 ```json

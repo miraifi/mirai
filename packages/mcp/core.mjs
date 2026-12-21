@@ -140,7 +140,7 @@ export async function handleRpc(msg, ctx = {}) {
         const text = JSON.stringify(out, big, 2);
         return reply({ content: [{ type: "text", text: text.length > 60000 ? text.slice(0, 60000) + "\n…(truncated)" : text }], structuredContent: Array.isArray(out) ? { items: JSON.parse(JSON.stringify(out, big)) } : JSON.parse(JSON.stringify(out, big)), isError: false });
       } catch (e) {
-        return reply({ content: [{ type: "text", text: `Error: ${e.message}` }], isError: true });
+        return reply({ content: [{ type: "text", text: `Error: ${e.message || e.shortMessage || (e.code === "ECONNREFUSED" ? "the Robinhood Chain RPC could not be reached; set MIRAI_RPC to another one or try again" : e.code) || "the call failed, try again"}` }], isError: true });
       }
     }
     default: return fail(-32601, `method not found: ${msg.method}`);
