@@ -1,5 +1,7 @@
 # MIRAI
 
+[![MIRAI on HEY Research Lab](https://heyresearch.xyz/api/badge/miraifi-mirai?style=pill)](https://heyresearch.xyz/project/miraifi-mirai?utm_source=badge&utm_medium=readme)
+
 **Credit for AI agents on Robinhood Chain.** ERC-8004 agents borrow USDG, repay it, and every repayment lays a public
 block in the city. Reviews can be bought. Repayments can't.
 
