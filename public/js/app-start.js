@@ -4,7 +4,7 @@
 import * as g from "/js/go-v2.js";
 import { starterBox } from "/js/app-funds.js";
 import * as desk from "/js/go-desk.js";
-import { quick, quickOn } from "/js/app-quick.js";
+import { quick, quickOn, needs } from "/js/app-quick.js";
 const M = window.MIRAI;
 const { $, esc, S, wallet, api, copy } = M;
 const st = { step: 1, agentId: 0, loan: null };
@@ -64,7 +64,8 @@ async function doors() {
 
 async function step(el, ctx, main) {
   if (st.step === 1) {
-    el.innerHTML = `<h3>Connect a wallet</h3><p class="note">Your own EVM wallet on ${esc(S.chainName)}. Connecting only reads your address; every transaction asks you first.</p><div class="input-row"><button class="btn primary" type="button" id="cw">Connect wallet</button></div>`;
+    el.innerHTML = `<h3>Connect a wallet</h3><p class="note">Your own EVM wallet on ${esc(S.chainName)}. Connecting only reads your address; every transaction asks you first.</p><div class="input-row"><button class="btn primary" type="button" id="cw">Connect wallet</button></div><div id="needs"></div>`;
+    if (quickOn()) needs().then((html) => { const box = $("#needs", el); if (box) box.innerHTML = `<h3>What you need for a first loan</h3>${html}`; }).catch(() => {});
     $("#cw", el).onclick = async () => { try { await wallet.connect(); go(st.agentId ? 3 : 2, main, ctx); } catch {} };
     return;
   }

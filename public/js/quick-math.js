@@ -27,6 +27,10 @@ export function stockLock(amount6, row) {
   const units = tidy(up(line * SPARE * 100n * 10n ** BigInt(dec) * 100n, BigInt(row.ltv) * 100n * px), 4);
   return { line, units, worth6: (units * px) / (10n ** BigInt(dec) * 100n) };
 }
+/** The open stock tokens in the order a wallet should see them: what it holds first, then the ones that take the least to lock. */
+export const byEase = (rows) => [...rows].sort((a, b) => (b.worth || 0) - (a.worth || 0) || b.ltv - a.ltv || a.symbol.localeCompare(b.symbol));
+/** Of the ways that are open, the one that takes the least to lock (`worth6`), or "". */
+export const least = (ways, p) => ways.filter((k) => p[k] && !p[k].stop && p[k].units > 0n).sort((a, b) => (p[a].worth6 < p[b].worth6 ? -1 : 1))[0] || "";
 /** The pool's fee: feeBps for 30 days, by the second, rounded up. */
 export const feeFor = (amount6, days, feeBps = 100) => up(BigInt(amount6) * BigInt(feeBps) * BigInt(Math.round(days * 86400)), 10_000n * 2_592_000n);
 /** Why this vault cannot open the line now, or "". `free6` and the caps are what the vault says it has left. */

@@ -4,7 +4,7 @@
 // enough Ethos score can take a small first line with nothing to lock (ethos-lane.js).
 import * as g from "/js/go-v2.js";
 import { ethosOn, ethosLook, ethosSteps } from "/js/ethos-lane.js";
-import { seatLock, stockLock, feeFor, seatStop, lineFor } from "/js/quick-math.js";
+import { seatLock, stockLock, feeFor, seatStop, lineFor, byEase, least } from "/js/quick-math.js";
 const M = window.MIRAI;
 const { $, $$, esc, S, wallet, api, toast } = M;
 const E = g.ethers;
@@ -25,19 +25,43 @@ const pick = { amount: 5, lane: "", days: 0, token: "" }; // kept while the owne
 /** Can both vaults that check every loan be used here? Otherwise app-start.js keeps its list of ways. */
 export const quickOn = () => Boolean(S.contracts?.stockVault3 || (S.ca && S.contracts?.seatVault2));
 
+// The paid jobs anyone can take now, as a way in for a wallet with nothing to lock: "" or "5 paid jobs are open, 5.00 USDG each".
+export async function jobsLine() {
+  const open = ((await api("/api/work?state=open").catch(() => null))?.items || []).filter((j) => j.who === "any" && j.expiry > g.nowS());
+  if (!open.length) return "";
+  const pay = new Set(open.map((j) => j.budget)), n = open.length;
+  return `${n} paid ${n === 1 ? "job is" : "jobs are"} open${pay.size === 1 ? `, ${esc([...pay][0])} USDG${n === 1 ? "" : " each"}` : ""}`;
+}
+
+// What a first loan takes, for someone who has not connected yet. The amounts are today's.
+export async function needs() {
+  const [stocks, stock3, gas, jobs] = await Promise.all([
+    S.contracts?.stockVault3 ? api("/api/stocks").catch(() => null) : null,
+    S.contracts?.stockVault3 ? api("/api/stock3").catch(() => null) : null,
+    api("/api/drip/status").catch(() => null),
+    jobsLine(),
+  ]);
+  const row = byEase((stocks?.rows || []).filter((r) => r.status === "open" && r.price > 0))[0], lock = row && stock3 && !stock3.breaker && Number(stock3.free) >= 5e6 ? stockLock(5_000_000n, row) : null;
+  const ways = [lock ? `stock tokens worth about ${about(lock.worth6)}` : "", S.ca && S.contracts?.seatVault2 ? `${esc(SYM())} you stake` : "", ethosOn() ? "an Ethos score of 1400 or more, with nothing to lock" : ""].filter(Boolean);
+  const list = ways.length > 1 ? `${ways.slice(0, -1).join(", ")} or ${ways.at(-1)}` : ways[0];
+  return `<ul class="go-needs"><li><b>A little ETH for gas</b><span>${gas?.on ? `${esc(gas.amountEth)} ETH is enough to create the agent and open its line. No ETH? A wallet with ${esc(gas.minUsdg)} USDG can get it from us in the next step.` : "Every step is a transaction on Robinhood Chain. Each costs a fraction of a cent."}</span></li>
+    ${list ? `<li><b>Something behind the loan</b><span>For 5 USDG: ${list}.</span></li>` : ""}
+    ${jobs ? `<li><b>Nothing to lock?</b><span>${jobs}. They take an agent and a little gas. <a class="link" href="#work">See the jobs</a></span></li>` : ""}</ul>`;
+}
+
 async function look(id) {
-  const [line, seat, stocks, stock3, ethos] = await Promise.all([
+  const [line, seat, stocks, stock3, ethos, jobs] = await Promise.all([
     api(`/api/draw?agent=${id}`).then((x) => (x.kind === "pool" ? null : x), () => null), // read from the chain: a line opened a minute ago counts
     S.ca && S.contracts?.seatVault2 ? api(`/api/seat2?owner=${wallet.address}`).catch(() => null) : null,
     S.contracts?.stockVault3 ? api("/api/stocks").catch(() => null) : null,
     S.contracts?.stockVault3 ? api("/api/stock3").catch(() => null) : null,
     ethosOn() ? ethosLook(id).catch(() => null) : null,
+    jobsLine(),
   ]);
   const rows = (stocks?.rows || []).filter((r) => r.status === "open" && r.price > 0);
   const held = await Promise.all(rows.map((r) => new E.Contract(r.token, BAL, g.reader()).balanceOf(wallet.address).then(BigInt, () => 0n)));
   rows.forEach((r, i) => { r.held = held[i]; r.worth = Number(E.formatUnits(held[i], r.decimals || 18)) * r.price; });
-  rows.sort((a, b) => b.worth - a.worth || a.symbol.localeCompare(b.symbol));
-  return { line, seat, stock3, ethos, rows };
+  return { line, seat, stock3, ethos, rows: byEase(rows), jobs };
 }
 
 const SEAT_WHY = {
@@ -90,8 +114,9 @@ export async function quick(el, ctx, id, { done, skip }) {
     p = plan(d, six);
     const ways = ["ethos", "seat", "stock"].filter((k) => p[k]);
     const good = (k) => p[k] && !p[k].stop && p[k].enough;
-    if (!pick.lane || !p[pick.lane]) pick.lane = ways.find(good) || ways.find((k) => !p[k].stop) || ways[0];
+    if (!pick.lane || !p[pick.lane]) pick.lane = ways.find(good) || least(ways, p) || ways.find((k) => !p[k].stop) || ways[0];
     lane = pick.lane;
+    const none = !ways.some(good), low = none ? least(ways, p) : "";
     const w = p[lane], terms = TERMS[lane], days = terms.includes(pick.days) ? pick.days : lane === "seat" ? 10 : 14;
     pick.days = days;
     const fee = feeFor(six, days, feeBps), name = lane === "seat" ? SYM() : lane === "stock" ? w.row.symbol : "";
@@ -112,6 +137,7 @@ export async function quick(el, ctx, id, { done, skip }) {
         <div class="qk-row"><label for="qkDays">Repay within</label><select class="input" id="qkDays">${terms.map((n) => `<option value="${n}"${n === days ? " selected" : ""}>${day(n)}</option>`).join("")}</select></div>
         <dl class="kv"><dt>You lock</dt><dd>${lane === "ethos" ? "nothing" : w.stop || w.units === 0n ? "—" : `${tok(w.units, w.dec)} ${esc(name)}`}</dd><dt>You get</dt><dd>${money(six)}</dd><dt>You repay</dt><dd>${money(six + fee)} by ${g.when(g.nowS() + days * 86400)}</dd>${lane === "ethos" ? "" : `<dt>Your tokens come back</dt><dd>${lane === "seat" ? "after you repay and wait 7 days" : "when you repay and close the line"}</dd>`}</dl>
       </div>
+      ${none ? `<div class="qk-out"><b>This wallet can't open a line yet</b>${low ? `<p>The least to lock for ${money(six)} right now is about ${about(p[low].worth6)} of <span translate="no">${low === "seat" ? SYM() : esc(p[low].row.symbol)}</span>.</p>` : ""}${d.jobs ? `<p>Or earn first: ${d.jobs}, with nothing to lock.</p>` : ""}<div class="input-row">${d.jobs ? `<a class="btn primary" href="#work">See the paid jobs</a>` : ""}<a class="btn ghost" href="#funds">Add funds</a></div></div>` : ""}
       <p class="go-why" id="qkWhy" hidden></p>
       <div class="input-row" style="flex-wrap:wrap"><button class="btn primary" type="button" id="lane"${w.stop || !w.enough ? " disabled" : ""}>${lane === "ethos" ? "Borrow" : "Lock and borrow"} ${money(six)}</button><button class="btn ghost" type="button" id="skip">Skip for now</button></div>
       ${lane === "ethos" ? `<p class="hint">Not repaid 3 days after the due date, the loan can be marked defaulted. It stays on this agent's public record for good, and this wallet's agents cannot borrow again.</p>
