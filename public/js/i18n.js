@@ -10,7 +10,7 @@
 //
 // The choice: ?lang=<code> (saved), then the saved choice, then the browser's first language on a first visit.
 // /js/vt-safe.js runs the same choice before the first paint and hides the page until it is translated (1.5 s at most).
-const VER = "61e1b2db";
+const VER = "b914a5fc";
 export const LANGS = [
   ["en", "English", "EN"], ["zh", "简体中文", "简"], ["zh-TW", "繁體中文", "繁"], ["ko", "한국어", "KO"], ["ja", "日本語", "JA"],
   ["vi", "Tiếng Việt", "VI"], ["ru", "Русский", "RU"], ["es", "Español", "ES"], ["tr", "Türkçe", "TR"], ["id", "Bahasa Indonesia", "ID"],
