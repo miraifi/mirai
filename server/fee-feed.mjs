@@ -30,6 +30,7 @@ function compose(group, d) {
   const link = (h) => (ex ? `${ex}/tx/${h}` : h);
   const out = [];
   const split = group.find((e) => e.kind === "split");
+  const shared = group.find((e) => e.kind === "shared");
   const earlier = group.find((e) => e.kind === "earlier");
   if (split) {
     const owed = (BigInt(split.amount) * 1000n) / 10000n;
@@ -39,10 +40,24 @@ function compose(group, d) {
       `- ${eth(split.toStaking)} (${split.shareBps / 100}%) to the seat funder, for seat lines`,
       `- ${eth(split.toTeam)} to the team`,
       earlier ? `Fees from before activation paid to the team first: ${eth(earlier.amount)}.` : "",
-      `Stock lines: ${eth(owed)} (10% of this split) is now due from the team's own share to the stock funder. The send is posted here when it lands.`,
+      a.dailySplit
+        ? `${eth(owed * 3n)} of the team's share (30% of this split) is now due: 10% stock vault, 10% buy and burn, 10% GPUs. The team sends it once a day through the daily split contract, and the send is posted here.`
+        : `Stock lines: ${eth(owed)} (10% of this split) is now due from the team's own share to the stock funder. The send is posted here when it lands.`,
     ].filter(Boolean).join("\n"));
   }
+  if (shared) {
+    const left = BigInt(shared.stillOwed) >= 10n ** 14n;
+    out.push([
+      "Daily split of the creator fee",
+      `The team sent ${eth(shared.amount)} from its share.`,
+      `- ${eth(shared.toBuy)} bought ${Number(BigInt(shared.burned) / 10n ** 18n).toLocaleString("en-US")} $MIRAI, burned in the same transaction`,
+      `- ${eth(shared.toStock)} to the stock vault's funder`,
+      `- ${eth(shared.toGpu)} to the GPU wallet`,
+      left ? `Still to send: ${eth(shared.stillOwed)}.` : "Nothing left to send for the fees split so far.",
+    ].join("\n"));
+  }
   for (const e of group) {
+    if (e.kind === "received" && shared && lc(e.from) === lc(a.dailySplit)) continue; // already said above
     if (e.kind === "received" && e.source === "stockFunder") {
       const who = lc(e.from) === lc(a.team) ? "The team" : `${e.from.slice(0, 6)}…${e.from.slice(-4)}`;
       out.push(`${who} sent ${eth(e.amount)} to the stock funder for stock lines.`);

@@ -7,6 +7,8 @@
 //   POST /api/compute/session/launch  { sessionId, token, sshKey }    → the session  rent the machine
 //   GET  /api/compute/session         ?id=&token=                     → the session  state, SSH command, minutes used
 //   POST /api/compute/session/stop    { sessionId, token }            → the session  release the machine and settle
+//   GET  /api/compute/session/plan    ?gpu=&hours=&wallet=&max_usdg=  → UNSIGNED txs for an agent: buy what is missing, escrow
+//   GET  /api/compute/session/sign    ?id=                            → the text to sign for open
 //
 // `sig` is a plain signed message (see openMessage). Runs only when a provider is configured (providers.mjs) and
 // COMPUTE_OPERATOR_KEY_FILE names the key of the desk's operator ({ address, privateKey }); that key needs a little
@@ -14,7 +16,7 @@
 //
 // What protects whom:
 //   holder  · a machine that never comes up, or a launch refused for any reason, is cancelled on-chain: every hour
-//             returns. Time counts only while the machine is running, and it starts once the machine's GPU has passed
+//             returns. Time counts only while the machine is running (settled at 10 minutes at least, see MIN_BILL_MINUTES), and it starts once the machine's GPU has passed
 //             a short job (gpucheck.mjs); a machine that fails it is handed back and another one is rented. A machine
 //             that drops off the network stops counting at that moment. If this service vanishes the holder takes the
 //             whole escrow back after the contract's session timeout (reclaim).
@@ -24,10 +26,11 @@ import { roomy } from "../keeper-turn.mjs";
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { Contract, Wallet, verifyMessage, formatUnits } from "ethers";
+import { Contract, Interface, Wallet, verifyMessage, formatUnits, parseUnits, isAddress, getAddress } from "ethers";
 import { config } from "../config.mjs";
 import { withRpc } from "../chain.mjs";
-import { deskState, refreshDesk } from "./desk.mjs";
+import { deskState, refreshDesk, hoursOf } from "./desk.mjs";
+import { DESK_ABI } from "../../public/js/compute-abi.js";
 import { priceOf } from "./prices.mjs";
 import { providerFromEnv } from "./providers.mjs";
 
@@ -43,7 +46,7 @@ const ACTIVE = new Set(["launching", "running", "closing"]);
 const num = (k, d) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : d; };
 
 export const sessionsStatus = { enabled: false, provider: "", operator: "", why: "not configured", active: 0, lastError: "" };
-let provider = null, key = null, FILE = "", DB = { sessions: {} }, busy = false, timer = null;
+let provider = null, key = null, FILE = "", DB = { sessions: {} }, busy = false, timer = null, fundsTimer = null;
 let T = {};                                               // timings (ms), read once at start; tests shorten them
 
 export const openMessage = (sessionId, wallet, expiry) => `MIRAI Compute session\nsession: ${sessionId}\nwallet: ${String(wallet).toLowerCase()}\nexpiry: ${expiry}`;
@@ -73,6 +76,18 @@ export function usedWadOf(r, now = Date.now(), by = BILL_BY) {
   return wad > cap ? cap : wad;
 }
 const SECOND_WAD = 10n ** 18n / 3600n;
+// the least a session that ran is settled at (COMPUTE_MIN_BILL_MINUTES, 10 by default): the machine starts and passes
+// its GPU test before any time counts, so a session of a few seconds would cost more than it pays. It does not apply
+// when the machine failed on the provider's side (r.actual: dropped off the network or stopped there), and it is never
+// more than the hours in escrow. What a running session shows as used stays the real time.
+export const MIN_BILL_MINUTES = (() => { const v = Number(process.env.COMPUTE_MIN_BILL_MINUTES); return process.env.COMPUTE_MIN_BILL_MINUTES && Number.isInteger(v) && v >= 0 && v <= 60 ? v : 10; })();
+export function billedWadOf(r, now = Date.now(), by = BILL_BY, minMinutes = MIN_BILL_MINUTES) {
+  const used = usedWadOf(r, now, by);
+  if (used === 0n || r.actual || !(minMinutes > 0)) return used;
+  const least = BigInt(minMinutes) * MINUTE_WAD, cap = BigInt(r.hoursWad);
+  const want = used > least ? used : least;
+  return want > cap ? cap : want;
+}
 // the wall-clock moment the machine must be released: escrow used up, or the margin before the holder could reclaim
 const escrowEnd = (r) => r.runAt + Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
 const limitOf = (r) => Math.min(escrowEnd(r), r.reclaimAt * 1000 - T.margin);
@@ -82,11 +97,11 @@ function view(r, withSsh = false) {
   const o = {
     id: r.id, state: r.state, gpu: r.gpu, gpuName: r.gpuName, series: r.series, hours: Number(formatUnits(BigInt(r.hoursWad), 18)),
     usedMinutes: Number(used / MINUTE_WAD), leftMinutes: Number(left / MINUTE_WAD),
-    usedSeconds: Number(used / SECOND_WAD), leftSeconds: Number(left / SECOND_WAD), billedBy: BILL_BY,
+    usedSeconds: Number(used / SECOND_WAD), leftSeconds: Number(left / SECOND_WAD), billedBy: BILL_BY, minBillMinutes: MIN_BILL_MINUTES,
     launchedAt: r.launchAt || 0, runningSince: r.runAt || 0, endsAt: r.runAt && !r.endAt ? limitOf(r) : 0, endedAt: r.endAt || 0,
     reclaimAt: r.reclaimAt, machine: r.gpuType || "", tx: r.tx || "", why: r.why || "", checking: Boolean(r.state === "launching" && r.upAt),
   };
-  if (withSsh && r.state === "running" && r.ssh) o.ssh = r.ssh;
+  if (withSsh && r.state === "running" && r.ssh) { o.ssh = r.ssh; if (r.jupyter) o.jupyter = { port: 8888, token: r.jupyter }; }
   return o;
 }
 // what anyone may know about a session this service handles (no connection details)
@@ -110,7 +125,7 @@ async function send(fn, args) {
 
 // close a session on-chain: settle what was used, or cancel when nothing was
 async function close(r) {
-  const used = usedWadOf(r);
+  const used = billedWadOf(r);
   const x = await onchain(r.id);
   if (x.status !== OPEN) { r.state = "closed"; r.why ||= "closed on-chain by another path"; return; }
   r.tx = used > 0n ? await send("settle", [r.id, used]) : await send("cancel", [r.id]);
@@ -124,10 +139,13 @@ async function close(r) {
 async function rent(r) {
   const hoursMs = Math.floor(Number(formatUnits(BigInt(r.hoursWad), 18)) * 3600_000);
   const hardStop = Math.min(Date.now() + hoursMs + T.launch, r.reclaimAt * 1000 - T.margin) + 5 * 60_000;
-  const ref = priceOf(r.gpu), cap = ref > 0 ? ref * (1 + num("COMPUTE_MAX_OVER_BPS", 2500) / 10000) : 0;
+  // the board's price, else the one posted on the desk; with neither there is no limit to hold a machine to, so none is rented
+  const ref = priceOf(r.gpu) || deskState().gpus.find((g) => g.key === r.gpu)?.price || 0;
+  if (!(ref > 0)) throw Object.assign(new Error("no reference price for this GPU"), { price: true });
+  const cap = ref * (1 + num("COMPUTE_MAX_OVER_BPS", 2500) / 10000);
   const tag = `mirai-${config().chainId}-${r.id}`;
-  const m = await provider.launch({ gpu: r.gpu, name: tag, sshKey: r.sshKey, stopAt: hardStop, idem: `${tag}-${sha(r.sshKey).slice(0, 8)}${r.tries > 1 ? `-${r.tries}` : ""}`, maxCost: cap, avoid: r.avoid || [] });
-  if (cap && m.costPerHour > cap) { await provider.terminate(m.id).catch(() => {}); throw Object.assign(new Error("dearer than the limit"), { price: true }); }
+  const m = await provider.launch({ gpu: r.gpu, name: tag, sshKey: r.sshKey, stopAt: hardStop, idem: `${tag}-${sha(r.sshKey).slice(0, 8)}${r.tries > 1 ? `-${r.tries}` : ""}`, maxCost: cap, avoid: r.avoid || [], jupyter: r.jupyter || "" });
+  if (m.costPerHour > cap) { await provider.terminate(m.id).catch(() => {}); throw Object.assign(new Error("dearer than the limit"), { price: true }); }
   return m;
 }
 
@@ -194,9 +212,9 @@ async function step(r) {
     if (r.state !== "running") return;
     const lost = awayStep(r, p, T);
     if (p.unreachable && !lost) return;                   // asked again on the next pass
-    if (lost) { r.endAt = r.awayAt; r.state = "closing"; r.why ||= "The machine dropped off the network. Only the time before that is counted."; return; }
+    if (lost) { r.endAt = r.awayAt; r.state = "closing"; r.why ||= "The machine dropped off the network. Only the time before that is counted."; r.actual = true; return; }
     if (p.status === "running") { if (p.ssh) r.ssh = p.ssh; return; }
-    r.endAt = now; r.state = "closing"; r.why ||= "The machine stopped at the provider. Only the time it ran is counted.";
+    r.endAt = now; r.state = "closing"; r.why ||= "The machine stopped at the provider. Only the time it ran is counted."; r.actual = true;
     return;
   }
   if (r.state === "closing") {
@@ -263,6 +281,7 @@ export async function launchSession({ sessionId, token, sshKey }) {
   if (bal != null && bal < num("COMPUTE_MIN_BALANCE", 5)) throw new Refuse(503, "The desk cannot rent a machine right now. Your hours are safe: cancel to get them back.");
   r.pending = true;
   Object.assign(r, { sshKey: sshKey.trim(), tries: 1, avoid: [], upAt: 0 });
+  r.jupyter ||= randomBytes(16).toString("hex");          // the notebook's token on this session's machine, shown only to the holder
   try {
     const m = await rent(r);
     Object.assign(r, { state: "launching", podId: m.id, gpuType: m.gpuType, costPerHour: m.costPerHour, machineKey: m.key || "", launchAt: Date.now(), machineAt: Date.now(), why: "" });
@@ -291,6 +310,76 @@ export async function stopSession({ sessionId, token }) {
 
 export function getSession({ id, token }) { return view(auth(id, token), true); }
 
+// For agents (MCP gpu_session_prepare): what renting `hours` of `gpu` from `wallet` takes, as UNSIGNED transactions
+// for that wallet. Hours it already holds for that GPU go first (the soonest expiry that outlasts the job by a day),
+// else it buys what is missing in the shortest open series that does. The last transaction puts the hours in escrow.
+// `maxUsdg` is the caller's own budget: a plan that would cost more comes back not ready.
+export async function sessionPlan(q) {
+  const d = deskState(), gpu = String(q.gpu || "").toLowerCase(), hours = Number(q.hours), max = q.max_usdg == null || q.max_usdg === "" ? null : Number(q.max_usdg);
+  if (!isAddress(String(q.wallet || ""))) throw new Refuse(400, "wallet must be the address that signs (0x + 40 hex)");
+  if (!(hours >= 1 / 60) || hours > 720) throw new Refuse(400, "hours must be between 0.017 (one minute) and 720");
+  if (max != null && !(max >= 0)) throw new Refuse(400, "max_usdg must be a number");
+  if (!d.deployed) throw new Refuse(503, "The Compute contract is not deployed.");
+  if (d.paused) throw new Refuse(503, "Buying and new sessions are paused right now.");
+  const wallet = getAddress(q.wallet), wad = parseUnits(hours.toFixed(6), 18), now = Math.floor(Date.now() / 1000), need = Math.ceil(hours * 3600) + 86400;
+  const gpuOf = (id) => d.series[id]?.gpu;
+  const H = await hoursOf(wallet);
+  const held = H.tokens.filter((t) => !t.expired && t.expiry > now + need && gpuOf(t.series) === gpu).sort((a, b) => a.expiry - b.expiry);
+  const enough = held.find((t) => BigInt(t.raw) >= wad);
+  let s, have = 0n, buy = 0n, cost = 0n, per = 0n;
+  if (enough) { s = d.series[enough.series]; have = BigInt(enough.raw); }
+  else {
+    s = d.series.filter((x) => x.gpu === gpu && x.open && x.expiry > now + need).sort((a, b) => a.expiry - b.expiry)[0];
+    if (!s) throw new Refuse(400, `No ${gpu || "such GPU"} hours are on sale right now that outlast this job. Open: ${d.series.filter((x) => x.open).map((x) => x.gpu).filter((v, i, a) => a.indexOf(v) === i).join(", ") || "none"}.`);
+    have = BigInt(held.find((t) => t.series === s.id)?.raw || 0); buy = wad - have;
+    if (buy > 0n && buy < 10n ** 18n / 60n) buy = 10n ** 18n / 60n;            // the desk sells at least a minute
+  }
+  const usdgAddr = config().contracts?.usdg;
+  const ERC = new Interface(["function allowance(address,address) view returns (uint256)", "function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)"]);
+  const DESK = new Interface(DESK_ABI);
+  const txs = [];
+  let maxCost = 0n, bal = 0n;
+  if (buy > 0n) {
+    await withRpc(async (p) => {
+      [cost, per] = await new Contract(d.address, DESK_ABI, p).quote(s.id, buy);
+      maxCost = cost + cost / 100n;
+      const u = new Contract(usdgAddr, ERC, p);
+      const [allow, b] = await Promise.all([u.allowance(wallet, d.address), u.balanceOf(wallet)]); bal = b;
+      if (allow < maxCost) txs.push({ step: "approve", to: usdgAddr, value: "0", data: ERC.encodeFunctionData("approve", [d.address, maxCost]), note: `let the Compute contract take at most ${formatUnits(maxCost, 6)} USDG, for this buy only` });
+    });
+    txs.push({ step: "buy", to: d.address, value: "0", data: DESK.encodeFunctionData("buy", [s.id, buy, maxCost, wallet, -1n]), note: `buy ${formatUnits(buy, 18)} h of ${s.gpuName} (${s.symbol}); refused if the price moved more than 1%` });
+  }
+  txs.push({ step: "start", to: d.address, value: "0", data: DESK.encodeFunctionData("start", [s.id, wad]), note: `put ${hours} h of ${s.symbol} in escrow for the session` });
+  const why = [];
+  if (!sessionsStatus.enabled) why.push("GPU sessions are not connected right now.");
+  else if (!provider.gpus.includes(gpu)) why.push("This GPU model has no machine behind it yet.");
+  else { const b = await provider.balance().catch(() => null); if (b != null && b < num("COMPUTE_MIN_BALANCE", 5)) why.push("The desk cannot rent a machine right now."); }
+  if (buy > 0n && bal < maxCost) why.push(`The wallet holds ${formatUnits(bal, 6)} USDG; this needs up to ${formatUnits(maxCost, 6)}.`);
+  if (max != null && Number(formatUnits(cost, 6)) > max) why.push(`These hours cost ${formatUnits(cost, 6)} USDG, above max_usdg ${max}.`);
+  return {
+    chainId: config().chainId, ready: !why.length, refused: why.length ? why.join(" ") : null, wallet, gpu, name: s.gpuName, hours,
+    series: { id: s.id, symbol: s.symbol, expiry: s.expiry, token: s.token },
+    alreadyHeld: Number(formatUnits(have > wad ? wad : have, 18)), buy: Number(formatUnits(buy, 18)), cost: Number(formatUnits(cost, 6)), maxCost: Number(formatUnits(maxCost, 6)), pricePerHour: Number(formatUnits(per, 6)),
+    unsigned: txs,
+    next: "Send these in order from the wallet. The start transaction's SessionStarted event carries the sessionId (its first indexed topic); then call gpu_session_launch with it.",
+    budget: `The session can never use more than the ${hours} h in escrow: the machine is released when they run out. Time counts by the ${BILL_BY} only while it runs, and what is not used comes back to the wallet as ${s.symbol}.`,
+    signer: "the wallet: it sends every transaction and is the only one that can launch, see or stop the session",
+    note: "Nothing was sent.",
+  };
+}
+
+// the text the session's wallet signs to open it (valid 10 minutes)
+export async function signText(id) {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n < 0) throw new Refuse(400, "id must be a session id");
+  if (!deskState().deployed) throw new Refuse(503, "The Compute contract is not deployed.");
+  const x = await onchain(n).catch(() => null);
+  if (!x || !x.status) throw new Refuse(404, "No such session on the contract.");
+  if (x.status !== OPEN) throw new Refuse(409, "This session is already closed on the contract.");
+  const expiry = Math.floor(Date.now() / 1000) + 600;
+  return { sessionId: n, wallet: x.user, expiry, message: openMessage(n, x.user, expiry), how: "personal_sign (EIP-191) this exact text with the wallet, then pass the signature and this expiry to gpu_session_launch." };
+}
+
 async function body(req) {
   let s = ""; for await (const c of req) { s += c; if (s.length > 8192) throw new Refuse(413, "too large"); }
   try { return JSON.parse(s || "{}"); } catch { throw new Refuse(400, "JSON body expected"); }
@@ -300,6 +389,8 @@ export async function handleSessions(req, res, url, send) {
   if (!p.startsWith("/api/compute/session")) return false;
   try {
     if (p === "/api/compute/session" && req.method === "GET") send(res, 200, getSession({ id: url.searchParams.get("id"), token: url.searchParams.get("token") }));
+    else if (p === "/api/compute/session/plan" && req.method === "GET") send(res, 200, await sessionPlan(Object.fromEntries(url.searchParams)));
+    else if (p === "/api/compute/session/sign" && req.method === "GET") send(res, 200, await signText(url.searchParams.get("id")));
     else if (req.method !== "POST") send(res, 405, { error: "POST" });
     else if (p === "/api/compute/session/open") send(res, 200, await openSession(await body(req)));
     else if (p === "/api/compute/session/launch") send(res, 200, await launchSession(await body(req)));
@@ -337,6 +428,31 @@ export async function initSessions(dataDir, { provider: injected = null, timings
   sessionsStatus.provider = provider.name; sessionsStatus.operator = key.address;
   await check();
   timer = setInterval(() => { check().then(() => tick()).catch(() => {}); }, T.tick); timer.unref?.();
+  fundsTimer = setInterval(() => watchFunds().catch(() => {}), 30 * 60_000); fundsTimer.unref?.();
+  setTimeout(() => watchFunds().catch(() => {}), 60_000).unref?.();
 }
-export const stopSessions = () => { if (timer) clearInterval(timer); timer = null; };
+export const stopSessions = () => { if (timer) clearInterval(timer); if (fundsTimer) clearInterval(fundsTimer); timer = fundsTimer = null; };
+
+// The owner hears privately on Telegram (TG_OWNER_ID, server .env only) when a GPU provider account runs low: under
+// COMPUTE_BALANCE_ALERT ($7) it is near the $5 below which no machine is rented from it. At most once every 12 hours per
+// account. The note is in the owner's own language and never goes to the group.
+async function tgOwner(text) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, to = String(process.env.TG_OWNER_ID || "").trim();
+  if (!token || !to) return false;
+  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: to, text, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(15000) });
+  return r.ok;
+}
+export async function watchFunds({ prov = provider, send = tgOwner, now = Date.now(), db = DB } = {}) {
+  if (!prov) return null;
+  const warn = num("COMPUTE_BALANCE_ALERT", 7), min = num("COMPUTE_MIN_BALANCE", 5);
+  const rows = (await Promise.all((prov.providers || [prov]).map(async (p) => ({ name: p.name, v: await p.balance().catch(() => null) })))).filter((r) => r.v != null);
+  db.funds ||= {};
+  const due = rows.filter((r) => r.v < warn && now - (db.funds[r.name] || 0) > 12 * 3600_000);
+  if (!due.length) return null;
+  const usable = rows.filter((r) => r.v >= min).length;
+  const text = `Saldo GPU menipis\n${rows.map((r) => `${r.name}: $${r.v.toFixed(2)}${r.v < min ? ` (di bawah $${min}, tidak dipakai untuk sewa)` : r.v < warn ? ` (mendekati $${min})` : ""}`).join("\n")}\n\n${usable ? "Sewa GPU masih jalan lewat akun yang saldonya cukup." : `Semua akun di bawah $${min}: sewa GPU baru ditolak sampai di-top up. Jam milik holder tetap aman.`} Top up kalau mau sewa tetap lancar.`;
+  const ok = await send(text).catch((e) => { console.warn("[compute] funds alert:", e.message); return false; });
+  if (ok) { for (const r of due) db.funds[r.name] = now; if (db === DB) save(); }
+  return text;
+}
 export const tickSessions = tick;

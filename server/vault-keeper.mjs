@@ -6,6 +6,9 @@
 //      half an hour of readings first, so a short spike is never posted.
 //   2. rescue: while seat loans are open, look at each agent's stake. Worth less than twice what is owed → callStake
 //      (its owner gets 30 minutes to repay or add stake), after that → sell just enough of it to repay the loan.
+//   3. settle any stock default the pool's hook could not (see stockDefaults).
+//   4. the lock: each vault's identity in the pool must name that vault as its default hook, with the one-second term
+//      cap. rearm() is open to anyone, also on an older vault that shares the identity, so put it back at once (see hooks).
 // Every ten minutes: count repaid loans, settle defaults the hook missed, close finished books, sell seized stake until
 //   the vault has its USDG back, burn what is left, give idle lines back.
 //
@@ -51,6 +54,26 @@ export function rescueAmounts({ staked, due, price, unit = 10n ** 18n }) {
     out.push(need);
   }
   return out;
+}
+
+/** recover() calls to try for the seized stake, [amount, minimum USDG], in order. The minimum is 95% of what is
+ *  missing and never 0 (the seller refuses a zero minimum). Each sale leaves a little open (the pool's fee), down to a
+ *  base unit or two where 2–24% more is still too little to sell; the last try then sells the most the vault allows
+ *  for that loss (worth just under 1.25× it plus one unit, as the vault rounds value down), so the loss can reach 0
+ *  and the rest of the seized stake can be burned. */
+export function recoverTries({ seized, loss, price, unit = 10n ** 18n }) {
+  if (seized <= 0n || loss <= 0n || price <= 0n) return [];
+  const min = (loss * 95n) / 100n > 0n ? (loss * 95n) / 100n : 1n;
+  const out = rescueAmounts({ staked: seized, due: loss, price, unit }).map((a) => [a, min]);
+  let most = (((loss * 5n) / 4n + 1n) * unit * SCALE - 1n) / price;
+  if (most > seized) most = seized;
+  if (most > 0n && !out.some(([a]) => a === most)) out.push([most, min]);
+  return out;
+}
+
+/** True when a vault's identity no longer names the vault as its hook, or its lines are not locked (term cap 1). */
+export function needsRearm({ hook, maxTerm }, vault) {
+  return String(hook).toLowerCase() !== String(vault).toLowerCase() || Number(maxTerm) !== 1;
 }
 
 /** The next step for one agent's stake: "call", "clear", "sell" or "". */
@@ -107,6 +130,31 @@ async function rescue(c, agent, loans) {
   }
 }
 
+// Every minute, not every ten: a stock default the vault has not settled (the pool tolerates a failing hook, as when the
+// stock's issuer pauses transfers) is settled as soon as it can be. Until it is, the borrower could mark a later loan
+// first, and that later default closes the position and hands back the collateral the first one should have covered.
+const settledStock = new Set();
+async function stockDefaults(c, ids) {
+  const V = c.stockVault3;
+  for (const l of linesUnder(ids.stock).loans) {
+    if (l.status !== "defaulted" || settledStock.has(l.id)) continue;
+    if ((await call(V, STOCK3, "defaultProcessed", [l.id]))[0]) { settledStock.add(l.id); continue; }
+    if (await act(`settle stock default ${l.id} (the pool's hook did not)`, V, STOCK3.encodeFunctionData("processDefault", [l.id]))) settledStock.add(l.id);
+  }
+}
+
+// A default whose hook went to another vault is settled by stockDefaults and chores; this puts the hook back.
+async function hooks(c, ids) {
+  for (const [V, iface, id, name] of [[c.seatVault2, SEAT2, ids.seat, "seat"], [c.stockVault3, STOCK3, ids.stock, "stock"]]) {
+    if (!V || !(id >= 0)) continue;
+    const [info] = await call(c.pool, POOL, "sponsorInfo", [id]);
+    if (!needsRearm(info, V)) continue;
+    vaultKeeperStatus.warning = `${name} identity ${id}: hook ${info.hook}, term cap ${info.maxTerm}`;
+    console.warn("[vaults]", vaultKeeperStatus.warning);
+    await act(`rearm the ${name} vault`, V, iface.encodeFunctionData("rearm", []));
+  }
+}
+
 // simulate, send if it works, and do not ask again this run once it did
 async function once(key, label, to, data) { if (done.has(key)) return; if (await act(label, to, data)) done.add(key); }
 
@@ -134,7 +182,7 @@ async function chores(c, ids) {
       const [[posted], [spot]] = await Promise.all([call(c.seatMarket, MARKET, "postedPrice"), call(c.seatMarket, MARKET, "spotPrice")]);
       const p = posted > spot ? posted : spot;
       let ok = false;
-      for (const amount of rescueAmounts({ staked: t.seized, due: t.lossToRecover, price: p })) if ((ok = await act("sell seized stake", V, seat("recover", [amount, (t.lossToRecover * 95n) / 100n])))) break;
+      for (const [amount, min] of recoverTries({ seized: t.seized, loss: t.lossToRecover, price: p })) if ((ok = await act("sell seized stake", V, seat("recover", [amount, min])))) break;
       if (!ok) ok = await act("sell all seized stake", V, seat("recover", [t.seized, 1n]));
       if (ok) vaultKeeperStatus.recovered++;
     } else if (t.seized > 0n) await act("burn seized stake", V, seat("burnSeized", []));
@@ -165,6 +213,8 @@ export async function vaultTick({ slow = false } = {}) {
     if (c.seatVault2 || c.stockVault3) {
       const ids = await sponsorIds();
       if (c.seatVault2) await step("stakes", () => stakes(c, ids));
+      await step("hooks", () => hooks(c, ids));
+      if (c.stockVault3) await step("stock defaults", () => stockDefaults(c, ids));
       if (slow || Date.now() - slowAt > (config().local ? 8_000 : 10 * 60_000)) { slowAt = Date.now(); await step("chores", () => chores(c, ids)); }
     }
     vaultKeeperStatus.lastRun = nowS();

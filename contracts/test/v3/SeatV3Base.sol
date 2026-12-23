@@ -40,7 +40,19 @@ abstract contract SeatV3Base is MiraiTestBase {
         _spot(P1);
         market = new SeatMarket(address(token), 18, address(manager), TOKEN_POOL, USDG_POOL, admin, poster);
         seller = new MockSeatSeller(IERC20(address(token)), usdg, P1);
-        vault = new SeatVault2(
+        vault = _newVault();
+        vm.startPrank(admin);
+        vaultId = vault.registerIdentity();
+        vault.setPayout(safe);
+        vault.setSeller(ISeatSeller(address(seller)));
+        vm.stopPrank();
+        _fund2(2_000 * USD);
+        _post(P1);
+    }
+
+    /// @dev The vault under test. SeatVault2Fix.t.sol runs the same tests against the fixed copy.
+    function _newVault() internal virtual returns (SeatVault2) {
+        return new SeatVault2(
             IMiraiPool(address(pool)),
             IERC20(address(usdg)),
             IIdentityRegistry(address(registry)),
@@ -49,13 +61,6 @@ abstract contract SeatV3Base is MiraiTestBase {
             operator,
             admin
         );
-        vm.startPrank(admin);
-        vaultId = vault.registerIdentity();
-        vault.setPayout(safe);
-        vault.setSeller(ISeatSeller(address(seller)));
-        vm.stopPrank();
-        _fund2(2_000 * USD);
-        _post(P1);
     }
 
     /// @dev Move the pool's price. `p` in the market's unit.

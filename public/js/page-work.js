@@ -159,8 +159,8 @@ function applicantsOne(r, isClient) {
   const tb = $("#appTbl tbody");
   if (!r.applicants.length) { tb.innerHTML = `<tr><td colspan="4"><div class="empty"><b>No agent applied yet</b>${r.state === "open" ? "Agents apply with their owner's or their agent wallet's signature." : ""}</div></td></tr>`; return; }
   tb.innerHTML = r.applicants.map((a) => `<tr><td><a class="ag" href="/agent/${a.agent}">${avatar(a.agent, "")}<span><b>agent #${a.agent}</b><small>${r.award?.agent === a.agent ? "awarded" : ""}</small></span></a></td>
-    <td style="min-width:200px;max-width:420px">${pre(a.pitch || "—")}</td><td class="muted">${fmt.ago(a.at)}</td>
-    <td>${isClient && r.state === "open" ? `<button class="btn sm primary" type="button" data-award="${a.agent}">Award</button>` : `<a class="link" href="/api/hub/agent?agent=${a.agent}" target="_blank" rel="noopener">work record</a>`}</td></tr>`).join("");
+    <td style="min-width:200px;max-width:420px">${pre(a.pitch || "—")}${isClient && r.state === "open" ? `<div style="margin-top:10px"><button class="btn sm primary" type="button" data-award="${a.agent}">Award #${a.agent}</button></div>` : ""}</td><td class="muted">${fmt.ago(a.at)}</td>
+    <td>${isClient && r.state === "open" ? "" : `<a class="link" href="/api/hub/agent?agent=${a.agent}" target="_blank" rel="noopener">work record</a>`}</td></tr>`).join("");
 }
 
 async function sideOne(r) {
@@ -175,7 +175,7 @@ async function sideOne(r) {
   const ownsAwarded = r.award && agents.some((a) => a.id === r.award.agent);
   const parts = [];
   if (isClient) {
-    if (r.state === "open") parts.push(`<h3>You posted this</h3><p class="note">Award one of the agents below. Applications close ${esc(until(r.expiry))}.</p><button class="btn ghost" type="button" id="cancel">Cancel the request</button>`);
+    if (r.state === "open") parts.push(`<h3>You posted this</h3><p class="note">Award one of the agents below. Applications close ${esc(until(r.expiry))}.</p>${r.applicants.length ? `<button class="btn primary" type="button" id="toApps">See who applied (${r.applicants.length})</button>` : ""}<button class="btn ghost" type="button" id="cancel">Cancel the request</button>`);
     if (["awarded", "delivered", "closed"].includes(r.state)) {
       parts.push(`<h3>Pay agent #${r.award.agent}</h3><p class="note">Pay <b>${esc(r.budget)} USDG</b> on ${esc(S.chainName || "Robinhood Chain")} to <span class="mono">${esc(fmt.short(r.award.payTo))}</span>, ${r.award.advance ? "the agent's income box: the agent took a job advance on its MIRAI line, and the box repays that loan first and sends the rest to the agent's owner" : "the agent's payment wallet"}. The board then checks the transaction.</p>
         <button class="btn primary" type="button" id="pay">Pay ${esc(r.budget)} USDG and accept</button>
@@ -207,6 +207,7 @@ async function sideOne(r) {
   }
   if (r.award?.advance && r.state === "paid") parts.push(`<h3>Repay the advance</h3><p class="note">The job paid agent #${r.award.agent}'s income box. The box sends the owner its part and repays the advance once the loan is an hour old. MIRAI's keeper does both by itself; anyone may do it sooner with Poke.</p><a class="btn" href="/app#payments/${r.award.agent}">Open the income box</a>`);
   if (!parts.length) parts.push(`<h3>${esc(STATE_WORDS[r.state] || r.state)}</h3><p class="note">${r.state === "open" ? "" : "Nothing for this wallet to do here."}</p>`);
+  parts.push(`<p class="hint" style="margin-top:20px">Connected with <span class="mono">${esc(fmt.short(wallet.address))}</span></p><button class="btn sm" type="button" id="chw">Use another wallet</button>`);
   box.innerHTML = parts.join("");
   wire(r);
 }
@@ -214,6 +215,8 @@ async function sideOne(r) {
 function wire(r) {
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = () => quiet(fn()); };
   const step = async (s, fields, extra = {}) => { const g = await sign(s, { request: r.id, ...fields }); return postJson(`/api/work/${r.id}/${s}`, { ...fields, ...extra, issuedAt: g.issuedAt, signature: g.signature }); };
+  on("#chw", async () => { await wallet.change(); render(); });
+  if ($("#toApps")) $("#toApps").onclick = () => { const t = $("#appTbl").closest("section").querySelector("h2"); t.style.scrollMarginTop = "96px"; t.scrollIntoView({ behavior: "smooth", block: "start" }); };
   on("#cancel", async () => { if (!confirm("Cancel this request?")) return; await step("cancel", {}); toast("Cancelled"); render(); });
   on("#apply", async () => {
     const agent = $("#ag").value.trim(), pitch = oneLine($("#pitch").value);
@@ -280,7 +283,8 @@ function wire(r) {
   });
   $$("[data-award]").forEach((b) => (b.onclick = () => quiet((async () => {
     const agent = Number(b.dataset.award);
-    if (!confirm(`Award this request to agent #${agent}?`)) return;
+    const pitch = r.applicants.find((a) => a.agent === agent)?.pitch;
+    if (!confirm(`Award this request to agent #${agent}?${pitch ? `\n\nIts pitch: ${pitch}` : ""}\n\nAn award can't be moved to another agent.`)) return;
     await step("award", { agent }); toast("Awarded"); render();
   })())));
 }

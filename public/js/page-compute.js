@@ -28,7 +28,7 @@ function table() {
     <td class="range">${r.low30d != null ? `${usd(r.low30d)} – ${usd(r.high30d)}` : "—"}</td>
     <td class="sp">${spark(r.history)}</td>
     <td class="r num">${r.providers || "—"}</td>
-    <td class="r num">${r.lock && r.price != null ? usd(locked(r.price, mid)) : "—"}</td>
+    <td class="r num">${r.lock && (r.desk ?? r.price) != null ? usd(locked(r.desk ?? r.price, mid)) : "—"}</td>
     <td class="r">${r.lock ? `<a class="btn ghost" href="/app#compute/${esc(r.key)}">Lock</a>` : r.next ? '<span class="later soon">soon</span>' : '<span class="later">later</span>'}</td></tr>`).join("");
   const priced = P.rows.filter((r) => r.price != null).length, lockable = P.rows.filter((r) => r.lock).length;
   $("#sideH").textContent = `${priced} models priced, ${lockable} to lock`;
@@ -44,13 +44,13 @@ function calc() {
   const total = hours * months;
   const payg = total * g.price * (1 + move / 2);            // the price moves evenly: the average is half the move
   const term = T.terms.find((t) => t.days >= months * 30) || T.terms[T.terms.length - 1];
-  const lock = total * locked(g.price, term.days);
+  const lock = total * locked(g.desk ?? g.price, term.days);
   const diff = lock - payg;
   $("#oPayg").textContent = fmt.usd(payg, 0); $("#oLock").textContent = fmt.usd(lock, 0);
   $("#oDiffK").textContent = diff > 0 ? "Locking costs more by" : "Locking saves";
   $("#oDiff").textContent = fmt.usd(Math.abs(diff), 0);
   $("#oDiffBox").classList.toggle("save", diff < 0);
-  $("#oNote").textContent = `Pay as you go assumes the price moves evenly across the period. Locked uses today's ${usd(g.price)}, the ${T.markupBps / 100}% markup and the ${term.premiumBps / 100}% premium of the ${term.days}-day expiry. An illustration, not a promise.`;
+  $("#oNote").textContent = `Pay as you go assumes the price moves evenly across the period. Locked uses today's ${usd(g.desk ?? g.price)}, the ${T.markupBps / 100}% markup and the ${term.premiumBps / 100}% premium of the ${term.days}-day expiry. An illustration, not a promise.`;
 }
 ["#cGpu", "#cHours", "#cMonths", "#cMove"].forEach((k) => $(k).addEventListener("input", calc));
 
@@ -60,7 +60,7 @@ function live(d) {
   const set = (id, on, text, p) => { const b = $(id); b.textContent = text; b.classList.toggle("on", Boolean(on)); $(id + "P").innerHTML = p; };
   set("#lvPrices", L.prices && L.pricesFresh, L.prices ? (L.pricesFresh ? "Live" : "Stale") : "No reading yet", L.prices ? `Read ${ago(d.updatedAt)} from two open datasets.` : "Waiting for the first reading of the datasets.");
   set("#lvDesk", L.desk, L.desk ? "Live" : "Not deployed yet", L.desk ? `ComputeDesk ${ex ? `<a href="${esc(ex)}/address/${esc(d.desk)}" target="_blank" rel="noopener">${esc(fmt.short(d.desk))}</a>` : esc(fmt.short(d.desk))} on ${esc(M.S?.chainName || "Robinhood Chain")}.` : "The contract is written and tested. Until it is deployed no hours are sold and every quote is indicative.");
-  set("#lvSess", L.sessions, L.sessions ? "Live" : "Not connected yet", L.sessions ? "Hours can be spent on a rented machine you reach over SSH, counted by the second." : "No GPU provider is connected yet, so hours cannot be spent on a GPU today.");
+  set("#lvSess", L.sessions, L.sessions ? "Live" : "Not connected yet", L.sessions ? "Hours can be spent on a rented machine you reach over SSH, counted by the second, 10 minutes at least." : "No GPU provider is connected yet, so hours cannot be spent on a GPU today.");
   const t = d.totals;
   set("#lvRes", L.desk && t, L.desk && t ? fmt.usd(t.reserve, 2) : "—", L.desk && t ? `USDG held for ${fmt.num(Math.round(t.outstanding * 100) / 100)} hours outstanding.` : "The reserve shows here, per series, once hours are sold.");
   const stage = L.desk ? (L.sessions ? "Hour tokens and GPU sessions are live." : "Hour tokens are live. GPU sessions are not connected yet.") : "The price board is live. Hour tokens open when the contract is deployed.";
@@ -75,8 +75,8 @@ function words() {
   const t = T.terms;
   $("#sideTerms").textContent = t.map((x) => x.days).join(" · ") + " days";
   $("#sideMarkup").textContent = T.markupBps / 100 + "%";
-  $("#faqPrice").textContent = `Today's on-demand median for that GPU, plus a ${T.markupBps / 100}% markup, plus a premium for the expiry: ${t.map((x) => `${x.premiumBps / 100}% for ${x.days} days`).join(", ")}. The contract shows the exact figure before you sign.`;
-  $("#faqSwap").textContent = `After the expiry date any unused hour can be swapped back to USDG at that day's market price less ${T.swapFeeBps / 100}%, never more than the series' average price paid before markup. The swap stays open for ${T.swapWindowDays || 180} days after expiry; after that the series' reserve can be released and its hours pay nothing. Before expiry you can send the tokens to anyone.`;
+  $("#faqPrice").textContent = `What a machine with that GPU costs us to rent right now, plus 10% for the minutes a session does not count (the machine starting and its GPU test), plus a ${T.markupBps / 100}% markup, plus a premium for the expiry: ${t.map((x) => `${x.premiumBps / 100}% for ${x.days} days`).join(", ")}. The board's Today column is the market median, for comparison. The contract shows the exact figure before you sign.`;
+  $("#faqSwap").textContent = `After the expiry date any unused hour can be swapped back to USDG at that day's posted price less ${T.swapFeeBps / 100}%, never more than the series' average price paid before markup. The swap stays open for ${T.swapWindowDays || 180} days after expiry; after that the series' reserve can be released and its hours pay nothing. Before expiry you can send the tokens to anyone.`;
 }
 
 async function load(first) {

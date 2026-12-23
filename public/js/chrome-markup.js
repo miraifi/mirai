@@ -13,7 +13,8 @@ export const ICON = {
 
 export const MAIN = [["/work", "Work"], ["/board", "Board"], ["/agents", "Agents"], ["/participate", "Participate"]];
 export const MORE = [
-  ["/guide", "Guide", "Every feature, step by step"], ["/app", "Open app", "Your agents, lines, loans and work"], ["/seats", "Seats", "Back an agent's line, earn its fees"],
+  ["/guide", "Guide", "Every feature, step by step"], ["/app", "Open app", "Your agents, lines, loans and work"], ["/check", "Check an agent", "Every loan it repaid, block by block"],
+  ["/seats", "Seats", "Back an agent's line, earn its fees"],
   ["/stocks", "Borrow on stocks", "Keep your stock tokens, draw USDG"], ["/protocol", "Protocol", "How the pool works, read live"], ["/fees", "Creator fee", "Where every share of the fee goes, live"],
   ["/use", "Use a line", "What an agent does with it"],
   ["/compute", "Compute", "GPU hours at a locked price, in USDG"],

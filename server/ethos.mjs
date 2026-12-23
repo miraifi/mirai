@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { Interface, Wallet, getAddress, isAddress } from "ethers";
 import { withRpc, multicall } from "./chain.mjs";
 import { config } from "./config.mjs";
-import { POOL } from "./vaults3.mjs";
+import { POOL, roomForLines } from "./vaults3.mjs";
 
 export const LANE = new Interface([
   "function laneParams() view returns ((uint64 lineAmount, uint64 maxOutstanding, uint64 breakerLoss, uint32 attestationTtl, uint32 epochLength, uint32 maxLoanTerm, uint32 idlePeriod, uint32 breakerWindow, uint16 minScore, uint16 maxLinesPerEpoch))",
@@ -103,11 +103,11 @@ export async function laneState(lane, owner, agent, opts) {
     line: Number(lp.lineAmount), minScore: Number(lp.minScore), maxTerm: Number(lp.maxLoanTerm), ttl: Number(lp.attestationTtl), perDay: Number(lp.maxLinesPerEpoch), leftToday: Number(room.linesLeft), opened: Number(g.linesOpened),
     owner: owner || "", profile: prof.v || null, stop: "", why: "",
   };
-  const more = [{ target: pool, iface: POOL, fn: "free", args: [g.sponsorId] }];
+  const more = [{ target: pool, iface: POOL, fn: "sponsorInfo", args: [g.sponsorId] }];
   if (prof.v) more.push(L("profileUsed", [prof.v.id]));
   if (agent != null) more.push({ target: config().contracts.registry, iface: REG, fn: "ownerOf", args: [agent] }, { target: pool, iface: POOL, fn: "agentRecord", args: [agent] }, { target: pool, iface: POOL, fn: "isBlocked", args: [agent] });
   const m = await multicall(more);
-  d.free = Number(need(m, 0, "free"));
+  d.free = Number(roomForLines(need(m, 0, "sponsorInfo"))); // what new lines may use; their loans' fees need room too
   const at = prof.v ? 2 : 1;
   const stop = () => {
     if (g.paused) return "paused";

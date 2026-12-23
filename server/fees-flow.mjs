@@ -1,11 +1,13 @@
 // Every movement of the $MIRAI creator fee, read from chain for miraifi.family/fees:
 //   Pons hook → MiraiFeeSplitter (Claimed, Split, PaidEarlierFees) → seat funder (Received, Funded → seat vault)
 //   and team wallet → stock funder (Received, Funded → StockVault v2).
+// Once MiraiDailySplit is live, the team sends its three 10% parts through it (Shared): stock vault, buy and burn, GPUs.
 // The third-generation vaults and their stock funder are read the same way and shown under the same names. USDG that the
 // first vaults paid out and that comes back into the new ones is a move, not new money.
 // Events are scanned once from each contract's first block, then only new blocks (cached 60 s).
 import { Interface } from "ethers";
 import { config } from "./config.mjs";
+import { v2Config } from "./v2config.mjs";
 import { withRpc, getLogs } from "./chain.mjs";
 import { buybackStats } from "./buyback-keeper.mjs";
 import { ethUsd } from "./market.mjs";
@@ -22,6 +24,8 @@ const FUND_EV = new Interface([
   "event Funded(address indexed caller, uint256 ethIn, uint256 usdgOut, uint256 minOut)",
   "event PushedUsdg(address indexed caller, uint256 usdgIn)",
 ]);
+const DAILY_EV = new Interface(["event Shared(address indexed from, uint256 amount, uint256 toStock, uint256 toGpu, uint256 toBuy, uint256 tokensBurned, uint256 stillOwed)"]);
+const DAILY = new Interface(["gpuWallet() view returns (address)", ...["owed", "runs", "lastRunAt", "totalPaid", "totalToStock", "totalToGpu", "totalEthBurned", "totalTokensBurned"].map((f) => `${f}() view returns (uint256)`)].map((f) => "function " + f));
 const VAULT_EV = new Interface(["event StakeFunded(address indexed from, uint256 assets, uint256 shares)"]);
 const POOL = new Interface(["function sponsorInfo(uint256) view returns ((bool enrolled, address owner, uint256 shares, uint256 backing, uint256 delegatedOut, uint256 feeLocked, uint256 free, uint256 childrenDefaulted, uint256 unclaimedFees, uint256 enrolledAt, uint256 lastStakeAt, uint256 maxTerm, address hook))"]);
 const VAULT = new Interface(["function sponsorId() view returns (uint256)"]);
@@ -35,8 +39,10 @@ const IFACE = { feeSplitter: SPLIT_EV, seatFunder: FUND_EV, stockFunder: FUND_EV
 // the vaults that replace the first ones, and whose place they take on the page
 const NEXT = { stockFunder3: "stockFunder", seatVault2: "seatVault", stockVault3: "stockVault" };
 Object.assign(IFACE, { stockFunder3: FUND_EV, seatVault2: VAULT_EV, stockVault3: VAULT_EV });
+IFACE.dailySplit = DAILY_EV;
+const addrOf = (c, key) => (key === "dailySplit" ? v2Config().addresses.dailySplit : c.contracts?.[key]);
 const PAYOUT = new Interface(["function payout() view returns (address)"]);
-const ALL_EV = new Interface([SPLIT_EV, FUND_EV, VAULT_EV].flatMap((i) => i.fragments.map((f) => f.format("full"))));
+const ALL_EV = new Interface([SPLIT_EV, FUND_EV, VAULT_EV, DAILY_EV].flatMap((i) => i.fragments.map((f) => f.format("full"))));
 
 const S = { payout: "", scanned: {}, events: [], times: new Map(), at: 0, v: null, busy: null };
 
@@ -63,6 +69,7 @@ function shape(key, e) {
   if (e.name === "Boosted") return { ...base, kind: "boosted" };
   if (e.name === "Received") return { ...base, kind: "received", from: a[0], amount: a[1].toString() };
   if (e.name === "Funded") return { ...base, kind: "swapped", ethIn: a[1].toString(), usdgOut: a[2].toString() };
+  if (e.name === "Shared") return { ...base, kind: "shared", from: a[0], amount: a[1].toString(), toStock: a[2].toString(), toGpu: a[3].toString(), toBuy: a[4].toString(), burned: a[5].toString(), stillOwed: a[6].toString() };
   if (e.name === "PushedUsdg") return { ...base, kind: "pushed", usdgIn: a[1].toString() };
   if (e.name === "StakeFunded") return { ...base, kind: NEXT[key] && S.payout && a[0].toLowerCase() === S.payout ? "vaultMoved" : "vaultFunded", from: a[0], usdgIn: a[1].toString() };
   return null;
@@ -77,7 +84,7 @@ async function scan() {
   // contracts that start at the same block are read together: after the first scan that is all five in one request
   const groups = new Map();
   for (const key of Object.keys(IFACE)) {
-    const addr = c.contracts?.[key];
+    const addr = addrOf(c, key);
     if (!addr) continue;
     const from = (S.scanned[key] ?? (FROM[key] ?? c.vaultsV3Block) - 1) + 1;
     if (from <= latest) (groups.get(from) || groups.set(from, []).get(from)).push([key, addr]);
@@ -120,18 +127,22 @@ async function build() {
     if (e.kind !== "vaultFunded" || funders.has(lc(e.from))) continue;
     direct[e.source][ours.has(lc(e.from)) ? "team" : "others"] += BigInt(e.usdgIn);
   }
+  const day = v2Config().addresses.dailySplit;
+  const daily = day ? await Promise.all(["gpuWallet", "owed", "runs", "lastRunAt", "totalPaid", "totalToStock", "totalToGpu", "totalEthBurned", "totalTokensBurned"].map((f) => call(day, DAILY, f)))
+    .then(([gpuWallet, owed, runs, last, paid, stock, gpu, buy, burned]) => ({ live: true, gpuWallet, owed: owed.toString(), runs: Number(runs), lastRunAt: Number(last), paid: paid.toString(), toStock: stock.toString(), toGpu: gpu.toString(), toBuy: buy.toString(), burned: burned.toString() })).catch(() => null) : null;
   const str = (d) => ({ team: d.team.toString(), others: d.others.toString() });
   return {
     updatedAt: Date.now(),
     ethUsd: px || null,
     addresses: {
       splitter: c.contracts.feeSplitter, seatFunder: c.contracts.seatFunder, seatVault: c.contracts.seatVault2 || c.contracts.seatVault,
-      stockFunder: c.contracts.stockFunder3 || c.contracts.stockFunder, stockVault: c.contracts.stockVault3 || c.contracts.stockVault, funders: [...funders].filter(Boolean), team, deployer: DEPLOYER,
+      stockFunder: c.contracts.stockFunder3 || c.contracts.stockFunder, stockVault: c.contracts.stockVault3 || c.contracts.stockVault, funders: [...funders].filter(Boolean), team, deployer: DEPLOYER, dailySplit: day || null, gpuWallet: daily?.gpuWallet || null,
     },
     stats,
     seatVaultUsdg: seatU?.total ?? null, stockVaultUsdg: stockU?.total ?? null,
     seatVaultFreeUsdg: seatU?.free ?? null, stockVaultFreeUsdg: stockU?.free ?? null,
     direct: { seatVault: str(direct.seatVault), stockVault: str(direct.stockVault) }, moving,
+    daily,
     events: S.events.slice(0, 60),
   };
 }

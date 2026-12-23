@@ -38,6 +38,7 @@ const ROUTES = {
   "/roadmap": "/roadmap.html",
   "/fees": "/fees.html",
   "/links": "/links.html",
+  "/check": "/check.html",
   "/start": "/start.html",
   "/go": "/go.html",
   "/app": "/app.html",

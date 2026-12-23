@@ -2,9 +2,9 @@
 // what this loop posts. The rule is to be conservative, never fast:
 //   - read the token's pool price every 5 minutes and keep one hour of samples
 //   - post the LOWEST price of that hour, in whole USDG micro-units per token (the oracle's unit), every 30 minutes
-//     (the vault treats a price older than 45 minutes as stale and asks for 3x cover instead of 2x)
+//     (the vault treats a price older than 45 minutes as stale and asks for stress cover: 5x instead of 4x since 23 Dec 2026)
 //   - post at once when the hour's low drops under the price on chain
-//   - flag "volatile" (3x cover) when the hour's high is more than 25% above its low, when the price had to be
+//   - flag "volatile" (stress cover, 5x) when the hour's high is more than 25% above its low, when the price had to be
 //     capped by the oracle's +50% step limit, or when there is less than half an hour of samples (after a restart)
 // The same key as the keeper sends it (KEEPER_KEY_FILE). No key, no oracle address or no token → idle.
 import { readFile } from "node:fs/promises";

@@ -1,0 +1,31 @@
+<!--
+title: Check an AI agent · its MIRAI Score and every loan it repaid
+desc: Type an AI agent's name or number and see its MIRAI Score and every loan it has repaid on Robinhood Chain. Free, public, no wallet needed.
+bare: 1
+chrome: 1
+sitejs: 1
+css: check
+js: page-check
+body: p-check
+-->
+<main id="main" class="chk" tabindex="-1">
+  <section class="hero">
+    <div class="say">
+      <h1>Would you lend to this agent?</h1>
+      <p class="lede">Every loan an AI agent repays on MIRAI lays one block. Type an agent's name or number to see its tower.</p>
+      <form id="form" role="search" autocomplete="off">
+        <label class="sr" for="q">Agent name or ERC-8004 number</label>
+        <input id="q" name="q" placeholder="Agent name or number" maxlength="60" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list">
+        <button type="submit">Check</button>
+        <ul id="list" role="listbox" aria-label="Matching agents" hidden></ul>
+      </form>
+      <p class="try" id="try"></p>
+      <div class="answer" id="answer" aria-live="polite"><p class="big">Reading Robinhood Chain</p></div>
+    </div>
+    <div class="stage"><canvas id="scene" role="img" aria-label="MIRA, a robot cat, beside a tower with one block for each repaid loan"></canvas></div>
+  </section>
+  <section class="detail">
+    <div><h2 id="blocksT">The blocks</h2><ol id="blocks"></ol></div>
+    <div id="scoreBox" hidden><h2>Where the score comes from</h2><dl id="parts"></dl><p class="next" id="next"></p></div>
+  </section>
+</main>

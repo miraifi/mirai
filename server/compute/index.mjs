@@ -13,7 +13,8 @@
 // ones the contract will start with and every quote is marked `indicative`.
 import { isAddress, getAddress } from "ethers";
 import { config } from "../config.mjs";
-import { initPrices, board, priceOf, fresh, GPUS, SOURCES } from "./prices.mjs";
+import { initPrices, board, priceOf, fresh, GPUS, SOURCES, setCostReader } from "./prices.mjs";
+import { providerFromEnv } from "./providers.mjs";
 import { initDesk, deskState, hoursOf } from "./desk.mjs";
 import { initPoster, posterStatus } from "./poster.mjs";
 import { initSessions, handleSessions, sessionsStatus, sessionPublic } from "./sessions.mjs";
@@ -23,10 +24,13 @@ import { creditPlan } from "./credit.mjs";
 export const DEFAULT_TERMS = { markupBps: 500, swapFeeBps: 500, maxPriceAgeHours: 36, swapWindowDays: 180, terms: [{ days: 30, premiumBps: 200 }, { days: 90, premiumBps: 600 }, { days: 180, premiumBps: 1200 }] };
 
 export async function initCompute(dataDir) {
+  // one set of GPU providers: the sessions rent from it, and the desk's price follows what its machines cost
+  const provider = providerFromEnv({ local: config().local });
+  if (provider?.offers) setCostReader((gpu) => ((provider.gpus || []).includes(gpu) ? provider.offers(gpu) : []));
   await initPrices(dataDir);
   await initDesk(dataDir);
   initPoster();
-  await initSessions(dataDir);
+  await initSessions(dataDir, { provider });
 }
 
 function terms() {

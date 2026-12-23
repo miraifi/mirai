@@ -1,7 +1,7 @@
 // GPU providers behind MIRAI Compute sessions. One small interface, so the provider can be swapped without touching
 // the session service:
 //
-//   launch({ gpu, name, sshKey, stopAt, idem, avoid }) → { id, costPerHour, gpuType, key }     rent one machine with that GPU;
+//   launch({ gpu, name, sshKey, stopAt, idem, avoid, jupyter }) → { id, costPerHour, gpuType, key }     rent one machine with that GPU;
 //                 `avoid` lists the keys of offers that already gave a bad machine
 //   get(id)       → { status: "starting" | "running" | "ended" | "gone", ssh: { host, port, user, command } | null, costPerHour, startedAt }
 //   check(id, gpu) → { ok, why } once the machine's GPU has done a short job (gpucheck.mjs), null while it has not
@@ -23,6 +23,15 @@ const RUNPOD_GPUS = {
   rtx4090: ["NVIDIA GeForce RTX 4090"],
   a100: ["NVIDIA A100 80GB PCIe", "NVIDIA A100-SXM4-80GB"],
   h100: ["NVIDIA H100 80GB HBM3", "NVIDIA H100 PCIe", "NVIDIA H100 NVL"],
+  // listed on the desk by the queued batches of 22 Dec (runnable 24 Dec); a session needs the model on the desk first
+  l40s: ["NVIDIA L40S"],
+  h200: ["NVIDIA H200", "NVIDIA H200 NVL"],
+  // rtx5090 is not here: its machines failed the GPU test twice on 22 Dec with this image (CUDA unknown error), while the
+  // second provider's passed; it rents there only until a test here passes
+  b200: ["NVIDIA B200"],
+  pro6000: ["NVIDIA RTX PRO 6000 Blackwell Server Edition", "NVIDIA RTX PRO 6000 Blackwell Workstation Edition", "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition"],
+  a6000: ["NVIDIA RTX A6000"],
+  rtx3090: ["NVIDIA GeForce RTX 3090"],
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,7 +87,7 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, minCuda = "",
       }
       return out.sort((a, b) => a.price - b.price);
     },
-    async launch({ gpu, name, sshKey, stopAt, idem, maxCost = 0, avoid = [] }) {
+    async launch({ gpu, name, sshKey, stopAt, idem, maxCost = 0, avoid = [], jupyter = "" }) {
       if (!RUNPOD_GPUS[gpu]) throw new ProviderError("this GPU model is not offered by the provider");
       const all = await this.offers(gpu);
       const fits = maxCost > 0 ? all.filter((o) => o.price <= maxCost) : all;
@@ -89,10 +98,11 @@ export function runpod({ apiKey, image, cloud = "AUTO", disk = 40, minCuda = "",
       for (let i = 0; i < tries.length; i++) {
         const o = tries[i];
         const body = {
-          name, image, cloud: o.cloud, disk, startSsh: true, ports: ["22/tcp", "8888/http"],
+          // only SSH is exposed: Jupyter (port 8888, started by the image when JUPYTER_PASSWORD is set) is reached through an SSH tunnel
+          name, image, cloud: o.cloud, disk, startSsh: true, ports: ["22/tcp"],
           gpu: { id: o.type, count: 1, ...(minCuda ? { minCudaVersion: minCuda } : {}) },   // the image needs a driver at least this new
           // the user's own key: the provider starts sshd with the key in PUBLIC_KEY when the request sets one
-          env: { PUBLIC_KEY: sshKey, SSH_PUBLIC_KEY: sshKey },
+          env: { PUBLIC_KEY: sshKey, SSH_PUBLIC_KEY: sshKey, ...(jupyter ? { JUPYTER_PASSWORD: jupyter } : {}) },
           ...(stopAt ? { stopAt: new Date(stopAt).toISOString() } : {}),
         };
         try {

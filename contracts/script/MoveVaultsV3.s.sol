@@ -37,6 +37,9 @@ abstract contract MoveBase is Script {
 
     address payable internal constant TIMELOCK = payable(0x9D4823e2Eaf105a3E361f2E1Ae5EB91DA14379cD);
 
+    /// @dev The team's test agent, whose stake waits in the first seat vault.
+    uint256 internal constant TEAM_AGENT = 25754;
+
     function _file() internal view returns (string memory) {
         return vm.envOr("V3_OUT", string("deployments/vaultsv3-4663.json"));
     }
@@ -83,6 +86,10 @@ abstract contract MoveBase is Script {
         SponsorView memory v = IMiraiPool(V3Mainnet.POOL).sponsorInfo(SponsorBase(V3Mainnet.SEAT_VAULT).sponsorId());
         require(v.delegatedOut == 0, "seat lines still open: their agents leave first");
         require(v.unclaimedFees == 0, "seat fees not collected: a book owner claims first");
+        // under the shared identity a book left open here could record the new vault's loans and take its fees. The team's
+        // own test book is the only one allowed; no new one can open after the batch, which takes the price away.
+        SeatVault old = SeatVault(V3Mainnet.SEAT_VAULT);
+        require(old.totalStaked() == old.books(TEAM_AGENT).staked, "somebody else has an open book: move in two steps");
     }
 
     function _freeShares(address vault) internal view returns (uint256) {
@@ -102,6 +109,8 @@ contract MoveSchedule is MoveBase {
         address noPrice = v3.readAddress(".noPriceOracle");
         uint256 seatShares = _freeShares(V3Mainnet.SEAT_VAULT);
         uint256 stockShares = _freeShares(V3Mainnet.STOCK_VAULT);
+        // even a dry run writes this file, and MoveExecute reads the queued amounts from it
+        require(!vm.exists(_moveFile()) || vm.envOr("OVERWRITE", false), "a move is already queued in this file");
         _requireSettled();
         Batch memory seat = _seatBatch(seatShares, newId, noPrice);
         Batch memory stock = _stockBatch(stockShares);

@@ -1,6 +1,17 @@
 /* /fees: the creator-fee path, step by step */
 #fstats .v { white-space: nowrap; font-size: clamp(28px, 3.2vw, 48px); }
 #fstats .s { line-height: 1.5; }
+/* six cards: three a row, two on a phone */
+#fstats { grid-template-columns: repeat(3, 1fr); }
+#fstats .stat:nth-child(3n+1) { border-left: 0; padding-left: 0; }
+#fstats .stat:nth-child(n+4) { border-top: 1px solid var(--line); }
+@media (max-width: 900px) {
+  #fstats { grid-template-columns: repeat(2, 1fr); }
+  #fstats .stat:nth-child(4) { border-left: 1px solid var(--line); padding-left: 24px; }
+  #fstats .stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+  #fstats .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 520px) { #fstats .stat:nth-child(4) { padding-left: 14px; } }
 .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: none; }
 .fstep { display: grid; grid-template-columns: 44px 1fr; gap: 18px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 70%, transparent); position: relative; }
 .fstep + .fstep::before { content: ""; position: absolute; left: 45px; top: -15px; width: 1px; height: 14px; background: var(--line-2); }
@@ -8,7 +19,7 @@
 .fstep p { margin: 0 0 14px; color: var(--muted); max-width: 70ch; font-size: 15px; }
 .fstep .kv { max-width: 560px; }
 .fstep .fa { margin: 12px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-#engine .fa { margin: 12px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+#engine .fa, #daily .fa { margin: 12px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .fn { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font: 700 13px/1 var(--f-pixel); letter-spacing: .06em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .fstep.split2 { grid-template-columns: 1fr 1fr; gap: 14px; padding: 0; border: 0; background: none; }
 .fbranch { display: grid; grid-template-columns: 44px 1fr; gap: 18px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 70%, transparent); }

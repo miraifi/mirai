@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runpod, mock, ProviderError } from "./providers.mjs";
-import { usedWadOf, sshKeyOk, openMessage, launchStep, awayStep } from "./sessions.mjs";
+import { usedWadOf, billedWadOf, sshKeyOk, openMessage, launchStep, awayStep } from "./sessions.mjs";
 import { readCheck, CHECK_PY } from "./gpucheck.mjs";
 
 const WAD = 10n ** 18n;
@@ -79,6 +79,17 @@ test("runpod: launch tries the cheapest offer first, sends the user's key, moves
   assert.notEqual(calls[0].headers["idempotency-key"], calls[1].headers["idempotency-key"]);
 });
 
+test("runpod: Jupyter gets the session's token and no public HTTP port is opened", async () => {
+  const bodies = [];
+  const fetchFn = async (url, o) => { if (url.endsWith("/catalog/gpus")) return res(200, CAT); bodies.push(JSON.parse(o.body)); return res(201, { id: "pod9", status: "PROVISIONING", cost: 1.99 }); };
+  const p = runpod({ apiKey: "k", image: "img", fetchFn });
+  await p.launch({ gpu: "h100", name: "n", sshKey: "ssh-ed25519 AAAA", jupyter: "tok123" });
+  assert.equal(bodies[0].env.JUPYTER_PASSWORD, "tok123");
+  assert.deepEqual(bodies[0].ports, ["22/tcp"]);
+  await p.launch({ gpu: "h100", name: "n", sshKey: "ssh-ed25519 AAAA" });
+  assert.equal(bodies[1].env.JUPYTER_PASSWORD, undefined);
+});
+
 test("runpod: a price limit leaves out dearer offers, and refuses when nothing fits", async () => {
   const bodies = [];
   const fetchFn = async (url, o) => { if (url.endsWith("/catalog/gpus")) return res(200, CAT); bodies.push(JSON.parse(o.body)); return res(400, { detail: "no capacity" }); };
@@ -98,7 +109,7 @@ test("runpod: no capacity anywhere and no funds are told apart", async () => {
   const broke = runpod({ apiKey: "k", image: "i", fetchFn: async (url) => { if (url.endsWith("/catalog/gpus")) return res(500, {}); n++; return res(402, { detail: "insufficient balance" }); } });
   await assert.rejects(() => broke.launch({ gpu: "h100", name: "n", sshKey: "s" }), (e) => e.funds === true);
   assert.equal(n, 1);                                                          // no point trying other types
-  await assert.rejects(() => none.launch({ gpu: "b200", name: "n", sshKey: "s" }), /not offered/);
+  await assert.rejects(() => none.launch({ gpu: "mi300x", name: "n", sshKey: "s" }), /not offered/);
 });
 
 test("runpod: state, SSH details, terminate and balance", async () => {
@@ -202,4 +213,55 @@ test("a machine out of reach: a short drop is waited out, a long one ends the se
   assert.equal(awayStep(r, {}, t, 1095), false); assert.equal(r.awayAt, 0);
   awayStep(r, { unreachable: true }, t, 2000);
   assert.equal(awayStep(r, { unreachable: true }, t, 2101), true); assert.equal(r.awayAt, 2000);
+});
+
+test("provider funds: the owner hears once when an account nears the minimum, not again for 12 hours, and not when all is well", async () => {
+  const { watchFunds } = await import("./sessions.mjs");
+  const acct = (name, v) => ({ name, balance: async () => v });
+  const sent = [], send = async (t) => { sent.push(t); return true; }, db = {};
+  assert.equal(await watchFunds({ prov: { providers: [acct("a", 9.8), acct("b", 9.9)] }, send, db, now: 1e12 }), null);
+  const t = await watchFunds({ prov: { providers: [acct("a", 6.4), acct("b", 9.9)] }, send, db, now: 1e12 });
+  assert.match(t, /a: \$6\.40 \(mendekati \$5\)/);
+  assert.match(t, /b: \$9\.90\n/);
+  assert.match(t, /masih jalan/);
+  assert.equal(await watchFunds({ prov: { providers: [acct("a", 6.1), acct("b", 9.9)] }, send, db, now: 1e12 + 3600_000 }), null);   // within 12 h
+  const all = await watchFunds({ prov: { providers: [acct("a", 4.2), acct("b", 3)] }, send, db, now: 1e12 + 13 * 3600_000 });
+  assert.match(all, /di bawah \$5, tidak dipakai/);
+  assert.match(all, /Semua akun di bawah \$5/);
+  assert.equal(sent.length, 2);
+  const failed = { providers: [acct("c", 1)] }, db2 = {};
+  await watchFunds({ prov: failed, send: async () => false, db: db2, now: 1e12 });
+  assert.equal(db2.funds.c, undefined);                                         // not sent: asked again next time
+});
+
+test("the GPU test knows the seven models queued on 22 Dec, and a near model does not pass for another", () => {
+  const ok = (name, gpu) => readCheck(`GPU-CHECK ok ${name}`, gpu).ok;
+  assert.ok(ok("NVIDIA L40S", "l40s"));
+  assert.ok(ok("NVIDIA H200 NVL", "h200"));
+  assert.ok(ok("NVIDIA GeForce RTX 5090", "rtx5090"));
+  assert.ok(ok("NVIDIA B200", "b200"));
+  assert.ok(ok("NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition", "pro6000"));
+  assert.ok(ok("NVIDIA RTX A6000", "a6000"));
+  assert.ok(ok("NVIDIA GeForce RTX 3090", "rtx3090"));
+  assert.ok(!ok("NVIDIA GeForce RTX 3090 Ti", "rtx3090"));
+  assert.ok(!ok("NVIDIA RTX 6000 Ada Generation", "a6000"));
+  assert.ok(!ok("NVIDIA RTX 6000 Ada Generation", "pro6000"));
+  assert.ok(!ok("NVIDIA L40", "l40s"));
+  assert.ok(!ok("NVIDIA H100 80GB HBM3", "h200"));
+});
+
+
+test("settled at least 10 minutes once a machine ran, never above the escrow, not when the provider's machine failed", () => {
+  const r = (ms, hours = 2n * WAD, extra = {}) => ({ runAt: 1_000_000, endAt: 1_000_000 + ms, hoursWad: hours.toString(), ...extra });
+  const b = (x, min = 10) => billedWadOf(x, Date.now(), "second", min);
+  const TEN = 10n * (WAD / 60n);
+  assert.equal(b({ hoursWad: WAD.toString() }), 0n);                         // never ran: nothing
+  assert.equal(b(r(0)), 0n);
+  assert.equal(b(r(5_000)), TEN);                                             // 5 seconds → 10 minutes
+  assert.equal(b(r(9 * 60_000)), TEN);
+  assert.equal(b(r(11 * 60_000)), usedWadOf(r(11 * 60_000)));                 // past 10 minutes: the real seconds
+  assert.equal(b(r(3600_000)), WAD);
+  assert.equal(b(r(5_000, WAD / 12n)), WAD / 12n);                            // 5 minutes in escrow: at most those
+  assert.equal(b(r(5_000, 2n * WAD, { actual: true })), usedWadOf(r(5_000))); // the provider's machine failed: real time
+  assert.equal(b(r(5_000), 0), usedWadOf(r(5_000)));                          // minimum off
 });

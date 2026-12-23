@@ -48,7 +48,7 @@ desc: Go mode for MIRAI agent owners: your agents' lines, loans and MIRAI Score,
             <p class="hint" id="stkLine">Line = value × the token's loan-to-value, at most 500 USDG.</p>
             <div class="input-row"><button class="btn primary" type="button" data-act="stockOpen">Deposit and open the line</button><button class="btn ghost" type="button" data-act="stockClose">Repay and close</button></div>
           </div>
-          <div><h3 style="margin-top:0">How it works</h3><ul class="bullets"><li><span>Deposit</span><span>The stock vault holds the tokens and vouches a USDG line for your agent.</span></li><li><span>Borrow</span><span>1 to 30 days, 1% per 30 days, to your agent's wallet.</span></li><li><span>Close</span><span>Repay, close the line, and the tokens come back to you.</span></li><li><span>Default</span><span>The vault keeps tokens worth what is owed plus 20% and returns the rest.</span></li></ul></div>
+          <div><h3 style="margin-top:0">How it works</h3><ul class="bullets"><li><span>Deposit</span><span>The stock vault holds the tokens and vouches a USDG line for your agent.</span></li><li><span>Borrow</span><span>1 to 30 days, 1% per 30 days, to your agent's wallet.</span></li><li><span>Close</span><span>Repay, close the line, and the tokens come back to you.</span></li><li><span>Default</span><span>The vault keeps tokens worth what is owed plus 20% and returns the rest. If the stock has no price from the last 2 days at that moment, it keeps all of them.</span></li></ul></div>
         </div>
       </div>
       <div data-pane="tools" hidden>

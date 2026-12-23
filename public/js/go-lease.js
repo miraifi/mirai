@@ -8,6 +8,8 @@ const DAY = 86400;
 
 const WHAT = `AgentLease lets an owner rent an agent out by the day. The agent's identity waits in escrow while it is listed; the renter pays the rent, and a deposit if it wants to borrow on the agent's line, into the lease. Each day's rent goes to the owner when the day ends, and either side can end the lease early on fixed rules. The renter is never made the agent's wallet or an operator.`;
 
+const NO_DEPOSIT = "This listing asks for a deposit, so it can't be rented here for now.";
+
 export async function render(el, ctx) {
   if (!g.live("agentLease")) { el.innerHTML = g.notLive("Lease", WHAT); return; }
   if (!wallet.connected) { el.innerHTML = g.needWallet("Connect a wallet to rent an agent, or to rent yours out."); return; }
@@ -49,7 +51,6 @@ function termsForm(prefix, t = null) {
   const v = (x, d) => esc(x ?? d);
   return `<div class="go-form">
     <div class="field"><label for="${prefix}Price">Price a day, USDG</label><input class="input mono" id="${prefix}Price" inputmode="decimal" value="${v(t ? t.dayPrice.toFixed(2) : null, "5")}"></div>
-    <div class="field"><label for="${prefix}Dep">Renter's deposit to borrow, USDG (0 = no borrowing)</label><input class="input mono" id="${prefix}Dep" inputmode="decimal" value="${v(t ? t.borrowCap.toFixed(2) : null, "0")}"></div>
     <div class="field"><label for="${prefix}Min">Shortest lease, days</label><input class="input mono" id="${prefix}Min" inputmode="numeric" value="${v(t?.minDays, "1")}"></div>
     <div class="field"><label for="${prefix}Max">Longest lease, days (at most 90)</label><input class="input mono" id="${prefix}Max" inputmode="numeric" value="${v(t?.maxDays, "14")}"></div>
     <div class="field"><label for="${prefix}Stand">The offer stands for, days (at most 60)</label><input class="input mono" id="${prefix}Stand" inputmode="numeric" value="30"></div>
@@ -57,13 +58,15 @@ function termsForm(prefix, t = null) {
   </div>`;
 }
 function readTerms(prefix, why) {
-  let price, dep;
-  try { price = g.toUnits($(`#${prefix}Price`).value); dep = g.toUnits($(`#${prefix}Dep`).value || "0"); } catch (e) { return g.refuse(why, e.message); }
+  // No deposits from this page: AgentLease.rent() checks rent + deposit as one total, so an owner could turn a renter's
+  // deposit into rent between the approval and the rental. The contract can't be changed.
+  let price; const dep = 0n;
+  try { price = g.toUnits($(`#${prefix}Price`).value); } catch (e) { return g.refuse(why, e.message); }
   const minD = Number($(`#${prefix}Min`).value), maxD = Number($(`#${prefix}Max`).value), stand = Number($(`#${prefix}Stand`).value), who = $(`#${prefix}Who`).value.trim();
   if (![minD, maxD, stand].every(Number.isInteger)) return g.refuse(why, "Days are whole numbers.");
   if (!(minD >= 1) || maxD < minD || maxD > 90) return g.refuse(why, "Leases run 1 to 90 days, the shortest no longer than the longest.");
   if (!(stand >= 1) || stand > 60) return g.refuse(why, "An offer stands 1 to 60 days.");
-  if (price > 100_000_000_000n || dep > 100_000_000_000n) return g.refuse(why, "At most 100,000 USDG a day, and a deposit of at most 100,000 USDG.");
+  if (price > 100_000_000_000n) return g.refuse(why, "At most 100,000 USDG a day.");
   if (who && !g.addrOk(who)) return g.refuse(why, "The named renter is a 0x address, or leave it empty.");
   if (who && g.same(who, wallet.address)) return g.refuse(why, "You can't name yourself as the renter.");
   if (!who && price * BigInt(minD) < 1_000_000n) return g.refuse(why, "An open offer must cost at least 1 USDG for its shortest lease (a named renter may get it free).");
@@ -73,6 +76,9 @@ function readTerms(prefix, why) {
 
 function agentHead(x) { return `<a class="ag" href="/agent/${x.agentId}">${g.avatar(x.agentId, x.name)}<span><b>${esc(x.name || "agent-" + x.agentId)}</b><small>#${x.agentId} · owner ${g.shortA(x.owner)}</small></span></a>`; }
 
+// each part in its own element, so a language file can hold every part once instead of every mix of them
+const parts = (list, sep = "<span> · </span>") => list.filter(Boolean).map((t) => `<span>${t}</span>`).join(sep);
+
 function view(ctx, s) {
   const halted = s.haltedUntil > g.nowS() ? `<p class="go-why">The guardian paused new listings, rentals and renter loans until ${g.when(s.haltedUntil)}. Ending a lease, collecting rent and withdrawing are never paused.</p>` : "";
   const listable = ctx.agents.filter((a) => !a.isSponsor);
@@ -81,22 +87,24 @@ function view(ctx, s) {
     ${termsForm("ls")}
     <p class="go-why" id="lsWhy" hidden></p>
     <div class="input-row"><button class="btn primary" type="button" data-ls="list">Review the steps</button></div>
-    <p class="hint">The agent moves into AgentLease's escrow until you delist it, or end a lease early yourself. Meanwhile nobody can borrow on its line except a renter, through the lease and within its deposit.${g.lineVaults().length ? " A $MIRAI or stock line belongs to you, not to the agent: it lends nothing while the agent is in escrow." : ""} It needs no open loan, no default, and no declared wallet after the move (the registry clears it).</p>` : `<p class="note">No agent of yours to list.</p>`}</div>`;
+    <p class="hint">The agent moves into AgentLease's escrow until you delist it, or end a lease early yourself. Meanwhile nobody can borrow on its line except a renter, through the lease and within its deposit.${g.lineVaults().length ? " A $MIRAI or stock line belongs to you, not to the agent: it lends nothing while the agent is in escrow." : ""} It needs no open loan, no default, and no declared wallet after the move (the registry clears it).</p>
+    <p class="hint">Listings made here take no deposit, so a renter can't borrow on the line for now. The contract checks rent and deposit as one total, and an owner could turn a deposit into rent.</p>` : `<p class="note">No agent of yours to list.</p>`}</div>`;
 
   const mine = s.mineListed.length ? s.mineListed.map((x) => {
     const l = x.lease;
-    return `<div class="go-row"><div>${agentHead(x)}<small>${l ? `Rented by ${g.shortA(l.renter)} for ${l.days} day${l.days === 1 ? "" : "s"}, until ${g.when(l.end)} (${g.rel(l.end)}). Paid out ${l.paidDays} day${l.paidDays === 1 ? "" : "s"}; ${g.usdgN(x.claimable)} ready now.${l.borrowCap ? ` Deposit ${g.usdgN(l.deposit)}, renter loans owe ${g.usdgN(l.openDue)}.` : ""}` : `Listed at ${g.usdgN(x.listing.dayPrice)} a day, ${x.listing.minDays} to ${x.listing.maxDays} days${x.listing.borrowCap ? `, deposit ${g.usdgN(x.listing.borrowCap)}` : ""}${x.listing.renter ? `, only for ${g.shortA(x.listing.renter)}` : ""}; the offer stands until ${g.when(x.listing.expiry)}${x.listing.expiry <= g.nowS() ? " (expired)" : ""}.`}</small></div>
+    return `<div class="go-row"><div>${agentHead(x)}<small>${parts(l ? [`Rented by ${g.shortA(l.renter)} until ${g.when(l.end)}`, g.rel(l.end), `days paid out: ${l.paidDays} of ${l.days}`, `${g.usdgN(x.claimable)} ready now`, ...(l.borrowCap ? [`deposit ${g.usdgN(l.deposit)}`, `renter loans owe ${g.usdgN(l.openDue)}`] : [])]
+      : [`Listed at ${g.usdgN(x.listing.dayPrice)} a day, ${x.listing.minDays} to ${x.listing.maxDays} days`, x.listing.borrowCap && `deposit ${g.usdgN(x.listing.borrowCap)}`, x.listing.renter && `only for ${g.shortA(x.listing.renter)}`, `offer stands until ${g.when(x.listing.expiry)}`, x.listing.expiry <= g.nowS() && "expired"])}</small></div>
       <div class="input-row">${l ? `${x.claimable > 0 ? `<button class="btn sm" type="button" data-ls="claim" data-a="${x.agentId}">Collect ${g.usdgN(x.claimable)}</button>` : ""}<button class="btn sm ghost" type="button" data-ls="endOwner" data-a="${x.agentId}">End early</button>` : `<button class="btn sm" type="button" data-ls="edit" data-a="${x.agentId}">Change terms</button><button class="btn sm ghost" type="button" data-ls="delist" data-a="${x.agentId}">Delist</button>`}</div></div>
       <div class="go-edit" data-edit="${x.agentId}" hidden>${termsForm("ed" + x.agentId, x.listing)}<p class="go-why" id="ed${x.agentId}Why" hidden></p><div class="input-row"><button class="btn sm primary" type="button" data-ls="update" data-a="${x.agentId}">Review the new terms</button></div></div>`;
   }).join("") : `<p class="note">None of your agents is listed.</p>`;
 
-  const offers = s.forRent.length ? s.forRent.map((x) => `<div class="go-row"><div>${agentHead(x)}<small>${g.usdgN(x.listing.dayPrice)} a day, ${x.listing.minDays} to ${x.listing.maxDays} days${x.listing.borrowCap ? `; a ${g.usdgN(x.listing.borrowCap)} deposit lets you borrow on its line` : "; no borrowing"}${x.listing.renter ? "; offered to you only" : ""}. Offer stands until ${g.when(x.listing.expiry)}.</small></div>
-    <div class="input-row"><label class="sr" for="rd${x.agentId}">Days</label><input class="input mono" id="rd${x.agentId}" inputmode="numeric" value="${x.listing.minDays}" style="height:34px;width:80px"><button class="btn sm primary" type="button" data-ls="rent" data-a="${x.agentId}">Rent</button></div></div>`).join("") : `<p class="note">No agent is offered for rent right now.</p>`;
+  const offers = s.forRent.length ? s.forRent.map((x) => `<div class="go-row"><div>${agentHead(x)}<small>${parts([`${g.usdgN(x.listing.dayPrice)} a day, ${x.listing.minDays} to ${x.listing.maxDays} days`, x.listing.borrowCap ? `a ${g.usdgN(x.listing.borrowCap)} deposit lets you borrow on its line` : "no borrowing", x.listing.renter && "offered to you only", `offer stands until ${g.when(x.listing.expiry)}`])}</small></div>
+    ${x.listing.borrowCap ? `<p class="hint">${NO_DEPOSIT}</p></div>` : `<div class="input-row"><label class="sr" for="rd${x.agentId}">Days</label><input class="input mono" id="rd${x.agentId}" inputmode="numeric" value="${x.listing.minDays}" style="height:34px;width:80px"><button class="btn sm primary" type="button" data-ls="rent" data-a="${x.agentId}">Rent</button></div></div>`}`).join("") : `<p class="note">No agent is offered for rent right now.</p>`;
 
   const renting = s.renting.length ? s.renting.map((x) => {
     const l = x.lease, left = l.end - g.nowS();
-    return `<div class="go-row"><div>${agentHead(x)}<small>Yours to run until ${g.when(l.end)} (${g.rel(l.end)}). Deposit ${g.usdgN(l.deposit)}${l.borrowCap ? `, renter loans owe ${g.usdgN(l.openDue)}` : ", no borrowing"}.</small>
-      ${x.loanRows.map((r) => `<small class="mono">loan #${r.id} · owes ${g.usdg(r.due)} · due ${g.when(r.dueAt)} <button class="btn sm ghost" type="button" data-ls="repayLoan" data-a="${x.agentId}" data-loan="${r.id}">Repay</button></small>`).join("")}</div>
+    return `<div class="go-row"><div>${agentHead(x)}<small>${parts([`Yours to run until ${g.when(l.end)}`, g.rel(l.end), l.deposit > 0 && `deposit ${g.usdgN(l.deposit)}`, l.borrowCap ? `renter loans owe ${g.usdgN(l.openDue)}` : "no borrowing"])}</small>
+      ${x.loanRows.map((r) => `<small class="mono"><span>loan #${r.id} · owes ${g.usdg(r.due)} · due ${g.when(r.dueAt)}</span> <button class="btn sm ghost" type="button" data-ls="repayLoan" data-a="${x.agentId}" data-loan="${r.id}">Repay</button></small>`).join("")}</div>
       <div class="input-row">${l.borrowCap && left > DAY ? `<button class="btn sm" type="button" data-ls="borrowOpen" data-a="${x.agentId}">Borrow on it</button>` : ""}<button class="btn sm ghost" type="button" data-ls="endRenter" data-a="${x.agentId}">End early</button></div></div>
       <div class="go-edit" data-borrow="${x.agentId}" hidden><div class="go-form"><div class="field"><label for="lb${x.agentId}Amt">Amount, USDG</label><input class="input mono" id="lb${x.agentId}Amt" inputmode="decimal" placeholder="e.g. 20"></div><div class="field"><label for="lb${x.agentId}Days">Term, days (due before the lease ends)</label><input class="input mono" id="lb${x.agentId}Days" inputmode="numeric" value="1"></div></div><p class="go-why" id="lb${x.agentId}Why" hidden></p><div class="input-row"><button class="btn sm primary" type="button" data-ls="borrow" data-a="${x.agentId}">Review the loan</button></div></div>`;
   }).join("") : `<p class="note">You rent no agent right now.</p>`;
@@ -155,10 +163,11 @@ function bind(el, ctx, s) {
       if (!Number.isInteger(d) || d < x.listing.minDays || d > x.listing.maxDays) return M.toast(`Pick ${x.listing.minDays} to ${x.listing.maxDays} days`);
       const al = await g.v2("agentLease");
       const [rentTotal, deposit] = await al.quote(id, d);
-      const total = BigInt(rentTotal) + BigInt(deposit);
+      if (BigInt(deposit) > 0n) return M.toast(NO_DEPOSIT);
+      const total = BigInt(rentTotal);
       await g.steps({
         title: `Rent agent #${id} for ${d} day${d === 1 ? "" : "s"}`,
-        intro: `Rent ${g.usdg(rentTotal)}${BigInt(deposit) > 0n ? ` plus a ${g.usdg(deposit)} deposit you get back, less what your renter loans owe` : ""}: ${g.usdg(total)} in all, paid into the lease now. The lease ends ${g.when(g.nowS() + d * DAY)}. Ending early gives back the days not used, by the lease's rules.`,
+        intro: `You pay ${g.usdg(total)} of rent into the lease now. The lease ends ${g.when(g.nowS() + d * DAY)}. Ending early gives back the days not used, by the lease's rules.`,
         list: [
           g.approveStep(S.contracts.usdg, g.V2.agentLease, total, { title: `Approve ${g.usdg(total)} to AgentLease` }),
           { title: "Rent it", body: "The total can't rise above what you approved: a price change after this point makes the rental fail instead.", run: async (c) => c.tx(await g.v2("agentLease", true), "rent", [id, d, total]) },

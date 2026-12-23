@@ -21,6 +21,7 @@ import { config } from "./config.mjs";
 import { withRpc, isRevert } from "./chain.mjs";
 import { inTurn, sendRoomy } from "./keeper-turn.mjs";
 import { ethUsd } from "./market.mjs";
+import { v2Config } from "./v2config.mjs";
 
 const KEY_FILE = process.env.KEEPER_KEY_FILE || join(homedir(), ".config", "mirai", "keeper.json");
 export const SPLITTER = new Interface([
@@ -39,6 +40,17 @@ export const FUNDER = new Interface([
   "function swaps() view returns (uint256)", "function totalEthIn() view returns (uint256)", "function totalUsdgFunded() view returns (uint256)",
   "function operator() view returns (address)",
 ]);
+// MiraiDailyFeeder (22 Dec 2026): ETH the team put in, sent to MiraiDailySplit once a day between 17:00 and 18:00 UTC.
+// It can only go there or back to the team's wallet; this key can only start the send.
+export const FEEDER = new Interface([
+  "function run(uint256 minTokens) returns (uint256)", "function ready() view returns (bool)", "function nextSend() view returns (uint256)",
+  "function runs() view returns (uint256)", "function lastRunAt() view returns (uint256)", "function totalSent() view returns (uint256)",
+  "function totalBurned() view returns (uint256)", "function operator() view returns (address)",
+]);
+const DAILY = new Interface(["function owed() view returns (uint256)"]);
+// the team's word in public (X, 22 Dec 2026): "from 25 dec the daily send goes out by itself"
+const DAILY_AUTO_FROM = Math.floor(Date.parse(process.env.DAILY_AUTO_FROM || "2026-12-25T17:00:00Z") / 1000);
+const DAILY_SLIP_BPS = 300n; // the send must bring at least the simulated tokens less 3% (the split's own floor holds too)
 export const HOOK = new Interface(["function launches(bytes32) view returns (bool,bool,address,address,address,address,uint16,uint16,uint16,uint16,uint16,bool,uint64)"]);
 const TICK_MS = 5 * 60_000, FIRST_MS = 150_000;
 const SPLIT_MIN = 2_000_000_000_000_000n; // 0.002 ETH
@@ -57,7 +69,7 @@ let signer = null, busy = false, lastSplitAt = 0;
 const HELD_FILE = fileURLToPath(new URL("../data/feesplit-held.json", import.meta.url));
 const heldSince = (() => { try { return JSON.parse(readFileSync(HELD_FILE, "utf8")) || {}; } catch { return {}; } })();
 const setHeld = (f, t) => { if ((heldSince[f] || 0) === t) return; heldSince[f] = t; try { writeFileSync(HELD_FILE, JSON.stringify(heldSince)); } catch {} };
-export const buybackStatus = { enabled: false, splitter: "", seatFunder: "", stockFunder: "", activated: false, splits: 0, funds: 0, stockFunds: 0, lastSplitTx: "", lastFundTx: "", lastStockFundTx: "", lastActivateTx: "", note: "" };
+export const buybackStatus = { enabled: false, splitter: "", seatFunder: "", stockFunder: "", activated: false, splits: 0, funds: 0, stockFunds: 0, lastSplitTx: "", lastFundTx: "", lastStockFundTx: "", lastActivateTx: "", dailyRuns: 0, lastDailyTx: "", dailyLeft: "", note: "" };
 
 const read = async (iface, to, fn, args = []) => {
   const r = iface.decodeFunctionResult(fn, await withRpc((p) => p.call({ to, data: iface.encodeFunctionData(fn, args) })));
@@ -104,6 +116,8 @@ async function tick() {
       const h2 = await fundStep(stf, "fund stock vault", now, STOCK_STALE);
       if (h2) { buybackStatus.stockFunds++; buybackStatus.lastStockFundTx = h2; }
     }
+    const hd = await dailyStep(now);
+    if (hd) { buybackStatus.dailyRuns++; buybackStatus.lastDailyTx = hd; }
   } catch (e) { console.warn("[feesplit]", e.shortMessage || e.message); }
   finally { busy = false; }
 }
@@ -122,6 +136,37 @@ async function fundStep(f, label, now, stale = FUND_STALE) {
   const h = await send(f, FUNDER.encodeFunctionData("fund", [chunk, floor]), label);
   if (h) setHeld(f, 0);
   return h;
+}
+
+// the daily send: from DAILY_AUTO_FROM, at the first tick in the 17:00-18:00 UTC window, when the feeder says it is ready.
+// It simulates the run first and asks for at least the simulated tokens less DAILY_SLIP_BPS. The owner hears on Telegram
+// (once a day at most) when the ETH in the feeder does not cover what is owed, or covers less than two more days.
+let lowSaidAt = 0;
+async function dailyStep(now) {
+  const v = v2Config().addresses, fd = v.dailyFeeder, ds = v.dailySplit;
+  if (!fd || !ds || now < DAILY_AUTO_FROM) return null;
+  const [ready, next, owed, left] = await Promise.all([read(FEEDER, fd, "ready"), read(FEEDER, fd, "nextSend"), read(DAILY, ds, "owed"), withRpc((p) => p.getBalance(fd))]);
+  buybackStatus.dailyLeft = left.toString();
+  const t = now % 86400;
+  if (t >= 16 * 3600 && t < 18 * 3600 && owed > 0n && (left < owed || left < owed * 3n) && now - lowSaidAt > 20 * 3600) {
+    lowSaidAt = now;
+    const days = owed > 0n ? Number((left * 10n) / owed) / 10 : 0;
+    await tellOwner(`MIRAI pengirim harian: saldo ${fmtEth(left)} ETH, tagihan hari ini ${fmtEth(owed)} ETH (cukup ±${days} hari). Isi ETH dari kan3 ke ${fd}.`);
+  }
+  if (!ready || next === 0n) return null;
+  let sim;
+  try { sim = FEEDER.decodeFunctionResult("run", await withRpc((p) => p.call({ from: signer.address, to: fd, data: FEEDER.encodeFunctionData("run", [0n]) })))[0]; }
+  catch (e) { if (isRevert(e)) { buybackStatus.note = `daily send refused: ${e.shortMessage || e.message}`; return null; } throw e; }
+  if (!(sim > 0n)) return null;
+  const min = (sim * (10_000n - DAILY_SLIP_BPS)) / 10_000n;
+  return send(fd, FEEDER.encodeFunctionData("run", [min]), `daily send ${fmtEth(next)} ETH`);
+}
+const fmtEth = (w) => (Number(w) / 1e18).toFixed(6);
+async function tellOwner(text) {
+  const to = String(process.env.TG_OWNER_ID || "").trim(), bot = process.env.TELEGRAM_BOT_TOKEN || "";
+  console.log(`[feesplit] owner: ${text}`);
+  if (!to || !bot) return;
+  await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: to, text, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(15000) }).catch(() => {});
 }
 
 // public numbers for the site and the bot, read from chain (30 s cache)

@@ -131,6 +131,20 @@ h2 { font: 500 23px/1.2 var(--f-title); letter-spacing: -.005em; }
 .what i svg { width: 12px; height: 12px; }
 .what:hover { background: #1b1b1e; }
 .what:hover i { gap: 10px; }
+/* home: numbered list of everything the protocol does, and the four money cards (22 Dec 2026) */
+.does { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.does li { border-bottom: 1px solid var(--line); }
+.does a { display: grid; grid-template-columns: 26px 1fr; gap: 0 12px; padding: 17px 0 16px; }
+.does .no { font: 500 12px/22px var(--f-mono); color: var(--brass); }
+.does b { display: block; color: var(--ink); font-size: 16.5px; font-weight: 600; line-height: 1.35; transition: color .2s; }
+.does .tx > span { display: block; margin-top: 4px; color: var(--mute); font-size: 14px; line-height: 1.5; }
+.does i { grid-column: 2; justify-self: start; margin-top: 9px; display: inline-flex; align-items: center; gap: 7px; font-style: normal; color: var(--ink); font-size: 13.5px; transition: gap .2s var(--ease); }
+.does i svg { flex: none; width: 12px; height: 12px; }
+.does a:hover b { color: var(--brass); }
+.does a:hover i { gap: 10px; }
+.tr { display: flex; flex-direction: column; gap: 7px; padding: 17px 17px 16px; }
+.tr b { color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.tr span { color: var(--mute); font-size: 13.5px; line-height: 1.5; }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
 .stats.three { grid-template-columns: repeat(3, 1fr); }

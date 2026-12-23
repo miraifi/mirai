@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { roomy, sendRoomy, inTurn } from "./keeper-turn.mjs";
+import { roomy, sendRoomy, inTurn, noteSent, strayCount } from "./keeper-turn.mjs";
 
 const wallet = (wait) => { const sent = []; return { sent, estimateGas: async () => 360_142n, sendTransaction: async (t) => { sent.push(t); return { hash: "0xabc", wait }; } }; };
 
@@ -17,3 +17,13 @@ test("a failed transaction comes back with its hash and status, a lost node stil
   await assert.rejects(sendRoomy(wallet(async () => { throw new Error("timeout"); }), { to: "0x1", data: "0x" }), /timeout/);
 });
 test("one failed turn does not block the next", async () => { await assert.rejects(inTurn(async () => { throw new Error("x"); })); assert.equal(await inTurn(async () => 7), 7); });
+test("the nonce watch counts only transactions this server did not send", () => {
+  const a = "0xAbC0000000000000000000000000000000000001";
+  assert.equal(strayCount(a, 40), 0); // first look records
+  noteSent(a, 40); noteSent(a, 41); // two of ours
+  assert.equal(strayCount(a, 42), 0);
+  assert.equal(strayCount(a.toLowerCase(), 41), 0); // a lagging node is no alarm
+  assert.equal(strayCount(a, 42), 0);
+  assert.equal(strayCount(a, 45), 3); // three from someone else
+  assert.equal(strayCount(a, 45), 0); // and only once
+});

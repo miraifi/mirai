@@ -1,7 +1,7 @@
 // node --test server/compute/prices.test.mjs   (no network)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCsv, fromGph, fromGd, build, GPUS } from "./prices.mjs";
+import { parseCsv, fromGph, fromGd, build, GPUS, costOf, costNow, COST_MAX_AGE } from "./prices.mjs";
 
 const GPH = `snapshot_date,gpu_slug,gpu_name,basket_version,min_price_per_gpu,p25_price_per_gpu,median_price_per_gpu,p75_price_per_gpu,max_price_per_gpu,offer_count,provider_count,cheapest_provider,cheapest_region
 2026-11-18,h100-sxm-80gb,NVIDIA H100 SXM,2026-09,2.1,,4.00,,6,30,7,Some Cloud,"Paris, FR"
@@ -59,4 +59,35 @@ test("board: the middle of the two readings, one source alone is said, none is n
   assert.equal(row("b200").price, null);
   assert.equal(row("b200").readings, 0);
   assert.ok(row("h100").lock && !row("b200").lock);
+});
+
+test("machine cost: the third-cheapest offer, or the dearest of fewer; nothing gives null", () => {
+  assert.equal(costOf([{ price: 0.5 }, { price: 0.34 }, { price: 0.349 }, { price: 0.346 }]), 0.349);
+  assert.equal(costOf([{ price: 7.1 }, { price: 5.98 }]), 7.1);
+  assert.equal(costOf([{ price: 0 }, { price: null }, {}]), null);
+  assert.equal(costOf([]), null);
+  assert.equal(costOf(null), null);
+});
+
+test("machine cost: the median of six hours, only while the newest reading is under three hours old", () => {
+  const H = 3600_000, now = 100 * H;
+  assert.equal(costNow([{ price: 1, at: now - 5 * H }, { price: 3, at: now - 2 * H }, { price: 2, at: now - H }], now), 2);
+  assert.equal(costNow([{ price: 1, at: now - 2 * H }, { price: 2, at: now - H }], now), 1.5);
+  assert.equal(costNow([{ price: 9, at: now - 7 * H }, { price: 2, at: now - H }], now), 2);       // older than six hours: out
+  assert.equal(costNow([{ price: 2, at: now - COST_MAX_AGE }], now), null);                         // too old: no cost
+  assert.equal(costNow([], now), null);
+});
+
+test("desk price: machine cost plus the buffer, else the market price; the board price stays the market", () => {
+  const now = Date.now();
+  const b = build({ gph: fromGph(parseCsv(GPH)), gd: fromGd(parseCsv(GD)), gphAt: 5, gdAt: 9, cost: { h100: [{ price: 2.162, at: now - 60_000 }], rtx4090: [{ price: 0.3, at: now - 4 * 3600_000 }] }, buffer: 1000, now });
+  const row = (k) => b.rows.find((r) => r.key === k);
+  assert.equal(row("h100").price, 4.3);
+  assert.equal(row("h100").desk, 2.3782);       // 2.162 × 1.10
+  assert.equal(row("h100").deskFrom, "machine cost");
+  assert.equal(row("rtx4090").desk, 0.66);      // its cost reading is too old: the market price
+  assert.equal(row("rtx4090").deskFrom, "market");
+  assert.equal(row("b200").desk, null);
+  assert.equal(row("b200").deskFrom, null);
+  assert.ok(["pro6000", "a6000", "rtx3090"].every((k) => row(k) && !row(k).lock));
 });

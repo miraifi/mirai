@@ -34,10 +34,13 @@ async function readAll(id) {
   return { owner, wal: wal === g.ZERO ? "" : wal, key, cfg: key.cfg, has: key.owner !== g.ZERO, active, allowed, win, maxNow, today, operator, line };
 }
 
+// each part in its own element, so a language file can hold every part once instead of every mix of them
+const parts = (list, sep = "<span> · </span>") => list.filter(Boolean).map((t) => `<span>${t}</span>`).join(sep);
+
 function status(s) {
   if (!s.has) return `<p class="note">No key is set for this agent.</p>`;
   const c = s.cfg, why = s.active ? "" : !g.same(s.key.owner, s.owner) ? "The agent changed hands after the key was set, so it stopped." : Number(c.expiry) <= g.nowS() ? "The key has expired." : "The key draws nothing right now.";
-  return `<dl class="kv"><dt>State</dt><dd>${s.active ? "active" : "stopped"}</dd><dt>Holder</dt><dd>${g.shortA(c.holder)}</dd><dt>Most per draw</dt><dd>${g.usdg(c.perLoan)}</dd><dt>Most in any 24 hours</dt><dd>${g.usdg(c.perDay)}</dd><dt>Terms</dt><dd>${g.days(c.minTerm)} to ${g.days(c.maxTerm)} days</dd><dt>Most fee per draw</dt><dd>${(Number(c.maxFeeBps) / 100).toLocaleString("en-US")}% of the amount</dd><dt>Expires</dt><dd>${g.when(Number(c.expiry))}</dd><dt>Drawn in the last 24 hours</dt><dd>${g.usdg(s.win.sum)} in ${Number(s.win.count)} draw${Number(s.win.count) === 1 ? "" : "s"}</dd><dt>Can draw now</dt><dd>${g.usdg(s.maxNow)}</dd><dt>Drawn today</dt><dd>${g.usdg(s.today)}</dd></dl>
+  return `<dl class="kv"><dt>State</dt><dd>${s.active ? "active" : "stopped"}</dd><dt>Holder</dt><dd>${g.shortA(c.holder)}</dd><dt>Most per draw</dt><dd>${g.usdg(c.perLoan)}</dd><dt>Most in any 24 hours</dt><dd>${g.usdg(c.perDay)}</dd><dt>Terms</dt><dd>${g.days(c.minTerm)} to ${g.days(c.maxTerm)} days</dd><dt>Most fee per draw</dt><dd>${(Number(c.maxFeeBps) / 100).toLocaleString("en-US")}% of the amount</dd><dt>Expires</dt><dd>${g.when(Number(c.expiry))}</dd><dt>Drawn in the last 24 hours</dt><dd>${parts([g.usdg(s.win.sum), `draws: ${Number(s.win.count)}`])}</dd><dt>Can draw now</dt><dd>${g.usdg(s.maxNow)}</dd><dt>Drawn today</dt><dd>${g.usdg(s.today)}</dd></dl>
     ${why ? `<p class="go-why">${why}</p>` : ""}`;
 }
 
@@ -70,7 +73,7 @@ function view(id, s) {
     </div>
     <p class="go-why" id="drWhy" hidden></p>
     <div class="input-row"><button class="btn primary" type="button" data-lk="draw">Review the draw</button></div></div>` : "";
-  const opLine = `<p class="hint">LineKey ${s.operator ? "is" : "is not"} an operator of agent #${id} on the pool${s.line ? ` · line ${g.usdg(s.line.line)}, ${g.usdg(s.line.available)} free` : ""}.</p>`;
+  const opLine = `<p class="hint">${parts([`LineKey is ${s.operator ? "" : "not "}an operator of agent #${id} on the pool`, s.line && `line ${g.usdg(s.line.line)}, ${g.usdg(s.line.available)} free`])}</p>`;
   return `<div class="go-grid"><div class="action-box notch"><h3>Agent #${id}'s line key</h3>${status(s)}${opLine}<span class="k">Recipients</span>${recipients}</div>${cfgForm}${drawBox}</div>
     <p class="hint" style="margin-top:14px">LineKey has had no outside audit yet: keep the caps small. It only draws; repaying stays with the agent (Repay on time, the income box, or by hand).</p>`;
 }
@@ -109,7 +112,7 @@ function bind(el, ctx, id, s) {
       const removed = s.active ? s.allowed.filter((r) => !f.allow.some((x) => g.same(x, r))) : [];
       await g.steps({
         title: `A line key for agent #${id}`,
-        intro: `The holder ${g.shortA(f.cfg.holder)} may then draw up to ${g.usdg(f.cfg.perLoan)} at a time and ${g.usdg(f.cfg.perDay)} in any 24 hours, for ${f.minD} to ${f.maxD} days, fee at most ${f.fee}%, paid only to the ${f.allow.length} listed recipient${f.allow.length === 1 ? "" : "s"}, until ${g.when(Number(f.cfg.expiry))}. Each draw is a loan of the agent; the key stops when the agent changes hands.`,
+        intro: `The holder ${g.shortA(f.cfg.holder)} may then draw up to ${g.usdg(f.cfg.perLoan)} at a time and ${g.usdg(f.cfg.perDay)} in any 24 hours, for ${f.minD} to ${f.maxD} days, fee at most ${f.fee}%, paid only to listed recipients (${f.allow.length} now), until ${g.when(Number(f.cfg.expiry))}. Each draw is a loan of the agent; the key stops when the agent changes hands.`,
         list: [
           { title: "Make LineKey an operator of the agent on the pool", body: "The pool then lets LineKey borrow for this agent, and LineKey only draws within the key's rules. The approval lapses by itself if the agent changes hands.", skip: async () => ((await (await g.pool()).isOperator(id, s.owner, g.V2.lineKey)) ? "LineKey is already an operator of this agent." : false), run: async (c) => c.tx(await g.pool(true), "setOperator", [id, g.V2.lineKey, true]) },
           { title: s.has && s.active ? "Change the key" : "Set the key", body: s.has && s.active ? "Same window: changing the holder or the caps never frees room already used in the last 24 hours." : "A new key starts with no draws and only the recipients listed here.", run: async (c) => c.tx(await g.v2("lineKey", true), "configure", [id, f.cfg, f.allow]) },

@@ -22,8 +22,10 @@
       "poolSteward": "",
       "revenueRouter": "0x7C98b888D3671bb64857dfDd8461137363d69233",
       "buyAndBack": "0xC2e5428c0762e6aD08bF7997DeC17503c3E4ddd1",
+      "dailySplit": "0x0cE057be7A2510Cff29B19de780bEcA594B04931",
       "timelock": "",
-      "fromBlock": 126585904
+      "fromBlock": 126585904,
+      "dailyFeeder": "0xbc22A657D3E265a4762E956BCf77c927e7c9ccc6"
     },
     "computeDesk": "0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a",
     "feeSplitter": "0xf2a670a722406775E8d1017DDA76077BBbc55C78",

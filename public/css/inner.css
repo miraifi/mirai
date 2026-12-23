@@ -262,3 +262,13 @@ h1, h2, h3, .fl-title, .hero-title { font-family: var(--f-display); font-weight:
 .tabs button, .tabs a { border-radius: 999px; }
 .input, input.input, select.input { border-radius: 10px; }
 .pill { border-radius: 999px; font-weight: 500; }
+
+/* /stocks: if the price falls, a calculator */
+.calc { margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.calc > div { background: var(--bg); padding: 24px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.calc h3 { margin: 0; font-size: 18px; }
+.calc .kv { font-size: 14.5px; gap: 10px 18px; grid-template-columns: minmax(0, 1fr) auto; }
+.calc .kv dd { color: var(--ink); white-space: nowrap; }
+.calc .kv dd.warn { color: var(--warn); }
+.calc .hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 700px) { .calc { grid-template-columns: 1fr; } .calc > div { padding: 20px 18px; } }

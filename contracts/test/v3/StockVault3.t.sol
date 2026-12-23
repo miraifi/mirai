@@ -28,13 +28,7 @@ contract StockVault3Test is MiraiTestBase {
         super.setUp();
         tok = new MockStockToken();
         feed = new MockFeed(8, 100e8);
-        vault = new StockVault3(
-            IMiraiPool(address(pool)),
-            IERC20(address(usdg)),
-            IIdentityRegistry(address(registry)),
-            stockTreasury,
-            admin
-        );
+        vault = _newVault();
         vm.startPrank(admin);
         vaultId = vault.registerIdentity();
         vault.setPayout(safe);
@@ -44,6 +38,13 @@ contract StockVault3Test is MiraiTestBase {
         usdg.approve(address(vault), 3_000 * USD);
         vault.fund(3_000 * USD);
         id = _agent(alicePk);
+    }
+
+    /// @dev The vault under test. StockVault3Fix.t.sol runs the same tests against the fixed copy.
+    function _newVault() internal virtual returns (StockVault3) {
+        return new StockVault3(
+            IMiraiPool(address(pool)), IERC20(address(usdg)), IIdentityRegistry(address(registry)), stockTreasury, admin
+        );
     }
 
     function _agent(uint256 pk) internal returns (uint256 a) {

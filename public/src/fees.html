@@ -21,6 +21,8 @@ js: page-fees
         <div class="stat"><div class="k">To $<span data-sym>MIRAI</span> staking lines</div><div class="v acc" data-f="seat">—</div><div class="s" data-f="seatS">&nbsp;</div></div>
         <div class="stat"><div class="k">USDG to lend on stocks</div><div class="v" data-f="stock">—</div><div class="s" data-f="stockS">&nbsp;</div></div>
         <div class="stat"><div class="k">Waiting in Pons</div><div class="v" data-f="pons">—</div><div class="s" data-f="ponsS">swept by Pons, then split</div></div>
+        <div class="stat"><div class="k">$<span data-sym>MIRAI</span> bought and burned</div><div class="v" data-f="dBurn">—</div><div class="s" data-f="dBurnS">&nbsp;</div></div>
+        <div class="stat"><div class="k">To GPUs</div><div class="v" data-f="dGpu">—</div><div class="s" data-f="dGpuS">&nbsp;</div></div>
       </div>
     </div>
   </section>
@@ -34,10 +36,19 @@ js: page-fees
         <li class="fstep"><div class="fn">2</div><div><h3>MiraiFeeSplitter</h3><p>Holds the creator fee role. Anyone can call the split; MIRAI's keeper runs it. <span data-f="shareP">20%</span> goes to the seat funder, the rest to the team.</p><dl class="kv"><dt>Split so far</dt><dd data-f="splitK">—</dd><dt>Seat share now</dt><dd data-f="shareK">—</dd><dt>Market cap / 20% at</dt><dd data-f="mcK">—</dd><dt>Fees before activation, paid to the team</dt><dd data-f="earlyK">—</dd></dl><p class="fa" data-a="splitter"></p></div></li>
         <li class="fstep split2">
           <div class="fbranch"><div class="fn">3a</div><div><h3>Seat funder → seat vault</h3><p>Swaps its ETH to USDG and adds it to the seat vault, which backs the lines of agents whose owners stake $<span data-sym>MIRAI</span>.</p><dl class="kv"><dt>Received</dt><dd data-f="seatIn">—</dd><dt>Swapped</dt><dd data-f="seatSwapped">—</dd><dt>USDG added</dt><dd data-f="seatUsdg">—</dd><dt>ETH waiting to swap</dt><dd data-f="seatWait">—</dd><dt>Added by the team directly</dt><dd data-f="seatDirect">—</dd><dt>Seat vault USDG now</dt><dd data-f="seatFree">—</dd></dl><p class="fa" data-a="seatFunder"></p></div></div>
-          <div class="fbranch"><div class="fn">3b</div><div><h3>Team wallet</h3><p>The rest of each split. From it the team sends the stock share below.</p><dl class="kv"><dt>Received</dt><dd data-f="teamIn">—</dd></dl><p class="fa" data-a="team"></p></div></div>
+          <div class="fbranch"><div class="fn">3b</div><div><h3>Team wallet</h3><p>The rest of each split. From it the team sends the stock share below. From 22 Dec 2026, 00:00 UTC two more parts of 10% leave it once every 24 hours: one buys $<span data-sym>MIRAI</span> and burns it, one pays for GPUs. The team keeps 50% of the fee. The daily split below fixes these parts and counts every send.</p><dl class="kv"><dt>Received</dt><dd data-f="teamIn">—</dd></dl><p class="fa" data-a="team"></p></div></div>
         </li>
         <li class="fstep"><div class="fn">4</div><div><h3>Stock funder → stock vault</h3><p>The team sends ETH equal to 10% of every split since 21 Dec 2026. The stock funder runs the same code as the seat funder: it swaps the ETH to USDG and adds it to the stock vault, and it has no way to send it anywhere else. The vault holds USDG, not stocks: it is the money lent to people who lock their own stock tokens as collateral.</p><dl class="kv"><dt>Committed so far</dt><dd data-f="stCommit">—</dd><dt>Received</dt><dd data-f="stIn">—</dd><dt>Still to send</dt><dd data-f="stOwed">—</dd><dt>USDG added</dt><dd data-f="stUsdg">—</dd><dt>Added by the team directly</dt><dd data-f="stDirect">—</dd><dt>Stock vault USDG now</dt><dd data-f="stockFree">—</dd></dl><p class="fa" data-a="stockFunder"></p></div></li>
       </ol>
+    </div>
+  </section>
+
+  <section class="floor tight" id="daily" hidden>
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">The daily split</div><div><h2 class="fl-title">Once a day,<br><em>30% of the fee.</em></h2><p class="fl-lede">Counted from 22 Dec 2026, 00:00 UTC. From its own share the team sends three equal parts in one transaction: 10% of the fee goes to the stock vault, 10% buys $<span data-sym>MIRAI</span> and burns it in that same transaction, and 10% goes to the wallet that pays for GPUs. The contract fixes the three parts and nobody can change them. The team still sends it by hand, once a day, usually between 17:00 and 18:00 UTC, and "still to send" shows what is left until then; "next burn" is the part of it that buys $<span data-sym>MIRAI</span> and burns it. With 20% to staking lines, that leaves the team 50%.</p></div></div>
+      <dl class="kv"><dt>Still to send</dt><dd data-d="owed">—</dd><dt>Next burn: the part that buys $<span data-sym>MIRAI</span></dt><dd data-d="next">—</dd><dt>Sent so far</dt><dd data-d="paid">—</dd><dt>Last sent</dt><dd data-d="last">—</dd><dt>$<span data-sym>MIRAI</span> bought and burned</dt><dd data-d="burned">—</dd><dt>Spent on it</dt><dd data-d="buy">—</dd><dt>To the stock vault's funder</dt><dd data-d="stock">—</dd><dt>To the GPU wallet</dt><dd data-d="gpu">—</dd></dl>
+      <p class="muted fnote">The GPU wallet belongs to the team. The contract fixes how much goes in, not how it is spent.</p>
+      <p class="fa" data-d="at"></p><p class="fa" data-d="wallet"></p>
     </div>
   </section>
 

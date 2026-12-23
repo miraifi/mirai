@@ -58,6 +58,9 @@ function form(kind, p, s) {
   <div class="input-row" style="flex-wrap:wrap"><button class="btn primary" type="button" data-rp="set" data-kind="${kind}">${p.on ? "Change the plan" : "Turn on"}</button>${p.on ? `<button class="btn ghost" type="button" data-rp="off" data-kind="${kind}">Turn off</button>` : ""}</div>`;
 }
 
+// each part in its own element, so a language file can hold every part once instead of every mix of them
+const parts = (list, sep = "<span> · </span>") => list.filter(Boolean).map((t) => `<span>${t}</span>`).join(sep);
+
 function view(id, s) {
   const mine = g.same(s.owner, wallet.address), isWallet = s.wal && g.same(s.wal, wallet.address);
   const halted = s.haltedUntil > g.nowS() ? `<p class="go-why">The guardian paused automatic repayments until ${g.when(s.haltedUntil)}. Repay by hand on the Desk meanwhile; it always works.</p>` : "";
@@ -74,8 +77,8 @@ function view(id, s) {
   const rows = s.rows.length ? `<div class="go-rows">${s.rows.map((l) => {
     const mineLoan = g.same(l.borrowerOwner, wallet.address);
     const st = REPAY_STATUS[Number(l.q.status)] || "—";
-    const extra = Number(l.q.status) === 4 ? ` · opens ${g.when(l.opens)} (${g.rel(l.opens)})` : Number(l.q.status) === 7 ? ` · can pay ${g.usdg(BigInt(l.q.fromWallet) + BigInt(l.q.fromOwner))} of ${g.usdg(l.q.due)}` : "";
-    return `<div class="go-row"><div><span class="mono">#${l.id} · owes ${g.usdg(l.due)} · due ${g.when(l.dueAt)} (${g.rel(l.dueAt)})</span><small>${l.covered ? "Marked for the owner plan." : g.same(l.borrowerOwner, s.owner) ? "Not marked: the owner plan won't pay it." : "Taken under another owner: this owner's plans never pay it."} ${esc(st)}${extra}</small></div>
+    const extra = Number(l.q.status) === 4 ? [`opens ${g.when(l.opens)}`, g.rel(l.opens)] : Number(l.q.status) === 7 ? [`can pay ${g.usdg(BigInt(l.q.fromWallet) + BigInt(l.q.fromOwner))} of ${g.usdg(l.q.due)}`] : [];
+    return `<div class="go-row"><div><span class="mono">${parts([`#${l.id} · owes ${g.usdg(l.due)} · due ${g.when(l.dueAt)}`, g.rel(l.dueAt)])}</span><small>${parts([l.covered ? "Marked for the owner plan" : g.same(l.borrowerOwner, s.owner) ? "Not marked: the owner plan won't pay it" : "Taken under another owner: this owner's plans never pay it", esc(st), ...extra])}</small></div>
       <div class="input-row">${mineLoan && g.same(s.owner, wallet.address) ? (l.covered ? `<button class="btn sm ghost" type="button" data-rp="uncover" data-loan="${l.id}">Unmark</button>` : `<button class="btn sm" type="button" data-rp="cover" data-loan="${l.id}">Mark for Repay on time</button>`) : ""}</div></div>`;
   }).join("")}</div>` : `<p class="note">No open loan on agent #${id}.</p>`;
   return `${halted}<div class="go-grid">${ownerBox}${walletBox}</div>

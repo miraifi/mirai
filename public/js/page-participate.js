@@ -26,6 +26,15 @@ async function pool() {
     A.put($("#inPool"), fmt.usd(Number(p.totalAssets || 0) / 1e6));
     A.put($("#fees"), fmt.usd(t.fees || 0));
     A.put($("#reserve"), fmt.usd(Number(p.reserve || 0) / 1e6));
+    // what lending earns: the pool earns only on what is out, and keeps the fee minus the backer's and reserve's cuts
+    const P = s.params || {}, assets = Number(p.totalAssets || 0), use = assets > 0 ? Number(p.principalOut || 0) / assets : 0;
+    const kept = 1 - (Number(P.sponsorFeeBps || 0) + Number(P.protocolFeeBps || 0)) / 1e4, full = (Number(P.feeBps || 0) / 1e4) * kept * (365 / 30);
+    const pc = (x, d) => `${(x * 100).toFixed(d)}%`, sp = Number(p.sharePrice || 0) / 1e6;
+    if (s.deployed) {
+      A.put($("#pUse"), pc(use, use > 0 && use < 0.1 ? 1 : 0));
+      A.put($("#pRate"), pc(full * use, 1));
+      if (sp) { A.put($("#pShare"), sp.toFixed(4)); A.put($("#pShareS"), `+${((sp - 1) * 100).toFixed(2)}% since the pool opened`); }
+    }
   } catch {}
 }
 
@@ -87,17 +96,18 @@ async function seat() {
     const stale = !i.price || (i.checks ? !i.price.live : now - i.price.at > i.maxAge);
     const pxUsd = i.price ? i.price.usd ?? Number(i.price.px) / 1e6 : 0;
     const cover = !i.price || i.price.vol || stale ? i.cover.stress : i.cover.base;
-    const free = c.fromUsd6(i.free), minLine = c.fromUsd6(i.minLine);
+    const free = c.fromUsd6(i.free), minLine = c.fromUsd6(i.minLine), step = c.fromUsd6(i.lineStep || 5_000_000n) || 5;
+    const canBack = Math.floor(free / step + 1e-9) * step;   // lines come in steps: never round the room up
     $("#seatTag").textContent = free >= minLine ? "open" : "waiting for capacity";
     $("#seatNote").textContent = free >= minLine
-      ? `Live on Robinhood Chain. The vault can back ${fmt.usd(free, 0)} of new lines right now. Its USDG is staked in the pool as sponsor ${i.sponsorId}, so the vault contract itself holds none.`
-      : `Live on Robinhood Chain. Its USDG is staked in the pool as sponsor ${i.sponsorId} (the vault contract itself holds none) and backs ${fmt.usd(c.fromUsd6(i.linesOut), 0)} of open seat lines. ${fmt.usd(free, 0)} is free, under the $${minLine} smallest line, so new lines open as more USDG is added.`;
+      ? `Live on Robinhood Chain. The vault can back ${fmt.usd(canBack, 0)} of new lines right now. Its USDG is staked in the pool as sponsor ${i.sponsorId}, so the vault contract itself holds none.`
+      : `Live on Robinhood Chain. Its USDG is staked in the pool as sponsor ${i.sponsorId} (the vault contract itself holds none) and backs ${fmt.usd(c.fromUsd6(i.linesOut), 0)} of open seat lines. ${fmt.usd(free, 2)} is free, under the $${minLine} smallest line, so new lines open as more USDG is added.`;
     const rows = [
       ["Price the vault uses", i.price ? `$${pxUsd.toFixed(7)} per ${SYM()}${i.checks ? (stale ? " · lending waits for a steady price" : " · the lowest of now, the last hour and the last 7 days") : `${i.price.vol ? " · moving" : ""}${stale ? " · old" : ""}`}` : "no price yet", !i.price],
       ["Cover asked", `${cover / 10000}x the line`],
       ["USDG behind seat lines", fmt.usd(c.fromUsd6(i.backing), 2) + " · staked in the pool"],
       ["Seat lines out now", fmt.usd(c.fromUsd6(i.linesOut), 0)],
-      ["Free for new lines", fmt.usd(free, 0)],
+      ["Free for new lines", fmt.usd(free, 2)],
     ];
     if (owner) rows.push([`${SYM()} in wallet`, fmtTok(i.wallet, d)]);
     if (i.book) {

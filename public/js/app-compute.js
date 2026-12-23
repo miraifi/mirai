@@ -49,16 +49,84 @@ export async function render(main, ctx, parts) {
   main.innerHTML = `${notice}
     <div class="app-stats cp-top">${D.gpus.filter((x) => x.lock).map((x) => `<div><span class="k">${esc(x.name)} today</span><b>${usd(x.price)}<small class="cp-per">/hr</small></b><span class="cp-chg ${x.change30d > 0 ? "up" : x.change30d < 0 ? "dn" : ""}">${x.change30d == null ? "" : `${x.change30d > 0 ? "+" : ""}${(x.change30d * 100).toFixed(1)}% in 30 days`}</span></div>`).join("")}
       <div id="cpRes"><span class="k">Reserve held</span><b>${D.totals ? usd(D.totals.reserve) : "—"}</b><span class="cp-chg">${D.totals ? `${hrs(D.totals.outstanding)} outstanding` : "shows once hours are sold"}</span></div></div>
+    <section class="card cp-rent" aria-label="Rent a GPU now" id="rentBox"></section>
     <div class="fgrid">
       <section class="card" aria-label="Lock hours" id="buyBox"></section>
       <div class="fcol">
         <section class="card" aria-label="Your hours" id="mineBox"></section>
         <section class="card" aria-label="How it works"><div class="card-h"><h2>How a lock works</h2><a class="link" href="/compute">The Compute page</a></div>
-          <div class="cb cp-how"><p><b>1.</b> You pay today's price plus a ${D.terms.markupBps / 100}% markup and the premium of the expiry you pick.</p><p><b>2.</b> Hour tokens land in this wallet. One token is one hour on that GPU.</p><p><b>3.</b> A session counts only the seconds the machine ran; the rest returns to the wallet.</p><p><b>4.</b> After expiry, unused hours swap back to USDG at that day's price less ${D.terms.swapFeeBps / 100}%, never above the series' average price paid before markup, for ${D.terms.swapWindowDays || 180} days after expiry.</p></div></section>
+          <div class="cb cp-how"><p><b>1.</b> You pay today's price plus a ${D.terms.markupBps / 100}% markup and the premium of the expiry you pick.</p><p><b>2.</b> Hour tokens land in this wallet. One token is one hour on that GPU.</p><p><b>3.</b> A session counts only the seconds the machine ran, 10 minutes at least; the rest returns to the wallet.</p><p><b>4.</b> After expiry, unused hours swap back to USDG at that day's price less ${D.terms.swapFeeBps / 100}%, never above the series' average price paid before markup, for ${D.terms.swapWindowDays || 180} days after expiry.</p></div></section>
       </div>
     </div>`;
+  rentBox(ctx);
   buyBox(ctx);
   mine(ctx); watchTops();
+}
+
+// ── rent now: one flow from paying to a running machine. It spends hours this wallet already holds for that GPU (the
+// soonest expiry that covers the job), or buys what is missing in the shortest open series; then it puts the hours in
+// escrow, and the holder signs in and gives the SSH key (askKey), as for any session. Time is counted by the second
+// once the machine's GPU has passed its test; whatever is not used comes back to the wallet as hour tokens.
+function rentBox(ctx) {
+  const box = $("#rentBox"), gpus = D.gpus.filter((x) => x.lock);
+  if (!box) return;
+  if (!D.live.desk || !D.live.sessions || !gpus.length) { box.hidden = true; return; }
+  const R = { gpu: gpus.some((x) => x.key === st.gpu) ? st.gpu : gpus[0].key, seq: 0, timer: null, plan: null };
+  box.innerHTML = `<div class="card-h"><h2>Rent a GPU now</h2><div class="seg" role="tablist" aria-label="GPU" id="rentSeg"><span class="ind"></span>${gpus.map((x) => `<button type="button" role="tab" data-rgpu="${esc(x.key)}" aria-selected="${x.key === R.gpu}">${esc(x.name.replace(" 80GB", ""))}</button>`).join("")}</div></div>
+    <div class="cb">
+      <p class="note">Pay once and the machine starts, with SSH and Jupyter. Time is counted by the second, 10 minutes at least; stop it when the job is done and the hours you did not use come back to your wallet.</p>
+      <div class="cp-rent-row"><div class="field"><label for="rHours">Hours</label><input class="input" id="rHours" inputmode="decimal" autocomplete="off" value="1"></div><button class="btn primary" type="button" id="rGo">Rent now</button></div>
+      <p class="quote wait" id="rQuote" aria-live="polite"></p>
+    </div>`;
+  const seg = $("#rentSeg", box), inp = $("#rHours", box), go = $("#rGo", box), out = $("#rQuote", box);
+  const name = () => D.gpus.find((x) => x.key === R.gpu)?.name || "GPU";
+  const say = (t, bad = false) => { out.textContent = t; out.className = bad ? "quote off" : "quote"; };
+  const paint = (instant) => { $$("[data-rgpu]", seg).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.rgpu === R.gpu))); segInd(seg, $(`[data-rgpu="${R.gpu}"]`, seg), instant); };
+  // what this rent would take: hours held for this GPU first, else a buy in the shortest series that outlasts the job
+  async function plan() {
+    const wad = toWad(inp.value), now = g.nowS(), need = Math.ceil(Number(ethers.formatUnits(wad, 18)) * 3600) + 86400;
+    const gpuOf = (id) => D.series.find((x) => x.id === id)?.gpu;
+    let held = [];
+    if (wallet.connected) { const H = await api(`/api/compute/hours?addr=${wallet.address}`); held = H.tokens.filter((t) => !t.expired && t.expiry > now + need && gpuOf(t.series) === R.gpu).sort((a, b) => a.expiry - b.expiry); }
+    const enough = held.find((t) => BigInt(t.raw) >= wad);
+    if (enough) return { wad, series: D.series.find((x) => x.id === enough.series), buy: 0n, cost: 0n, have: BigInt(enough.raw) };
+    const s = D.series.filter((x) => x.gpu === R.gpu && x.open && x.expiry > now + need).sort((a, b) => a.expiry - b.expiry)[0];
+    if (!s) throw new Error(`No ${name()} hours are on sale right now.`);
+    const have = BigInt(held.find((t) => t.series === s.id)?.raw || 0), buy = wad - have;
+    let cost, per;
+    if (wallet.connected) [cost, per] = await (await desk()).quote(s.id, buy);
+    else { const j = await api(`/api/compute/quote?${new URLSearchParams({ gpu: R.gpu, hours: ethers.formatUnits(buy, 18), days: String(s.days) })}`); cost = ethers.parseUnits(j.cost.toFixed(6), 6); per = ethers.parseUnits(j.pricePerHour.toFixed(6), 6); }
+    return { wad, series: s, buy, cost, per, have };
+  }
+  const edit = (delay = 350) => {
+    clearTimeout(R.timer); R.plan = null; go.disabled = true; out.className = "quote wait"; out.textContent = "Getting the price…";
+    R.timer = setTimeout(async () => {
+      const my = ++R.seq; let p;
+      try { p = await plan(); } catch (x) { if (my === R.seq) say(x.message, true); return; }
+      if (my !== R.seq) return;
+      R.plan = p; go.disabled = false;
+      const h = hrs(Number(ethers.formatUnits(p.wad, 18)));
+      if (p.buy === 0n) return say(`You already hold ${h} of ${p.series.symbol}: nothing to pay, they go straight into the session.`);
+      say(`${hrs(Number(ethers.formatUnits(p.buy, 18)))} at ${usd(Number(ethers.formatUnits(p.per, 6)))}/hr: ${g.usdg(p.cost)}${p.have > 0n ? `, plus ${hrs(Number(ethers.formatUnits(p.have, 18)))} you already hold` : ""}. Unused time stays yours as ${p.series.symbol} until ${day(p.series.expiry)}.`);
+    }, delay);
+  };
+  seg.onclick = (e) => { const b = e.target.closest("[data-rgpu]"); if (!b) return; R.gpu = b.dataset.rgpu; paint(); edit(0); };
+  inp.oninput = () => edit();
+  go.onclick = async () => {
+    if (!wallet.connected) { await wallet.connect().catch(() => {}); return edit(0); }
+    const p = R.plan; if (!p) return;
+    const h = hrs(Number(ethers.formatUnits(p.wad, 18))), maxCost = p.cost + p.cost / 100n, list = [];
+    if (p.buy > 0n) list.push(
+      g.approveStep(S.contracts.usdg, D.desk, maxCost, { body: `Lets the Compute contract take at most ${g.usdg(maxCost)} from your wallet, for the buy only.` }),
+      { title: "Buy the hours", body: "The contract takes the USDG and mints the hour tokens to this wallet. If the price moved more than 1% the buy is refused and nothing is paid.", run: (c) => plain(async () => c.tx(await desk(true), "buy", [p.series.id, p.buy, maxCost, wallet.address, -1n])) });
+    list.push({ title: "Put the hours in escrow", body: "They stay in the contract while the machine runs. The time used is burned when the session ends and the rest comes back to this wallet.",
+      run: (c) => plain(async () => { const rc = await c.tx(await desk(true), "start", [p.series.id, p.wad]); for (const l of rc.logs || []) { try { const ev = IFACE.parseLog(l); if (ev?.name === "SessionStarted") c.data.session = String(ev.args.sessionId); } catch {} } return rc; }) });
+    const r = await g.steps({ title: `Rent ${h} of ${name()}`, intro: p.buy > 0n ? `You pay ${g.usdg(p.cost)} now. Next you give the SSH key the machine should accept.` : "Next you give the SSH key the machine should accept.", list });
+    if (!r.ok || r.data.failed) return;
+    ctx.readBalances?.(); D = await api("/api/compute").catch(() => D); edit(0);
+    if (r.data.session != null) askKey(r.data.session, () => mine(ctx)); else mine(ctx);
+  };
+  paint(true); edit(0);
 }
 
 // ── lock hours
@@ -72,7 +140,7 @@ function buyBox(ctx) {
   const loTerm = P ? Number(P.minTerm) / 86400 : 1, hiTerm = P ? Number(P.maxTerm) / 86400 : 30;
   const termDays = [1, 3, 7, 14, 21, 30].filter((d) => d >= loTerm && d <= hiTerm);
   if (!termDays.includes(st.term)) st.term = termDays.includes(7) ? 7 : termDays[0];
-  box.innerHTML = `<div class="card-h"><h2>Lock GPU hours</h2><div class="seg" role="tablist" aria-label="GPU" id="gpuSeg"><span class="ind"></span>${gpus.map((x) => `<button type="button" role="tab" data-gpu="${esc(x.key)}" aria-selected="${x.key === st.gpu}">${esc(x.name.replace(" 80GB", ""))}</button>`).join("")}${D.gpus.filter((x) => x.next && !x.lock).map((x) => `<button type="button" role="tab" aria-selected="false" disabled class="cp-soon"><span>${esc(x.name)}</span> <small>soon</small></button>`).join("")}</div></div>
+  box.innerHTML = `<div class="card-h"><h2>Lock GPU hours</h2><div class="seg" role="tablist" aria-label="GPU" id="gpuSeg"><span class="ind"></span>${gpus.map((x) => `<button type="button" role="tab" data-gpu="${esc(x.key)}" aria-selected="${x.key === st.gpu}">${esc(x.name.replace(" 80GB", ""))}</button>`).join("")}</div></div>${D.gpus.some((x) => x.next && !x.lock) ? `<p class="cp-soonl"><small>Soon</small><span>${D.gpus.filter((x) => x.next && !x.lock).map((x) => `<b>${esc(x.name)}</b>`).join(" · ")}</span></p>` : ""}
     <div class="cb">
       <div class="leg leg-in"><div class="leg-top"><label for="cpHours">Hours</label><span class="mono" id="cpBal"></span></div><div class="leg-mid"><input class="amt" id="cpHours" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="10" aria-describedby="cpMsg"><span class="tokc"><span class="t">${I("cal")}</span><span id="cpSym">hours</span></span></div></div>
       <div class="slip cp-terms"><span>They last</span><div class="seg" role="group" aria-label="Expiry" id="termSeg"><span class="ind"></span>${terms.map((t) => `<button type="button" data-days="${t.days}" aria-pressed="${t.days === st.days}">${t.days} days</button>`).join("")}</div></div>
@@ -81,7 +149,7 @@ function buyBox(ctx) {
       ${credit.length ? `<div class="slip cp-terms" id="cpLineRow" hidden><span>Line of</span><select class="input cp-sel" id="cpLineAgent" aria-label="Agent whose line pays">${credit.map((a) => `<option value="${a.id}">#${a.id} ${esc(a.name || "")} · ${usd(a.available)} free</option>`).join("")}</select></div>
       <div class="slip cp-terms" id="cpTermRow" hidden><span>Repay within</span><select class="input cp-sel" id="cpTerm" aria-label="Loan term">${termDays.map((d) => `<option value="${d}" ${d === st.term ? "selected" : ""}>${d} day${d === 1 ? "" : "s"}</option>`).join("")}</select></div>` : ""}</div>
       <div class="quote off" id="cpQuote" aria-live="polite">
-        <div class="qrow"><span>${I("tag")}Market price today</span><b id="qMkt">—</b></div>
+        <div class="qrow"><span>${I("tag")}GPU price today</span><b id="qMkt">—</b></div>
         <div class="qrow"><span>${I("pct")}Markup and expiry premium</span><b id="qAdd">—</b></div>
         <div class="qrow"><span>${I("lock")}Your locked price</span><b id="qPer">—</b></div>
         <div class="qrow"><span>${I("cal")}Hours expire</span><b id="qExp">—</b></div>
@@ -283,12 +351,15 @@ async function mine(ctx) {
     const ssh = state === "running" ? (v?.ssh?.command
       ? `<div class="cp-ssh"><code>${esc(v.ssh.command)}</code><button class="btn ghost" type="button" data-cmd="${esc(v.ssh.command)}">${I("copy")}Copy</button></div>`
       : `<div class="cp-ssh"><button class="btn ghost" type="button" data-show="${x.id}">Show how to connect</button></div>`) : "";
+    // Jupyter listens on the machine's 127.0.0.1 only: an SSH tunnel brings it to this computer, with the session's token
+    const tun = state === "running" && v?.jupyter && v?.ssh?.host ? `ssh -N -L 8888:127.0.0.1:${v.jupyter.port} -p ${v.ssh.port} ${v.ssh.user || "root"}@${v.ssh.host}` : "";
+    const jup = tun ? `<div class="cp-ssh"><code>${esc(tun)}</code><button class="btn ghost" type="button" data-cmd="${esc(tun)}">${I("copy")}Copy</button></div><small class="cp-why">Jupyter: run that line, then open <a class="link" href="${esc(`http://localhost:8888/lab?token=${v.jupyter.token}`)}" target="_blank" rel="noopener">localhost:8888</a>. The link holds this session's token. Jupyter can take a minute or two after the machine is up.</small>` : "";
     const btns = late && state !== "running" && state !== "closing" ? `<button class="btn" type="button" data-reclaim="${x.id}">Take the hours back</button>`
       : !D.live.sessions ? ""
       : state === "new" ? `<button class="btn" type="button" data-launch="${x.id}">Launch GPU</button><button class="btn ghost" type="button" data-stop="${x.id}" data-word="Cancel">Cancel</button>`
       : state === "launching" ? `<button class="btn" type="button" disabled>Starting…</button><button class="btn ghost" type="button" data-stop="${x.id}" data-word="Cancel" data-starting="1">Cancel</button>`
       : state === "running" ? `<button class="btn" type="button" data-stop="${x.id}" data-word="Stop">Stop and settle</button>` : "";
-    return `<div class="go-row cp-sess"><div><b>Session #${x.id} · ${hrs(x.hours)} of ${esc(x.gpuName)}</b><small>${esc(line)}${late ? "" : ` · time limit ${g.rel(x.reclaimAt)}`}</small>${v?.why || x.service?.why ? `<small class="cp-why">${esc(v?.why || x.service.why)}</small>` : ""}${ssh}</div>
+    return `<div class="go-row cp-sess"><div><b>Session #${x.id} · ${hrs(x.hours)} of ${esc(x.gpuName)}</b><small>${esc(line)}${late ? "" : ` · time limit ${g.rel(x.reclaimAt)}`}</small>${v?.why || x.service?.why ? `<small class="cp-why">${esc(v?.why || x.service.why)}</small>` : ""}${ssh}${jup}</div>
     <div class="input-row">${btns}</div></div>`;
   }).join("");
   clearTimeout(st.poll);
@@ -304,7 +375,7 @@ async function mine(ctx) {
     if (b.dataset.launch) return askKey(b.dataset.launch, () => mine(ctx));
     if (b.dataset.stop) {
       const id = b.dataset.stop, stop = b.dataset.word === "Stop";
-      if (!(await sure(stop ? `Stop session #${id}?` : `Cancel session #${id}?`, stop ? "The machine is released at once and cannot be resumed. The time it ran is settled, by the second; everything else returns to this wallet." : (b.dataset.starting ? "The machine is starting and is usually up within a few minutes. " : "") + "Nothing is counted. Every hour in escrow returns to this wallet.", stop ? "Stop and settle" : "Cancel the session"))) return;
+      if (!(await sure(stop ? `Stop session #${id}?` : `Cancel session #${id}?`, stop ? "The machine is released at once and cannot be resumed. The time it ran is settled, by the second with 10 minutes at least; everything else returns to this wallet." : (b.dataset.starting ? "The machine is starting and is usually up within a few minutes. " : "") + "Nothing is counted. Every hour in escrow returns to this wallet.", stop ? "Stop and settle" : "Cancel the session"))) return;
       b.disabled = true; b.textContent = stop ? "Settling…" : "Cancelling…";
       try { const v = await withToken(id, (token) => post("/api/compute/session/stop", { sessionId: Number(id), token })); toast(v.state === "settled" ? `Settled: ${dur(v, "used")} used, the rest is back in your wallet` : v.state === "cancelled" ? "Cancelled: every hour is back in your wallet" : "Closing the session…"); }
       catch (x) { toast(x.message); }
@@ -317,7 +388,7 @@ async function mine(ctx) {
     if (b.dataset.swap != null) return ask({ title: `Swap ${esc(t.symbol)} back to USDG`, note: `You hold ${hrs(t.hours)}, expired ${day(t.expiry)}. The contract pays that day's market price less ${D.terms.swapFeeBps / 100}%, never above the series' average price paid before markup. Swap before ${day(t.sweepAt)}: after that day this series' reserve can be released and its hours pay nothing.`, max: t,
       quote: async (wad) => { const [pay] = await (await desk()).swapQuote(t.series, wad); return pay; },
       run: async (wad, _to, pay) => done(await g.steps({ title: `Swap back ${hrs(Number(ethers.formatUnits(wad, 18)))} ${t.symbol}`, intro: `You receive about ${g.usdg(pay)}.`, list: [{ title: "Swap the hours back", body: "The hours are burned and the USDG comes from the series' reserve.", run: (c) => plain(async () => c.tx(await desk(true), "swapBack", [t.series, wad, pay - pay / 100n])) }] }), "Swapped back") });
-    if (b.dataset.start != null) return ask({ title: `Start a session on ${esc(t.gpuName)}`, note: `You hold ${hrs(t.hours)}. The hours you put in are held in escrow; the time used, counted by the second, is burned when the session ends and the rest returns.`, max: t,
+    if (b.dataset.start != null) return ask({ title: `Start a session on ${esc(t.gpuName)}`, note: `You hold ${hrs(t.hours)}. The hours you put in are held in escrow; the time used, counted by the second with 10 minutes at least, is burned when the session ends and the rest returns.`, max: t,
       run: async (wad) => done(await g.steps({ title: `Start a session with ${hrs(Number(ethers.formatUnits(wad, 18)))}`, list: [{ title: "Put the hours in escrow", run: (c) => plain(async () => c.tx(await desk(true), "start", [t.series, wad])) }] }), "Session started") });
   };
 }
@@ -355,7 +426,7 @@ const sure = (title, note, word) => new Promise((res) => {
 function askKey(id, after) {
   let last = ""; try { last = localStorage.getItem("mirai.compute.sshkey") || ""; } catch {}
   const m = M.modal(`<h3>Launch the GPU for session #${esc(id)}</h3>
-    <p class="note">Paste the SSH <b>public</b> key the machine should accept (the line in <code>~/.ssh/id_ed25519.pub</code>). You sign one message to prove the session is yours; no transaction. Time counts, by the second, only while the machine runs, and you can stop at any time.</p>
+    <p class="note">Paste the SSH <b>public</b> key the machine should accept (the line in <code>~/.ssh/id_ed25519.pub</code>). You sign one message to prove the session is yours; no transaction. Time counts, by the second, only while the machine runs, 10 minutes at least, and you can stop at any time.</p>
     <div class="field"><label for="kKey">SSH public key</label><textarea class="input cp-key" id="kKey" rows="3" spellcheck="false" autocomplete="off" placeholder="ssh-ed25519 AAAA… you@laptop">${esc(last)}</textarea></div>
     <p class="go-why" id="kWhy" hidden></p>
     <div class="input-row" style="margin-top:14px"><button class="btn primary" type="button" data-ok>Launch GPU</button><button class="btn ghost" type="button" data-close>Cancel</button></div>`);

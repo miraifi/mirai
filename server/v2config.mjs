@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { isAddress, getAddress, Interface } from "ethers";
 
 /** Every v2 address Go mode may read. GuardianPause is abstract (a base of the five governance contracts). */
-export const V2_KEYS = Object.freeze(["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane", "tokenSeatVault", "poolSteward", "revenueRouter", "buyAndBack", "timelock"]);
+export const V2_KEYS = Object.freeze(["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane", "tokenSeatVault", "poolSteward", "revenueRouter", "buyAndBack", "dailySplit", "dailyFeeder", "timelock"]);
 
 const CONFIG_DIR = fileURLToPath(new URL("../config/", import.meta.url));
 const localFile = () => (process.env.LOCAL_DEPLOYMENTS ? fileURLToPath(new URL("../" + process.env.LOCAL_DEPLOYMENTS, import.meta.url)) : fileURLToPath(new URL("../contracts/deployments/local.json", import.meta.url)));
@@ -89,12 +89,19 @@ async function refreshLeases(addr, fromBlock) {
   L.at = Date.now();
 }
 
+/** The same list for the keeper (keeper-agents.mjs): at most a few seconds old, empty while there is no contract. */
+export async function leasesNow() {
+  const c = v2Config(), addr = c.addresses.agentLease;
+  if (!addr) return [];
+  if (Date.now() - L.at > 5000 || L.addr !== addr) { L.busy ||= refreshLeases(addr, c.fromBlock).finally(() => { L.busy = null; }); await L.busy; }
+  return L.items;
+}
+
 async function leases(req, res, send, url) {
   const c = v2Config(), addr = c.addresses.agentLease;
   if (!addr) { send(res, 200, { live: false, items: [], note: "AgentLease is not deployed on this chain yet." }); return true; }
-  try {
-    if (Date.now() - L.at > 5000 || L.addr !== addr) { L.busy ||= refreshLeases(addr, c.fromBlock).finally(() => { L.busy = null; }); await L.busy; }
-  } catch (e) { if (!L.items.length || L.addr !== addr) { send(res, 503, { live: true, error: "AgentLease can't be read right now; try again" }); return true; } }
+  try { await leasesNow(); }
+  catch (e) { if (!L.items.length || L.addr !== addr) { send(res, 503, { live: true, error: "AgentLease can't be read right now; try again" }); return true; } }
   const q = url.searchParams, lc = (s) => String(s || "").toLowerCase();
   let items = L.items;
   if (q.get("owner")) items = items.filter((x) => lc(x.owner) === lc(q.get("owner")));

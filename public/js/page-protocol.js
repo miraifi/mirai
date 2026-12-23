@@ -33,7 +33,7 @@ async function load() {
     $("#paramsNote").innerHTML = `The pool contract is not deployed yet, so these are the values it ships with. Once it is live this table reads <span class="mono">getParams()</span> straight from the chain.`;
     tb.innerHTML = DEFAULTS.map(([k, v, m]) => `<tr><td class="mono">${k}</td><td class="num">${v}</td><td class="muted">${m}</td></tr>`).join("");
   }
-  const c = { ...(S.contracts || {}), ethosLane: S.v2?.ethosLane || "", revenueRouter: S.v2?.revenueRouter || "", buyAndBack: S.v2?.buyAndBack || "" };
+  const c = { ...(S.contracts || {}), ethosLane: S.v2?.ethosLane || "", revenueRouter: S.v2?.revenueRouter || "", buyAndBack: S.v2?.buyAndBack || "", dailySplit: S.v2?.dailySplit || "" };
   const names = [["pool", "MiraiPool"], ["lens", "MiraiLens"], ["treasury", "TreasurySponsor"], ["inviteBond", "InviteBond"], ["stockVault", "StockVault v2 (35 stock tokens listed)"], ["stockVaultV1", "StockVault v1 (never set up, left untouched)"], ["seatVault", "SeatVault"], ["seatOracle", "MiraiPushOracle ($MIRAI price)"], ["feeSplitter", "MiraiFeeSplitter ($MIRAI creator fee)"], ["seatFunder", "MiraiSeatFunder (creator fee to seat vault)"], ["stockFunder", "Stock funder (MiraiSeatFunder code; team share to stock vault)"], ["poolPrice", "MiraiPoolPrice ($MIRAI pool price)"], ["computeDesk", "ComputeDesk (GPU hours)"], ["guard", "MiraiGuard (owner of the contracts above)"], ["timelock", "TimelockController (48-hour delay)"], ["safe", "Safe 2-of-3 (the timelock's proposer from 22 Dec 2026, 23:06 UTC)"], ["registry", "ERC-8004 identity registry"], ["usdg", "USDG"]];
   // once the vaults that check every loan are live they lead the list, and the first ones are named as retired
   if (c.seatVault2 || c.stockVault3) {
@@ -43,8 +43,9 @@ async function load() {
   }
   if (c.ethosLane) names.splice(names.findIndex((n) => n[0] === "stockFunder3") + 1 || 4, 0, ["ethosLane", "EthosLane (a first line with nothing to lock)"]);
   if (c.revenueRouter && c.buyAndBack) names.splice(names.findIndex((n) => n[0] === "poolPrice") + 1, 0, ["revenueRouter", "RevenueRouter (splits the pool's own revenue)"], ["buyAndBack", "BuyAndBack (buys $MIRAI with its part and burns it)"]);
+  if (c.dailySplit) names.splice(names.findIndex((n) => n[0] === "feeSplitter") + 1, 0, ["dailySplit", "MiraiDailySplit (the team's daily 30%: stock vault, buy and burn, GPUs)"]);
   // MIRAI's own contracts are source-verified on Sourcify (exact match) on Robinhood Chain
-  const own = new Set(["pool", "lens", "treasury", "inviteBond", "stockVault", "stockVaultV1", "seatVault", "seatOracle", "seatVault2", "seatMarket", "seatSeller", "stockVault3", "stockFunder3", "ethosLane", "revenueRouter", "buyAndBack", "feeSplitter", "seatFunder", "stockFunder", "poolPrice", "computeDesk", "guard", "timelock", "safe"]);
+  const own = new Set(["pool", "lens", "treasury", "inviteBond", "stockVault", "stockVaultV1", "seatVault", "seatOracle", "seatVault2", "seatMarket", "seatSeller", "stockVault3", "stockFunder3", "ethosLane", "revenueRouter", "buyAndBack", "dailySplit", "feeSplitter", "seatFunder", "stockFunder", "poolPrice", "computeDesk", "guard", "timelock", "safe"]);
   const verified = S.deployed && Number(S.chainId) === 4663;
   const src = (k) => verified && own.has(k) && c[k] ? ` <a class="link" href="https://repo.sourcify.dev/4663/${esc(c[k])}" target="_blank" rel="noopener">verified source ${I.out}</a>` : "";
   $("#addrList").innerHTML = names.map(([k, n]) => `<li><span>${n}</span><span>${c[k] ? `<span class="mono">${esc(c[k])}</span> <button class="btn sm ghost" type="button" data-copy="${esc(c[k])}" aria-label="Copy">${I.copy}</button>${S.explorer ? ` <a class="link" href="${esc(S.explorer)}/address/${esc(c[k])}" target="_blank" rel="noopener">explorer ${I.out}</a>` : ""}${src(k)}` : `<span class="muted">not deployed yet</span>`}</span></li>`).join("");

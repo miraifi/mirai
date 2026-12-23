@@ -188,6 +188,19 @@ export const wallet = {
     this.chainId = Number(S.chainId);
   },
   async connect() { if (this.address) return this.address; return this.pick(); },
+  /** Ask the wallet which account to use, for someone connected with the wrong one. */
+  async change() {
+    const p = this.provider;
+    if (p && this.name !== WC_NAME) {
+      try {
+        await p.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+        const [a] = await p.request({ method: "eth_accounts" });
+        if (a) { this.address = a; emit(); return a; }
+      } catch (e) { if (e?.code === 4001) throw e; }   // a wallet without this request falls through to the list
+    }
+    this.disconnect();
+    return this.pick();
+  },
   disconnect() { if (this.name === WC_NAME) disconnectWC().catch(() => {}); this.address = ""; this.provider = null; this.name = ""; try { localStorage.removeItem("mirai.wallet"); } catch {} emit(); },
 };
 function emit() { document.dispatchEvent(new CustomEvent("mirai:wallet", { detail: wallet })); }

@@ -45,7 +45,7 @@ test("reads the v2 block; a missing or bad address is empty", () => {
 test("mainnet today: Phase 1, the Ethos lane and the fee engine live, the rest still empty", () => {
   process.env.CHAIN_ID = "4663"; v2Reset();
   const p = v2Public();
-  const LIVE = ["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane", "revenueRouter", "buyAndBack"];
+  const LIVE = ["autoRepay", "lineKey", "agentLease", "incomeRouter", "ethosLane", "revenueRouter", "buyAndBack", "dailySplit", "dailyFeeder"];
   for (const k of V2_KEYS) {
     if (LIVE.includes(k)) assert.match(p[k], /^0x[0-9a-fA-F]{40}$/, k);
     else assert.equal(p[k], "", k);

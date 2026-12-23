@@ -741,6 +741,9 @@ html:active-view-transition-type(page)::view-transition-new(root) { animation: 3
 .cp-top .cp-chg { display: block; font-size: 11.5px; line-height: 16px; color: var(--mute); }
 .cp-top .cp-chg.up { color: var(--up, #8fd0a0); } .cp-top .cp-chg.dn { color: var(--down, #e08a7a); }
 .seg button.cp-soon { cursor: default; color: var(--dim); } .seg button.cp-soon small { font-size: 11px; color: var(--brass); margin-left: 2px; }
+.cp-soonl { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 18px; color: var(--mute); }
+.cp-soonl b { font-weight: 400; white-space: nowrap; }
+.cp-soonl small { flex: none; font: 600 10.5px/18px var(--f-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--brass); }
 .cp-terms { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12.5px; color: var(--mute); }
 .cp-sel { height: 32px; width: auto; max-width: 62%; font-size: 12.5px; padding: 0 10px; }
 .cp-how p { font-size: 12.5px; line-height: 19px; color: var(--mute); margin: 0 0 8px; }
@@ -757,3 +760,11 @@ html:active-view-transition-type(page)::view-transition-new(root) { animation: 3
 .cp-ssh { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .cp-ssh code { font: 500 12px/18px var(--f-mono); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2, rgba(255, 255, 255, .03)); overflow-wrap: anywhere; user-select: all; }
 .cp-key { width: 100%; font: 500 12px/18px var(--f-mono); resize: vertical; min-height: 68px; }
+/* Compute · rent now: GPU, hours and the button on one row; the quote under it */
+.cp-rent { margin-bottom: 14px; }
+.cp-rent .note { margin: 0 0 12px; }
+.cp-rent-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.cp-rent-row .field { flex: 0 1 160px; margin: 0; }
+.cp-rent-row .btn { min-width: 140px; }
+.cp-rent .quote { margin: 10px 0 0; font-size: 12.5px; line-height: 19px; }
+@media (max-width: 700px) { .cp-rent-row .field { flex: 1 1 100%; } .cp-rent-row .btn { flex: 1 1 100%; } }

@@ -16,6 +16,13 @@ const load = (n) => new Interface(existsSync(ABI_DIR + n + ".json") ? JSON.parse
 export const SEAT2 = load("SeatVault2"), MARKET = load("SeatMarket"), STOCK3 = load("StockVault3"), POOL = load("MiraiPool");
 const ERC20 = new Interface(["function decimals() view returns (uint8)", "function balanceOf(address) view returns (uint256)"]);
 const s = (v) => (typeof v === "bigint" ? v.toString() : v);
+/** What a vault can still give to new lines, of a pool sponsorInfo. The pool keeps every open loan's fee in the vault until
+ *  the loan is repaid, at most 1% of the line, so a vault whose last cent is in lines cannot lend on them. That 1% stays
+ *  back, for the lines it already gave as well. The pool's own free(), which knows nothing of loans to come, is higher. */
+export function roomForLines({ free, delegatedOut, feeLocked }) {
+  const owed = (delegatedOut + 99n) / 100n - feeLocked, left = free - (owed > 0n ? owed : 0n);
+  return left > 0n ? (left * 100n) / 101n : 0n;
+}
 const isId = (x) => /^\d{1,12}$/.test(String(x ?? ""));
 
 export async function call(to, iface, fn, args = []) {
@@ -107,14 +114,14 @@ export async function seatState() {
   const on = (fn, args = []) => ({ target: V, iface: SEAT2, fn, args });
   const [[token], [market], [sid], [r], [t], room, [broken], [line1]] = await all([on("stakeToken"), on("market"), on("sponsorId"), on("rules"), on("totals"), on("weekRoom"), on("breakerTripped"), on("tierCeiling", [1])]);
   const mk = (fn) => ({ target: market, iface: MARKET, fn });
-  const [[info], [free], [dec], [lp, calm, live], [posted, at], [spot], [low, high, full], [depth]] = await all([
-    { target: c.pool, iface: POOL, fn: "sponsorInfo", args: [sid] }, { target: c.pool, iface: POOL, fn: "free", args: [sid] }, { target: token, iface: ERC20, fn: "decimals" },
+  const [[info], [dec], [lp, calm, live], [posted, at], [spot], [low, high, full], [depth]] = await all([
+    { target: c.pool, iface: POOL, fn: "sponsorInfo", args: [sid] }, { target: token, iface: ERC20, fn: "decimals" },
     mk("lendingPrice"), mk("postedPrice"), mk("spotPrice"), mk("week"), mk("depth"),
   ]);
   const cover = Number(calm ? r.calmCoverBps : r.strictCoverBps);
   const v = {
     vault: V, token, decimals: Number(dec), sponsorId: s(sid), pool: c.pool,
-    backing: s(info.backing), linesOut: s(info.delegatedOut), free: s(free), totalStaked: s(t.staked), out: s(t.principalOut), repaid: s(t.repaid),
+    backing: s(info.backing), linesOut: s(info.delegatedOut), free: s(roomForLines(info)), totalStaked: s(t.staked), out: s(t.principalOut), repaid: s(t.repaid),
     price: { lending: s(lp), posted: s(posted), spot: s(spot), at: Number(at), low: s(low), high: s(high), live, calm, fullWeek: full },
     cover, coverCalm: Number(r.calmCoverBps), coverStrict: Number(r.strictCoverBps), rescue: Number(r.rescueBps), seize: Number(r.seizeBps),
     minLine: s(r.minOpenLine), line1: s(line1), lineStep: "5000000", maxLoanDays: Number(r.maxLoanTerm) / 86400, maxOpenLoans: Number(r.maxOpenLoans),
@@ -157,8 +164,8 @@ export async function handleStock3(req, res, url, send) {
   try {
     const V = c.stockVault3, on = (fn, args = []) => ({ target: V, iface: STOCK3, fn, args });
     const [[sid], [r], [broken]] = await all([on("sponsorId"), on("vaultRules"), on("breakerTripped")]);
-    const [[free]] = await all([{ target: c.pool, iface: POOL, fn: "free", args: [sid] }]);
-    const out = { vault: V, pool: c.pool, sponsorId: s(sid), free: s(free), maxLine: s(r.maxLine), maxLoanDays: Number(r.maxLoanTerm) / 86400, maxOpenLoans: Number(r.maxOpenLoans), breaker: broken, now: Math.floor(Date.now() / 1000), position: null, approved: null, token: null };
+    const [[info]] = await all([{ target: c.pool, iface: POOL, fn: "sponsorInfo", args: [sid] }]);
+    const out = { vault: V, pool: c.pool, sponsorId: s(sid), free: s(roomForLines(info)), maxLine: s(r.maxLine), maxLoanDays: Number(r.maxLoanTerm) / 86400, maxOpenLoans: Number(r.maxOpenLoans), breaker: broken, now: Math.floor(Date.now() / 1000), position: null, approved: null, token: null };
     const agent = q.get("agent"), token = q.get("token"), amount = q.get("amount"), owner = q.get("owner");
     if (isId(agent)) {
       const id = BigInt(agent);

@@ -10,7 +10,7 @@ js: page-stocks
       <div>
         <span class="eyebrow"><i></i>Borrow on stocks</span>
         <h1>Borrow USDG against<br><em>your stock tokens.</em></h1>
-        <p class="lede">Hold Robinhood stock tokens on Robinhood Chain? Deposit them and your agent borrows USDG against them, without selling. Repay on time and the vault sends them back. If a loan defaults, the vault keeps tokens worth what's owed plus 20% and returns the rest. No credit check: the tokens are the collateral.</p>
+        <p class="lede">Hold Robinhood stock tokens on Robinhood Chain? Deposit them and your agent borrows USDG against them, without selling. Repay on time and the vault sends them back. If a loan defaults, the vault keeps tokens worth what's owed plus 20% and returns the rest. If the stock has no price from the last 2 days at that moment, the vault keeps all of them. No credit check: the tokens are the collateral.</p>
         <div class="cta"><a class="btn primary" href="/app#borrow">Open a stock line</a><a class="btn ghost" href="#tokens">See the tokens</a></div>
         <p class="hint" style="margin-top:16px">Not available to persons of the US, the UK, Canada or Switzerland, or of <a class="link" href="#who">restricted countries</a>.</p>
       </div>
@@ -37,6 +37,29 @@ js: page-stocks
     <div class="wrap">
       <div class="fl-head"><div class="fl-tag">Floor 02</div><div><h2 class="fl-title">The tokens it takes, live</h2><p class="fl-lede" id="tokNote">Each value comes from its Chainlink feed on Robinhood Chain. A sharp move or a stale price holds new loans on that token until it settles.</p></div></div>
       <div class="tbl-wrap"><table class="tbl" id="tokTbl"><thead><tr><th>Token</th><th>Name</th><th class="r">Value</th><th class="r">You can borrow</th><th>New loans</th></tr></thead><tbody><tr><td colspan="5" class="muted">Reading Chainlink feeds…</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="floor tight" id="falls">
+    <div class="wrap">
+      <div class="fl-head"><div class="fl-tag">Floor 03</div><div><h2 class="fl-title">If the price falls</h2><p class="fl-lede">Nothing is sold while a loan is open. Here is what does change.</p></div></div>
+      <div class="steps3">
+        <div><span class="n">While a loan is open</span><h4>Your tokens stay put</h4><p>A falling price never sells your tokens, and there is no margin call. Repay on time and you get every token back.</p></div>
+        <div><span class="n">Each new loan</span><h4>Priced again</h4><p>Every new loan prices your tokens again, at the lower of the feed's last two prices. If the price fell, your agent can borrow less until it climbs back. A stale or jumping price, a paused token or a split holds new loans.</p></div>
+        <div><span class="n">If it is not repaid</span><h4>The vault keeps owed + 20%</h4><p>3 days after the due date the loan can be marked a default. The vault keeps tokens worth what was owed plus 20%, at that moment's price, and returns the rest once no loan is open. With no price from the last 2 days, it keeps all of them. The default stays on your agent's record.</p></div>
+      </div>
+      <div class="calc" id="calc">
+        <div>
+          <h3>Work out your numbers</h3>
+          <div class="field"><label for="cTok">Token</label><select class="input" id="cTok" translate="no"><option>AAPL</option></select></div>
+          <div class="field"><label for="cAmt">Tokens you lock</label><input class="input" id="cAmt" inputmode="decimal" value="1" autocomplete="off"></div>
+          <div class="field"><label for="cBor">You borrow (USDG)</label><input class="input" id="cBor" inputmode="decimal" placeholder="the whole line" autocomplete="off"></div>
+        </div>
+        <div>
+          <dl class="kv" id="cOut"><dt>Value today</dt><dd>—</dd></dl>
+          <p class="hint">For a 30-day loan, at today's price. The vault uses the feed's price at the time. It opens a line only as far as it has USDG free, and up to $1,000 of new lines a week across all agents.</p>
+        </div>
+      </div>
     </div>
   </section>
 

@@ -50,7 +50,9 @@ export function agentRecord(id) {
   return {
     agent: +id, name: v.name || "", owner: v.owner || "", inPool: Boolean(v.inPool), page: `${SITE}/agent/${id}`,
     line: v.line || 0, owed: v.out || 0, available: v.available ?? 0,
-    backer: sp ? { id: v.sponsor, name: (agentInfo(v.sponsor) || {}).name || "", kind: sp.kind, hook: sp.hook || null, hookNote: sp.hook ? "A contract the pool asks before each borrow on this backer's lines. It can refuse a borrow, and the pool tells it of each borrow, repayment and default." : null } : null,
+    // the pool forgets the backer when a line closes: say who it was, but not as the backer of a line that is gone
+    ...(sp && !v.line ? { lastBacker: v.sponsor } : {}),
+    backer: sp && v.line ? { id: v.sponsor, name: (agentInfo(v.sponsor) || {}).name || "", kind: sp.kind, hook: sp.hook || null, hookNote: sp.hook ? "A contract the pool asks before each borrow on this backer's lines. It can refuse a borrow, and the pool tells it of each borrow, repayment and default." : null } : null,
     onchainScore: v.score ?? 0, score: scoreOf(id), loans,
     asOf: { block: s.block, at: now, chainId: s.chainId },
   };

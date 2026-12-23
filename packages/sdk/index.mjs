@@ -44,7 +44,7 @@ export function api(base = DEPLOYMENTS[CHAIN_ID].api) {
     if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status} for ${path}`), { status: r.status, body: j });
     return j;
   };
-  const id = (x) => { const n = Number(x); if (!Number.isInteger(n) || n < 0) throw new Error(`agent id must be a whole number, got ${x}`); return n; };
+  const id = (x) => { const n = Number(x); if (!Number.isInteger(n) || n < 0) throw new Error(`agent id must be a whole number, 0 or higher, got ${x}`); return n; };
   return {
     check: (agent) => get(`/api/check?agent=${id(agent)}`),
     score: (agent) => get(`/api/score?agent=${id(agent)}`),
@@ -111,9 +111,12 @@ export class MiraiClient {
   // unsigned transactions: give them to any wallet
   async prepareBorrow(agentId, amountUsd, termDays, to, { slippageBps = 100 } = {}) {
     if (!to) throw new Error("`to` (the address that receives the USDG) is required");
+    const l = await this.pool.lineOf(agentId);
+    if (!Number(l.line)) throw new Error(`agent ${agentId} has no open line, so the pool would refuse this borrow. Open one first: ${this.d.api}/app#start`);
     const q = await this.quote(agentId, amountUsd, termDays);
     const maxFee = q.raw + (q.raw * BigInt(slippageBps)) / 10000n + 1n;
-    const r = await this.route(agentId), args = [agentId, usd(amountUsd), BigInt(Math.round(termDays * DAY)), to, maxFee];
+    const r = await this.route(agentId, Number(l.sponsorId)), args = [agentId, usd(amountUsd), BigInt(Math.round(termDays * DAY)), to, maxFee];
+    if (r.kind === "pool" && fromUsd(l.available) < Number(amountUsd)) throw new Error(`${fromUsd(l.available)} USDG can be borrowed on agent ${agentId}'s line right now`);
     if (r.kind === "pool") return { to: this.d.pool, value: 0n, data: this.iface.pool.encodeFunctionData("borrow", args), quote: q };
     if (Number(termDays) > r.maxTermDays) throw new Error(`a loan on this ${r.kind} line runs at most ${r.maxTermDays} days`);
     if (r.available < Number(amountUsd)) throw new Error(`${r.available} USDG can be drawn on agent ${agentId}'s line right now${r.why ? `: ${r.why}` : ""}`);

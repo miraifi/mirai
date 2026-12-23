@@ -10,7 +10,7 @@
 //
 // The choice: ?lang=<code> (saved), then the saved choice, then the browser's first language on a first visit.
 // /js/vt-safe.js runs the same choice before the first paint and hides the page until it is translated (1.5 s at most).
-const VER = "704d6815";
+const VER = "61e1b2db";
 export const LANGS = [
   ["en", "English", "EN"], ["zh", "简体中文", "简"], ["zh-TW", "繁體中文", "繁"], ["ko", "한국어", "KO"], ["ja", "日本語", "JA"],
   ["vi", "Tiếng Việt", "VI"], ["ru", "Русский", "RU"], ["es", "Español", "ES"], ["tr", "Türkçe", "TR"], ["id", "Bahasa Indonesia", "ID"],
@@ -218,14 +218,25 @@ function picker(lang) {
 }
 function placePicker(lang) {
   if (document.querySelector(".i18n-pick")) return true;
+  const slot = document.querySelector("[data-i18n-slot]");   // a page with its own bar (/links) marks where the picker goes
+  if (slot) { slot.append(picker(lang)); return true; }
   const site = document.querySelector(".hdr-r"), app = document.querySelector("header.top");
   if (site) { site.insertBefore(picker(lang), site.querySelector(".openapp")); return true; }
   if (app) { app.insertBefore(picker(lang), app.querySelector("#chain")); return true; }
   return false;
 }
+// The picker's stylesheet arrives after the first paint. Until it does, these few rules (zero specificity, so every page's
+// own rules still win) keep the list out of the layout and the picker hidden: no unstyled list pushing the page down.
+const CRIT = ":where(.i18n-pick){position:relative;flex:none}html:not(.i18n-css) .i18n-pick{visibility:hidden}"
+  + ":where(.i18n-list){position:absolute;right:0;top:100%;margin:0;list-style:none;opacity:0;pointer-events:none}"
+  + ":where(.i18n-pick.on .i18n-list){opacity:1;pointer-events:auto}";
 function css() {
-  if (document.querySelector('link[href^="/css/i18n.css"]')) return;
-  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `/css/i18n.css?v=${VER}`; document.head.append(l);
+  if (!document.getElementById("i18n-crit")) { const s = document.createElement("style"); s.id = "i18n-crit"; s.textContent = CRIT; document.head.prepend(s); }
+  let l = document.querySelector('link[href^="/css/i18n.css"]');
+  if (!l) { l = document.createElement("link"); l.rel = "stylesheet"; l.href = `/css/i18n.css?v=${VER}`; document.head.append(l); }
+  const ready = () => document.documentElement.classList.add("i18n-css");
+  if (l.sheet) ready();
+  else { l.addEventListener("load", ready, { once: true }); l.addEventListener("error", ready, { once: true }); setTimeout(ready, 4000); }
 }
 
 // ---------- start ----------
