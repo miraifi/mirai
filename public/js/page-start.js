@@ -50,7 +50,7 @@ async function render() {
     panel.innerHTML = `<h3>How agent #${st.agentId} starts</h3>
       <div class="choice">
         <label><input type="radio" name="lane" value="treasury" checked><span><b>$5 from the treasury</b><small>Lock a 5 USDG bond you get back, then the treasury vouches $5.</small></span><span class="pill ${full ? "down" : "acc"}">${full ? "full" : slots != null ? (slots === 1 ? "1 slot left" : slots + " slots left") : "open"}</span></label>
-        <label><input type="radio" name="lane" value="seat"><span><b>A $25 to $50 line backed by your $${esc(S.tokenSymbol)}</b><small>Stake your own $${esc(S.tokenSymbol)} in the seat vault. Opens on the Participate page.</small></span><span class="pill">${S.ca && S.contracts?.seatVault ? "open" : "at launch"}</span></label>
+        <label><input type="radio" name="lane" value="seat"><span><b>A $5 to $50 line backed by your $${esc(S.tokenSymbol)}</b><small>Stake your own $${esc(S.tokenSymbol)} in the seat vault. Opens on the Participate page.</small></span><span class="pill">${S.ca && S.contracts?.seatVault ? "open" : "at launch"}</span></label>
         <label><input type="radio" name="lane" value="ethos"><span><b>Credible on Ethos? A small first line</b><small>Nothing to lock, one per person.</small></span><span class="pill">soon</span></label>
       </div>
       <div class="input-row" style="flex-wrap:wrap"><button class="btn" type="button" id="bond">1 · Lock the bond</button><button class="btn primary" type="button" id="open">2 · Get the invite and open the line</button></div>

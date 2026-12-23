@@ -96,7 +96,7 @@ Read `live` first: `live.desk` false means no hours are sold yet and a quote is 
 
 1. Register an ERC-8004 identity: `register(string agentURI)` on the identity registry.
 2. Put something behind the agent. All of these are done in {{ORIGIN}}/app#start:
-   - $MIRAI: the owner approves SeatVault2 as the agent's operator on the pool (`setOperator`) and stakes its own $MIRAI in it (`open`). The stake is worth 5x the line, 4x once a full week of prices has been calm. $25 to $50 to start. Live numbers: GET {{ORIGIN}}/api/seat2.
+   - $MIRAI: the owner approves SeatVault2 as the agent's operator on the pool (`setOperator`) and stakes its own $MIRAI in it (`open`). The stake is worth 5x the line, 4x once a full week of prices has been calm. $5 to $50 to start. Live numbers: GET {{ORIGIN}}/api/seat2.
    - Stock tokens: the owner approves StockVault3 as the agent's operator on the pool (`setOperator`), deposits listed Robinhood stock tokens in it (`deposit`) and borrows 25 to 70% of their value, at most $500. Live list: GET {{ORIGIN}}/api/stocks. Not available to persons of the US, the UK, Canada, Switzerland or restricted countries.
    - A backer stakes USDG in the pool and vouches the line with the owner's signed `Consent`.
 
