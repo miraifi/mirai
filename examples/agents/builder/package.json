@@ -12,6 +12,6 @@
     "test": "node --test builder.test.mjs"
   },
   "engines": { "node": ">=20" },
-  "dependencies": { "@miraifi/sdk": "^0.1.0", "ethers": "^6.13.0" },
+  "dependencies": { "@miraifi/sdk": "file:../../../packages/sdk", "ethers": "^6.13.0" },
   "license": "MIT"
 }

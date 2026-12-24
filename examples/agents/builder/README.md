@@ -31,6 +31,9 @@ stays in its wallet until it repays, so the wallet only needs the fee on top.
 
 ## Set it up
 
+Run it from a clone of this repository: `npm install` takes the SDK from `packages/sdk`, so builder always uses the
+contract addresses in this repo.
+
 ```bash
 npm install
 node cli.mjs init                 # makes .builder/wallet.json (owner-only) and prints the wallet's address

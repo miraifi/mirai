@@ -9,5 +9,5 @@ const LOG = new URL("../data/devlog.json", import.meta.url);   // not in the pub
 test("the page builds the same entry ids, and every entry has its own", { skip: !existsSync(LOG) }, () => {
   const src = readFileSync(new URL("../public/js/page-devlog.js", import.meta.url), "utf8").match(/const entryId = (.*);\n/)[1], page = new Function(`return ${src}`)();
   const log = JSON.parse(readFileSync(LOG, "utf8")); const ids = log.map(entryId);
-  assert.deepEqual(log.map(page), ids); assert.equal(new Set(ids).size, ids.length); assert.equal(devlogFeed(log).match(/<item>/g).length, log.length);
+  assert.deepEqual(log.map(page), ids); assert.equal(new Set(ids).size, ids.length); assert.equal(devlogFeed(log).match(/<item>/g).length, Math.min(log.length, 50)); // the feed keeps the newest 50
 });
