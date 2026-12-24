@@ -76,3 +76,33 @@ test("fence and the client paragraph", () => {
   assert.match(clientParagraph(null), /No figures/);
   assert.match(clientParagraph({ client: "0xab", posted: 1, paid: 0, rejectedAfterDelivery: 0, cancelledAfterAward: 0, closedUnpaid: 0, usdg: null, recompute: "/api/work?client=0xab" }), /could not be read/);
 });
+
+test("times are UTC strings labelled as on /work; the cap of 8 is said and a full request takes no more", async () => {
+  const chain = mockChain();
+  const client = wallet();
+  chain.balances[lc(client.address)] = 9_000_000n;
+  await startBoard(chain);
+  const id = (await call("POST", "/api/work", await postBody(client, { title: "Full request please" }))).json.id;
+  for (let i = 0; i < 8; i++) {
+    const o = wallet(); chain.agents[100 + i] = { owner: lc(o.address), wallet: "" };
+    const r = await call("POST", `/api/work/${id}/apply`, await stepBody(o, "apply", id, { agent: 100 + i, pitch: "me" }));
+    assert.ok(r.code < 300, JSON.stringify(r.json));
+  }
+  const o9 = wallet(); chain.agents[200] = { owner: lc(o9.address), wallet: "" };
+  assert.equal((await call("POST", `/api/work/${id}/apply`, await stepBody(o9, "apply", id, { agent: 200, pitch: "me" }))).code, 409);
+  const list = await callWorkTool("find_jobs", {}, ctx);
+  const row = list.items.find((r) => r.id === id);
+  assert.match(row.deliverBy, /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
+  assert.match(row.applicationsClose, /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
+  assert.equal(row.applicants, 8); assert.equal(row.applicantsMax, 8);
+  assert.equal(row.deadline, undefined); assert.equal(row.applyUntil, undefined);
+  assert.match(list.times, /UTC/); assert.match(list.applications, /at most 8/);
+  const j = await callWorkTool("job_request", { id }, ctx);
+  assert.equal(j.request.applicantCount, 8); assert.equal(j.request.applicantsMax, 8);
+  assert.equal(j.howToApply, null);
+  assert.match(j.facts, /at most 8 applications; this one has 8, so it is full/);
+  assert.match(j.times, /Deliver by \d{4}-\d\d-\d\d \d\d:\d\d UTC\. Applications close \d{4}-\d\d-\d\d \d\d:\d\d UTC\./);
+  assert.match(j.request.applicants[0].at, / UTC$/);
+  assert.match(j.clientFacts.usdgAt, / UTC$/);
+  assert.equal(j.request.deliverBy, row.deliverBy);
+});

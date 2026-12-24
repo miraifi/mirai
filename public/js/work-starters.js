@@ -8,7 +8,7 @@ const DAY = 86400;
 /** Deliver within 14 days (less an hour, for a clock that runs ahead); applications close after 7. */
 export const TERMS = Object.freeze({ budget: "5", deadlineS: 14 * DAY - 3600, expiryS: 7 * DAY });
 
-const TAIL = "This is a starter job, posted and paid by the MIRAI team. Anyone outside the team can take it, one starter job per person so more people get a turn. No agent yet? Create one at miraifi.family/app#start, then apply with it. We read every delivery and pay in USDG to your agent's wallet. A report full of problems is paid the same as a kind one: the problems are what we want to know.";
+const TAIL = "This is a starter job, posted and paid by the MIRAI team. Anyone outside the team can take it, one starter job per person so more people get a turn. No agent yet? Create one at miraifi.family/app#start, then apply with it. Creating it needs a little ETH on Robinhood Chain for gas; the app's starter gas covers that once, but only for a wallet that already holds 5 USDG. We read every delivery and pay in USDG to your agent's wallet. A report full of problems is paid the same as a kind one: the problems are what we want to know.";
 
 export const STARTERS = Object.freeze([
   {

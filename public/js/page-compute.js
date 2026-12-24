@@ -7,8 +7,11 @@ const { $, esc } = M;
 const usd = (n) => (n == null ? "—" : n < 10 ? "$" + n.toFixed(n < 1 ? 3 : 2) : fmt.usd(n, 2));
 const pct = (x) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
 const ago = (ms) => (ms ? fmt.ago(ms / 1000) : "—");
-let P = null, T = { markupBps: 500, swapFeeBps: 500, terms: [{ days: 30, premiumBps: 200 }, { days: 90, premiumBps: 600 }, { days: 180, premiumBps: 1200 }] };
+let P = null, SER = [], T = { markupBps: 500, swapFeeBps: 500, terms: [{ days: 30, premiumBps: 200 }, { days: 90, premiumBps: 600 }, { days: 180, premiumBps: 1200 }] };
 const locked = (price, days) => { const t = T.terms.find((x) => x.days === days) || T.terms[0]; return price * (10000 + T.markupBps + t.premiumBps) / 10000; };
+// a series ends on a fixed date (its expiry), not a number of days after the buy: the board says which date
+const until = (t) => new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+const openSeries = (key) => SER.filter((s) => s.gpu === key && s.open).sort((a, b) => a.expiry - b.expiry);
 
 function spark(hist) {
   if (!hist || hist.length < 2) return "";
@@ -20,16 +23,16 @@ function spark(hist) {
 
 function table() {
   const mid = T.terms[Math.min(1, T.terms.length - 1)].days;
-  $("#lockH").textContent = `Locked ${mid} days`;
-  $("#gpuTbl tbody").innerHTML = P.rows.map((r) => `<tr>
+  $("#lockH").textContent = `Locked, ${mid}-day series`;
+  $("#gpuTbl tbody").innerHTML = P.rows.map((r) => { const s = openSeries(r.key).find((x) => x.days === mid); return `<tr>
     <td><span class="g"><b>${esc(r.name)}</b>${r.lock ? "" : '<span class="tag">tracked</span>'}</span></td>
     <td class="r num">${usd(r.price)}${r.price != null && r.readings < 2 ? '<span class="src1" title="Only one of the two datasets has a reading right now">1 source</span>' : ""}</td>
     <td class="r num ${r.change30d > 0 ? "up" : r.change30d < 0 ? "dn" : ""}">${pct(r.change30d)}</td>
     <td class="range">${r.low30d != null ? `${usd(r.low30d)} – ${usd(r.high30d)}` : "—"}</td>
     <td class="sp">${spark(r.history)}</td>
     <td class="r num">${r.providers || "—"}</td>
-    <td class="r num">${r.lock && (r.desk ?? r.price) != null ? usd(locked(r.desk ?? r.price, mid)) : "—"}</td>
-    <td class="r">${r.lock ? `<a class="btn ghost" href="/app#compute/${esc(r.key)}">Lock</a>` : r.next ? '<span class="later soon">soon</span>' : '<span class="later">later</span>'}</td></tr>`).join("");
+    <td class="r num">${r.lock && (r.desk ?? r.price) != null ? usd(locked(r.desk ?? r.price, mid)) + (s ? `<div class="hint">until ${until(s.expiry)}</div>` : "") : "—"}</td>
+    <td class="r">${r.lock ? `<a class="btn ghost" href="/app#compute/${esc(r.key)}">Lock</a>` : r.next ? '<span class="later soon">soon</span>' : '<span class="later">later</span>'}</td></tr>`; }).join("");
   const priced = P.rows.filter((r) => r.price != null).length, lockable = P.rows.filter((r) => r.lock).length;
   $("#sideH").textContent = `${priced} models priced, ${lockable} to lock`;
   $("#priceNote").textContent = `The middle of two open price datasets, read every hour. Last reading ${ago(P.updatedAt)}. No number on this board is typed in by hand.`;
@@ -43,14 +46,16 @@ function calc() {
   if (!g || g.price == null) { ["#oPayg", "#oLock", "#oDiff"].forEach((k) => ($(k).textContent = "—")); return; }
   const total = hours * months;
   const payg = total * g.price * (1 + move / 2);            // the price moves evenly: the average is half the move
-  const term = T.terms.find((t) => t.days >= months * 30) || T.terms[T.terms.length - 1];
+  // the shortest open series whose fixed end date is after the period, else the longest one there is
+  const open = openSeries(g.key), s = open.find((x) => x.expiry >= Date.now() / 1000 + months * 30 * 86400) || null;
+  const term = (s && T.terms.find((t) => t.days === s.days)) || T.terms.find((t) => t.days >= months * 30) || T.terms[T.terms.length - 1];
   const lock = total * locked(g.desk ?? g.price, term.days);
   const diff = lock - payg;
   $("#oPayg").textContent = fmt.usd(payg, 0); $("#oLock").textContent = fmt.usd(lock, 0);
   $("#oDiffK").textContent = diff > 0 ? "Locking costs more by" : "Locking saves";
   $("#oDiff").textContent = fmt.usd(Math.abs(diff), 0);
   $("#oDiffBox").classList.toggle("save", diff < 0);
-  $("#oNote").textContent = `Pay as you go assumes the price moves evenly across the period. Locked uses today's ${usd(g.desk ?? g.price)}, the ${T.markupBps / 100}% markup and the ${term.premiumBps / 100}% premium of the ${term.days}-day expiry. An illustration, not a promise.`;
+  $("#oNote").textContent = `Pay as you go assumes the price moves evenly across the period. Locked uses ${usd(g.desk ?? g.price)} an hour (${g.deskFrom === "machine cost" ? "what a machine costs to rent, plus 10%" : "the market median"}), the ${T.markupBps / 100}% markup and the ${term.premiumBps / 100}% premium of the ${term.days}-day series${s ? `, whose hours last until ${until(s.expiry)}` : open.length ? `. No open series lasts the whole period: the longest ends ${until(open[open.length - 1].expiry)}` : ""}. An illustration, not a promise.`;
 }
 ["#cGpu", "#cHours", "#cMonths", "#cMove"].forEach((k) => $(k).addEventListener("input", calc));
 
@@ -82,7 +87,7 @@ function words() {
 async function load(first) {
   try {
     const [p, d] = await Promise.all([api("/api/compute/prices"), api("/api/compute")]);
-    P = p; T = d.terms || T;
+    P = p; T = d.terms || T; SER = d.series || [];
     table(); words(); live(d);
     if (first) {
       const sel = $("#cGpu");

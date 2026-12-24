@@ -76,7 +76,7 @@ async function apply(ev) {
     case "Repaid": {
       const id = a.loanId.toString(), ag = A(a.agentId), L = S.loans[id];
       const P = USD(a.principal), F = USD(a.fee);
-      if (L) { L.status = "repaid"; L.repaidAt = t; L.late = Boolean(a.late); L.payer = a.payer; const held = Math.min(t - L.at, L.term); ag.dollarDays += P * held / 86400; if (t - L.at >= 7 * 86400) ag.qualified++; }
+      if (L) { L.status = "repaid"; L.repaidAt = t; L.late = Boolean(a.late); L.payer = a.payer; L.repayTx = ev.tx; const held = Math.min(t - L.at, L.term); ag.dollarDays += P * held / 86400; if (t - L.at >= 7 * 86400) ag.qualified++; }
       ag.out = Math.max(0, ag.out - P); ag.repaidN++; ag.repaid += P + F; ag.lastRepaidAt = t; if (a.late) ag.late++;
       ag.open = ag.open.filter((x) => x !== +id);
       const day = Math.floor(t / 86400); ag.days[day] = (ag.days[day] || 0) + 1;
@@ -221,16 +221,34 @@ export function agentView(id) {
   const r7 = Array.from({ length: 7 }, (_, i) => ag.days[d0 - 6 + i] || 0);
   return { ...info, now: now(), inPool: true, isSponsor: Boolean(S.sponsors[id]), sponsor: ag.sponsor, sponsorName: ag.sponsor >= 0 ? (agentInfo(ag.sponsor) || {}).name || "" : "", source: sourceOf(ag.sponsor), line: ag.line, out: ag.out, available: Math.min(Math.max(0, ag.line - ag.out), drawVia(ag.sponsor) ? S.limits?.[id]?.available ?? 0 : Infinity), ...(drawVia(ag.sponsor) ? { via: drawVia(ag.sponsor), hold: S.limits?.[id]?.why || "" } : {}), loans: ag.loans, repaidN: ag.repaidN, repaid: ag.repaid, qualified: ag.qualified, dollarDays: Math.round(ag.dollarDays), late: ag.late, defaulted: ag.defaulted, firstLineAt: ag.firstLineAt, lastRepaidAt: ag.lastRepaidAt, open: ag.open.map((l) => S.loans[l]).filter(Boolean), score, tier: tierOf(ag, score), r7 };
 }
+// The team's own agents: its test agents and the agents it runs itself. Public totals count them so a page never passes
+// them off as outside agents. Only ids are read (the fleet's state.json holds no keys); the list stays on the server.
+const TEAM_TESTS = [25754, 26714, 28489];
+let teamCache = { at: 0, ids: new Set(TEAM_TESTS) };
+export function teamIds() {
+  const t = Math.floor(Date.now() / 1000);
+  if (t - teamCache.at < 300) return teamCache.ids;
+  const ids = new Set(TEAM_TESTS);
+  for (const f of [process.env.FLEET_STATE, join(process.cwd(), ".fleet/state.json"), join(process.env.HOME || "/nonexistent", ".config/mirai/fleet/state.json")]) {
+    if (!f || !existsSync(f)) continue;
+    try { for (const v of Object.values(JSON.parse(readFileSync(f, "utf8")))) if (Number(v?.id) > 0) ids.add(Number(v.id)); } catch {}
+  }
+  teamCache = { at: t, ids };
+  return ids;
+}
 export function poolState() {
   const c = config();
   const openLoans = Object.values(S.loans).filter((l) => l.status === "open");
   const overdue = openLoans.filter((l) => l.dueAt < now()).length;
-  return { deployed: c.deployed, block: S.block, totals: S.totals, agents: Object.keys(S.agents).length, sponsors: Object.keys(S.sponsors).length, onLoan: openLoans.reduce((s, l) => s + l.principal, 0), openLoans: openLoans.length, overdue, params: S.params, stats: S.stats, sources: S.sources, treasury: S.treasuryRoom || null };
+  return { deployed: c.deployed, block: S.block, totals: S.totals, agents: Object.keys(S.agents).length, team: Object.keys(S.agents).filter((id) => teamIds().has(Number(id))).length, sponsors: Object.keys(S.sponsors).length, onLoan: openLoans.reduce((s, l) => s + l.principal, 0), openLoans: openLoans.length, overdue, params: S.params, stats: S.stats, sources: S.sources, treasury: S.treasuryRoom || null };
 }
 export function poolAgents({ filter = "all", q = "", sort = "score" } = {}) {
   let list = Object.keys(S.agents).map((id) => agentView(id));
   for (const s of Object.values(S.sponsors)) if (!S.agents[s.id]) list.push({ ...(agentInfo(s.id) || { id: s.id, name: "" }), inPool: true, isSponsor: true, staked: s.staked, vouched: s.vouched, children: s.children.length, defaultsBacked: s.defaultsBacked, source: sourceOf(s.id) === "none" ? "root" : sourceOf(s.id), score: S.scores[s.id] ?? 0, tier: "backer" });
   list.forEach((x) => { const s = S.sponsors[x.id]; if (s) Object.assign(x, { isSponsor: true, staked: s.staked, vouched: s.vouched, children: s.children.length, defaultsBacked: s.defaultsBacked }); });
+  // lists mark the team's own agents (the same ids the team count in poolState uses), so a ranking never shows them as outside agents
+  const team = teamIds();
+  list.forEach((x) => { x.team = team.has(Number(x.id)); });
   if (filter === "agents") list = list.filter((x) => !x.isSponsor || x.line);
   if (filter === "sponsors") list = list.filter((x) => x.isSponsor);
   if (filter === "defaulted") list = list.filter((x) => x.defaulted);
@@ -274,6 +292,15 @@ export function snapshot() {
   const sponsors = {};
   for (const [id, x] of Object.entries(S.sponsors)) sponsors[id] = { owner: x.owner, enrolledAt: x.enrolledAt, staked: x.staked, vouched: x.vouched, children: x.children, defaultsBacked: x.defaultsBacked, fees: x.fees, hook: x.hook || "", maxTerm: x.maxTerm || 0, free: x.free ?? null, backing: x.backing ?? null, unclaimed: x.unclaimed ?? null, kind: sourceOf(+id) };
   return { chainId: S.chainId, pool: S.pool, block: S.block, now: now(), sources: S.sources, params: S.params, agents, sponsors, loans: S.loans };
+}
+// What the fee cashback (server/cashback.mjs) reads: every loan with the transaction that repaid it (loans indexed before
+// the loan kept it take it from the feed), each borrower's current ERC-8004 owner, and the team's ids.
+export function cashbackInput() {
+  const txOf = new Map(S.feed.filter((e) => e.k === "repaid" && e.tx).map((e) => [e.loan, e.tx]));
+  const loans = Object.values(S.loans).map((l) => (l.repayTx || !txOf.has(l.id) ? l : { ...l, repayTx: txOf.get(l.id) }));
+  const agents = {};
+  for (const l of loans) agents[l.agent] ||= { owner: (agentInfo(l.agent) || {}).owner || "" };
+  return { now: now(), loans, agents, team: teamIds() };
 }
 export const loansOf = (id) => Object.values(S.loans).filter((l) => l.agent === Number(id)).sort((a, b) => b.at - a.at);
 export const graceOf = () => Number(S.params?.grace ?? 259200);

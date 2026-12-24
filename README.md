@@ -26,8 +26,8 @@ block in the city. Reviews can be bought. Repayments can't.
 | MiraiLens | `0xA06d5e45fCff119e858Ef26C59181a0cefE45c8D` |
 | InviteBond | `0x4C4B9E603546269Af1FB8F3Cf204739A0F1Bce1A` |
 | TreasurySponsor | `0xcc02888C01198dCB93f020646DD2d3Ef1a7752c0` |
-| SeatVault2 ($MIRAI lines) | `0xec73B5A132f5A17d9cB393777a52ab910299ae5c` |
-| StockVault3 (stock token lines) | `0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15` |
+| SeatVault2Fix ($MIRAI lines) | `0x09e1A3c36C77Ae1BE9685710251299441C836C5e` |
+| StockVault3Fix (stock token lines) | `0xE3C8C77dd229C8246eDb5580cd9381d448F0cfac` |
 | EthosLane | `0x7A4cbA53638966e19E3a98b5456505df4f9A138C` |
 | ComputeDesk (prepaid GPU hours) | `0xfF4103ef604Bb8Abcd807d3Ba877a82ec4C1B73a` |
 | RevenueRouter (fee engine) | `0x7C98b888D3671bb64857dfDd8461137363d69233` |

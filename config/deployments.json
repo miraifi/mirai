@@ -35,12 +35,12 @@
     "timelock": "0x9D4823e2Eaf105a3E361f2E1Ae5EB91DA14379cD",
     "safe": "0x6d1f5E53f75019c94354750D9c91a27aCFa0FfeA",
     "guard": "0x3bB1F8369e30378a9fE860115fecDC5f1DB2dDDA",
-    "seatVault2": "0xec73B5A132f5A17d9cB393777a52ab910299ae5c",
+    "seatVault2": "0x09e1A3c36C77Ae1BE9685710251299441C836C5e",
     "seatMarket": "0x7b13115Fb4591cbFA10F56f871D3746d14375cf4",
     "seatSeller": "0x9F1D6a845fe325D57424ffB124165143eeae3FA5",
-    "stockVault3": "0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15",
+    "stockVault3": "0xE3C8C77dd229C8246eDb5580cd9381d448F0cfac",
     "stockFunder3": "0x16aDDF14CD6548ae2612034E19ea54DeCd00aBfB",
     "vaultsV3Block": 143140900,
-    "seatFundHold": true
+    "seatFundHold": false
   }
 }

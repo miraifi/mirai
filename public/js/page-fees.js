@@ -68,7 +68,7 @@ function draw(d) {
   set("seatIn", eth(s.totalToStaking, 5)); set("seatSwapped", eth(s.ethSwapped, 5)); set("seatUsdg", usdg(s.usdgToSeatVault)); set("seatWait", eth(s.ethWaiting, 5) + (s.seatFundHold ? " · on hold until the new seat vault takes over" : "")); set("seatDirect", dir("seatVault"));
   set("seatFree", both(d.seatVaultUsdg, d.seatVaultFreeUsdg, d.moving?.seat));
   const mv = $("#moving");
-  if (mv) { mv.hidden = !d.moving; if (d.moving) mv.textContent = `Two new vaults took over on 21 Dec 2026. The USDG of the first two (${usdg(d.moving.seat)} for seat lines, ${usdg(d.moving.stock)} for stock lines) is queued in the 48-hour timelock and can leave them from 23 Dec 2026, 06:31 UTC. The team then adds it to the new vaults. Until then "USDG now" below counts both, and the seat funder keeps its ETH.`; }
+  if (mv) { mv.hidden = !d.moving; if (d.moving) mv.textContent = `Two new vaults took over on 21 Dec 2026. The first two still hold ${usdg(d.moving.seat)} (seat lines) and ${usdg(d.moving.stock)} (stock lines). Until the switch to the new vaults is finished, "USDG now" below counts both, and the seat funder keeps its ETH.`; }
   set("teamIn", eth(s.totalToTeam, 5));
   set("stCommit", eth(s.stockCommitted, 5)); set("stIn", eth(s.stockReceived, 5)); set("stOwed", eth(s.stockStillOwed, 5)); set("stUsdg", usdg(s.usdgToStockVault)); set("stDirect", dir("stockVault"));
   set("stockFree", both(d.stockVaultUsdg, d.stockVaultFreeUsdg, d.moving?.stock));

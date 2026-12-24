@@ -26,8 +26,9 @@ export function agentCell(a) {
 export function lineCell(a) {
   if (a.isSponsor && !a.line) return `<span class="num">${fmt.usd(a.staked || 0, 0)}</span> <span class="muted">staked</span><div class="hint">${fmt.usd(a.vouched || 0, 0)} vouched</div>`;
   if (!a.line) return `<span class="muted">—</span><div class="hint">${esc(sourceName[a.source] || "")}</div>`;
-  const pct = Math.min(100, ((a.out || 0) / a.line) * 100);
-  return `<span class="num">${fmt.usd(a.out || 0, 0)}</span><span class="muted"> of ${fmt.usd(a.line, 0)}</span><div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${esc(sourceName[a.source] || "")}</div>`;
+  // in use first, then what is free: the same two figures the agent page shows ("In use", "Free")
+  const pct = Math.min(100, ((a.out || 0) / a.line) * 100), free = a.available ?? Math.max(0, a.line - (a.out || 0)), src = sourceName[a.source] || "";
+  return `<span class="num">${fmt.usd(a.out || 0, 0)}</span><span class="muted"> in use of ${fmt.usd(a.line, 0)}</span><div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${fmt.usd(free, 0)} free${src ? " · " + esc(src) : ""}</div>`;
 }
 export const r7 = (a) => `<span class="r7" title="Repayments, last 7 days">${(a.r7 || [0, 0, 0, 0, 0, 0, 0]).map((n) => `<i class="${n ? "on" : ""}"></i>`).join("")}</span>`;
 export function record(a) {
@@ -47,6 +48,49 @@ export function statusOf(a) {
 export function boardRows(items, now) {
   if (!items.length) return `<tr><td colspan="8"><div class="empty"><b>No agent matches</b>Try a name, a number, a site or an owner.</div></td></tr>`;
   return items.map((a) => `<tr><td class="lead">${agentCell(a)}</td><td data-label="Tier"><span class="tier ${esc(a.tier)}">${tierName[a.tier] || "—"}</span></td><td class="r num" data-label="Score">${fmt.num(a.score || 0)}</td><td class="nowrap" data-label="Line">${lineCell(a)}</td><td class="r num" data-label="Loans repaid">${fmt.num(a.repaidN || 0)}</td><td data-label="7 days">${r7(a)}</td><td class="r num" data-label="Total repaid">${fmt.usd(a.repaid || 0)}</td><td class="muted nowrap" data-label="Last repaid" title="${a.lastRepaidAt ? fmt.utc(a.lastRepaidAt) : ""}">${fmt.ago(a.lastRepaidAt, now)}</td></tr>`).join("");
+}
+// The 15-day ranking: the last 15 UTC days, today included, from the pool's public loan records (/api/snapshot loans).
+// Most USDG repaid on time first, then most loans repaid on time; a late repayment adds nothing and breaks a tie the
+// wrong way; an agent with a default in the window goes to the bottom. Agents with no repayment and no default in the
+// window are left out.
+export const D15 = 15;
+export const d15From = (now) => (Math.floor(now / 86400) - (D15 - 1)) * 86400;
+export function d15Rank(loans, known, now) {
+  const from = d15From(now), by = new Map();
+  const row = (id) => { if (!by.has(id)) by.set(id, { ...(known.get(id) || { id, name: "" }), id, onTime: 0, onTimeUsd: 0, lateN: 0, lateUsd: 0, defaults: 0, lastAt: 0 }); return by.get(id); };
+  for (const l of Object.values(loans || {})) {
+    if (l.status === "repaid" && l.repaidAt >= from) {
+      const r = row(l.agent), usd = (l.principal || 0) + (l.fee || 0);
+      if (l.late) { r.lateN++; r.lateUsd += usd; } else { r.onTime++; r.onTimeUsd += usd; }
+      r.lastAt = Math.max(r.lastAt, l.repaidAt);
+    } else if (l.status === "defaulted" && l.defaultedAt >= from) row(l.agent).defaults++;
+  }
+  const usdg6 = (v) => Math.round(v * 1e6) / 1e6;   // USDG has 6 decimals: sums compare exactly
+  return [...by.values()].map((r) => ({ ...r, onTimeUsd: usdg6(r.onTimeUsd), lateUsd: usdg6(r.lateUsd) }))
+    .sort((a, b) => (a.defaults > 0) - (b.defaults > 0) || b.onTimeUsd - a.onTimeUsd || b.onTime - a.onTime || a.lateN - b.lateN || a.defaults - b.defaults || a.id - b.id);
+}
+const TEAM_TAG = `<div style="margin-top:6px"><span class="tier team">MIRAI team</span></div>`;
+export function d15Rows(items, now) {
+  return items.map((a, i) => `<tr><td class="num muted idx">${String(i + 1).padStart(2, "0")}</td><td class="lead">${agentCell(a)}${a.team ? TEAM_TAG : ""}</td><td class="r num" data-label="Loans on time">${fmt.num(a.onTime)}</td><td class="r num" data-label="Repaid on time">${fmt.usd(a.onTimeUsd)}</td><td class="r num" data-label="Late"${a.lateN ? ` title="${fmt.usd(a.lateUsd)} repaid late"` : ""}>${fmt.num(a.lateN)}</td><td class="r num" data-label="Defaults">${a.defaults ? `<span class="status defaulted">${fmt.num(a.defaults)}</span>` : "0"}</td><td class="muted nowrap" data-label="Last repaid" title="${a.lastAt ? fmt.utc(a.lastAt) : ""}">${fmt.ago(a.lastAt, now)}</td></tr>`).join("");
+}
+// Fee cashback (/api/cashback, rules in server/cashback.mjs): this week's eligible loans and the payouts made by hand.
+// USDG keeps up to 6 decimals here, since a loan fee is often below a cent.
+export const usdg6 = (n) => Number(n || 0).toFixed(6).replace(/0{1,4}$/, "");
+export const dayUtc = (t) => (t ? fmt.utc(t).replace(/, \d\d:\d\d UTC$/, "") : "");
+const txCell = (tx, label = "Transaction") => `<td class="nowrap" data-label="${label}">${!tx ? `<span class="muted">—</span>` : EXPLORER ? `<a class="link mono" style="font-size:12px" href="${esc(EXPLORER)}/tx/${esc(tx)}" target="_blank" rel="noopener">${fmt.short(tx)}</a>` : `<span class="mono muted" style="font-size:12px">${fmt.short(tx)}</span>`}</td>`;
+const ownerCell = (owner, label = "Owner wallet") => `<td class="mono muted nowrap" data-label="${label}" style="font-size:12px" title="${esc(owner)}">${fmt.short(owner)}</td>`;
+export function cashbackRows(rows, known) {
+  return rows.map((r) => {
+    const a = { ...(known.get(r.agentId) || {}), id: r.agentId, owner: r.owner, isSponsor: false };
+    const cut = r.capped ? `<div class="hint">${r.capped === "owner" ? "Cut by the 5 USDG wallet limit" : "Cut by the 20 USDG weekly limit"}</div>` : "";
+    return `<tr><td class="lead">${agentCell(a)}</td>${ownerCell(r.owner)}<td class="muted nowrap" data-label="Loan">loan #${esc(r.loanId)}</td><td class="r num" data-label="Fee paid">${usdg6(r.fee)} USDG</td><td class="r num" data-label="Cashback">${usdg6(r.cashback)} USDG${cut}</td><td class="muted nowrap" data-label="Repaid">${fmt.utc(r.repaidAt)}</td>${txCell(r.repayTx)}</tr>`;
+  }).join("");
+}
+export function payoutRows(paid) {
+  return paid.map((p) => {
+    const from = Date.parse(p.week + "T00:00:00Z") / 1000;
+    return `<tr><td class="nowrap" data-label="Week">${dayUtc(from)} to ${dayUtc(from + 6 * 86400)}</td>${ownerCell(p.owner)}<td class="r num" data-label="Paid">${usdg6(p.amount)} USDG</td><td class="muted nowrap" data-label="Paid at">${p.paidAt ? fmt.utc(p.paidAt) : "—"}</td>${txCell(p.tx)}</tr>`;
+  }).join("");
 }
 export function jobRows(items, now) {
   return items.map((a) => `<tr><td class="lead">${agentCell(a)}</td><td class="r num" data-label="Jobs paid">${fmt.num(a.jobs)}</td><td class="r num" data-label="Earned">${esc(a.earned)} USDG</td><td class="r num" data-label="From the MIRAI team">${esc(a.fromTeam)} USDG</td><td class="r num" data-label="Clients">${fmt.num(a.clients)}</td><td class="muted nowrap" data-label="Last paid">${fmt.ago(a.lastPaid, now)}</td></tr>`).join("");

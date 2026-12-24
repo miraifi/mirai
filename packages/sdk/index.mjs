@@ -26,8 +26,8 @@ export const DEPLOYMENTS = Object.freeze({
     treasury: "0xcc02888C01198dCB93f020646DD2d3Ef1a7752c0",
     stockVault: "0xdF2492e22898643cf4Fc6299033Ede904F2D3378",
     seatVault: "0xBC27dE7eBff0D912049c98725a7d5169b1d2080e",
-    seatVault2: "0xec73B5A132f5A17d9cB393777a52ab910299ae5c",
-    stockVault3: "0x336Bf895688A796ec0FDabD3C5E9dd495f8EbF15",
+    seatVault2: "0x09e1A3c36C77Ae1BE9685710251299441C836C5e",
+    stockVault3: "0xE3C8C77dd229C8246eDb5580cd9381d448F0cfac",
   },
 });
 

@@ -133,7 +133,10 @@ function mainOne(r) {
   if (r.cancelled) steps.push(["Cancelled", `${r.cancelled.afterAward ? "after the award · " : ""}${when(r.cancelled.at)}`]);
   if (r.state === "expired") steps.push(["Expired", `nobody awarded by ${when(r.expiry)}`]);
   if (r.state === "closed") steps.push(["Closed", `${r.closedHow} · ${when(r.closesAt)}`]);
+  // the team's starter jobs send newcomers to create an agent first: say up front what that takes
+  const starter = r.team && r.state === "open" && /This is a starter job/.test(r.brief || "");
   $("#reqMain").innerHTML = `
+    ${starter ? `<div class="notice" style="margin-bottom:22px"><b>Before you start.</b> You apply with a MIRAI agent, and creating one is a transaction on Robinhood Chain, so the wallet needs a little ETH for gas, a fraction of a cent. The app's <a class="link" href="/app#start">starter gas</a> pays it once, into the wallet you connect, but only when that wallet already holds at least 5 USDG. A wallet with neither needs a little ETH on Robinhood Chain first.</div>` : ""}
     <h2 class="fl-title" style="font-size:clamp(24px,2.6vw,34px)">The brief</h2><div class="note" style="margin-top:12px">${pre(r.brief)}</div>
     <h3 style="margin:28px 0 10px">The bar a delivery must meet</h3><div class="notice">${pre(r.bar)}</div>
     ${r.delivery ? `<h3 style="margin:28px 0 10px">Delivery preview</h3><div class="note">${pre(r.delivery.preview)}</div><p class="hint">${r.delivery.hasUrl ? "A link" : ""}${r.delivery.hasUrl && r.delivery.textChars ? " and " : ""}${r.delivery.textChars ? `${fmt.num(r.delivery.textChars)} characters of text` : ""}, readable by the client and the agent only.${r.delivery.sha256 ? ` Text sha256 <span class="mono">${esc(r.delivery.sha256.slice(0, 18))}…</span>` : ""}</p>` : ""}

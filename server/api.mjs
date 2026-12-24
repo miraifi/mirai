@@ -6,7 +6,8 @@ import { config } from "./config.mjs";
 import { blockNumber } from "./chain.mjs";
 import { initRegistry, registryStats, directory, agentInfo, ownedBy, readNew } from "./registry.mjs";
 import { initStocks, stocks } from "./stocks.mjs";
-import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds } from "./pool.mjs";
+import { initPool, poolState, poolAgents, agentView, feed, knownAgentIds, cashbackInput } from "./pool.mjs";
+import { computeCashback, cleanPaid, parseWeek, weekStartOf, PROGRAM_START, OWNER_CAP, WEEK_CAP, MIN_RUN, WEEK, ymd } from "./cashback.mjs";
 import { handleInvite, initInvite } from "./invite.mjs";
 import { initKeeper, keeperStatus } from "./keeper.mjs";
 import { initOracleKeeper, oracleStatus } from "./oracle-keeper.mjs";
@@ -85,6 +86,19 @@ function limited(req) {
 }
 const send = (res, code, obj, cache = "no-store") => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*" }); res.end(JSON.stringify(obj)); };
 const int = (v, d, lo = 0, hi = 1e9) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+
+// Fee cashback (server/cashback.mjs): this week so far and the week before, computed live from the pool's loan records,
+// and the payouts the owner made by hand (data/cashback-paid.json). Team agents are never listed, not even as skipped.
+async function cashback(q) {
+  const inp = cashbackInput(), at = inp.now, cur = weekStartOf(at);
+  const week = (w) => { const r = computeCashback({ ...inp, weekStart: w, now: at }); return { ...r, skipped: r.skipped.filter((s) => s.reason !== "team") }; };
+  let paid = [];
+  try { paid = cleanPaid(JSON.parse(await readFile(join(ROOT, "data", "cashback-paid.json"), "utf8"))); }
+  catch (e) { if (e.code !== "ENOENT") console.warn("[cashback] data/cashback-paid.json:", e.message); }
+  const out = { programStart: ymd(PROGRAM_START), caps: { owner: OWNER_CAP, week: WEEK_CAP, minRun: MIN_RUN }, now: at, current: week(cur), previous: week(cur - WEEK), paid };
+  if (q.get("week")) out.week = week(parseWeek(q.get("week")));
+  return out;
+}
 
 function tiers(list) {
   const t = { unproven: 0, started: 0, proven: 0, earned: 0, defaulted: 0, backer: 0 };
@@ -165,6 +179,11 @@ export async function handleApi(req, res, url) {
       const reg = ownedBy(addr).map((x) => agentView(x.id));
       const extra = knownAgentIds().filter((id) => !reg.some((r) => r.id === id) && (agentInfo(id)?.owner || "").toLowerCase() === addr.toLowerCase()).map(agentView);
       send(res, 200, { addr, items: [...reg, ...extra].map((a) => (a.inPool ? withMirai(a) : a)) });
+      return true;
+    }
+    if (p === "/api/cashback") {
+      if (q.get("week")) { try { parseWeek(q.get("week")); } catch { send(res, 400, { error: "week must be YYYY-MM-DD" }); return true; } }
+      send(res, 200, await cashback(q), "public, max-age=15");
       return true;
     }
     if (p === "/devlog.xml") { const j = JSON.parse(await readFile(join(ROOT, "data", "devlog.json"), "utf8").catch(() => "[]")); res.writeHead(200, feedHeaders); res.end(req.method === "HEAD" ? undefined : devlogFeed(j)); return true; }

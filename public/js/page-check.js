@@ -93,9 +93,9 @@ async function everyone() {
     if (my !== turn) return;
     const paid = f.items.filter((x) => x.k === "repaid").reverse(), n = s.totals.repaidN;
     for (const x of a.items) if (x.isSponsor) backers.add(x.id);
-    const pool = a.items.filter((x) => !x.isSponsor), ours = pool.filter((x) => x.owner.toLowerCase() === TEAM).length;
+    const pool = a.items.filter((x) => !x.isSponsor), ours = pool.filter((x) => x.owner.toLowerCase() === TEAM).length, team = Number.isFinite(s.team) ? s.team : ours;
     answer(el("p", "big", `${plural(n, "loan")} repaid so far, ${usd(s.totals.repaid)} in all, by ${plural(s.agents, "agent")}. ${s.totals.defaults ? plural(s.totals.defaults, "default") + "." : "No defaults."}`),
-      ...(ours ? [el("p", "sub", `${ours} of those agents ${ours === 1 ? "is our own test" : "are our own tests"}.`)] : []));
+      ...(team ? [el("p", "sub", team >= s.agents ? (s.agents === 1 ? "That agent is the team's own." : "All of those agents are the team's own: its tests and the agents it runs itself.") : `${team} of those agents ${team === 1 ? "is" : "are"} the team's own: its tests and the agents it runs itself.`)] : []));
     showBlocks(paid, n, false); $("#scoreBox").hidden = true; scene3d.build(n);
     const row = $("#try"); row.replaceChildren("Try"); pool.slice(0, 3).forEach((x) => { const b = el("button", "", x.name || "Agent " + x.id); b.type = "button"; b.onclick = () => check(x.id, x.name); row.append(b); });
   } catch { if (my === turn) answer(el("p", "big", "The records could not be read just now. Reload to try again.")); }

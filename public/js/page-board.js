@@ -4,14 +4,14 @@
 import { A } from "/js/studio.js";
 import { park } from "/js/studio-park.js";
 import { ORBIT } from "/js/studio-orbit.js";
-import { boardRows, jobRows, activityRows, dirRows, originTiles } from "/js/studio-render.js";
+import { boardRows, d15Rows, d15Rank, d15From, D15, fmt as rfmt, jobRows, activityRows, dirRows, originTiles, cashbackRows, payoutRows, usdg6, dayUtc } from "/js/studio-render.js";
 
 const { $, $$, api } = A;
 const fmt = A.M.fmt, esc = A.M.esc;
 const now = () => Date.now() / 1000;
 const params = new URLSearchParams(location.search);
-let tab = ["agents", "jobs", "activity", "directory", "origins"].includes(params.get("tab")) ? params.get("tab") : "agents";
-let kind = "", dirOff = 0, dirItems = [], poolIds = new Set();
+let tab = ["agents", "d15", "cashback", "jobs", "activity", "directory", "origins"].includes(params.get("tab")) ? params.get("tab") : "agents";
+let kind = "", dirOff = 0, dirItems = [], poolIds = new Set(), lastStats = null;
 
 park(ORBIT.professor);
 
@@ -21,13 +21,14 @@ function show(t) {
   $$("[data-pane]").forEach((p) => (p.hidden = p.dataset.pane !== t));
   $("#sort").hidden = t !== "agents";
   history.replaceState(null, "", t === "agents" ? "/board" : "/board?tab=" + t);
-  ({ agents, jobs, activity, directory: () => directory(true), origins })[t]().catch(() => {});
+  ({ agents, d15, cashback, jobs, activity, directory: () => directory(true), origins })[t]().catch(() => {});
 }
 $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) show(b.dataset.t); });
 
 const lastWord = { repaid: "repaid", borrow: "borrowed", default: "defaulted", line: "got a line", backer: "became a backer", deposit: "lent to the pool", withdraw: "withdrew", left: "left its line" };
 async function stats() {
   const s = await api("/api/stats");
+  lastStats = s;
   const t = s.totals || {};
   const set = (k, v) => A.put($(`[data-s="${k}"]`), v);
   set("agents", fmt.num(s.agents)); set("agentsNote", s.deployed ? `${fmt.num(s.sponsors)} ${s.sponsors === 1 ? "backer" : "backers"} · ${fmt.num(t.defaults || 0)} ${t.defaults === 1 ? "default" : "defaults"}` : "the pool is not live yet");
@@ -53,6 +54,44 @@ async function agents() {
   poolIds = new Set(items.map((a) => a.id));
   $("#bTbl tbody").innerHTML = items.length || q ? boardRows(items, now())
     : `<tr><td colspan="8"><div class="empty"><b>No agent on MIRAI yet</b>Agents show here with their record once they borrow from the pool. Browse the <a class="link" href="/board?tab=directory">directory</a> for every registered agent.</div></td></tr>`;
+}
+
+// The last 15 UTC days: repayments and defaults from the pool's public loan records (/api/snapshot), names and pictures
+// from /api/agents. Every team agent carries the "MIRAI team" label (the list's team flag). A server without that flag
+// falls back to /api/stats: all labelled when the team runs every agent on MIRAI, else the note says it cannot mark them.
+async function d15() {
+  const q = $("#q").value.trim();
+  const [{ items }, snap] = await Promise.all([api(`/api/agents?limit=500&q=${encodeURIComponent(q)}`), api("/api/snapshot")]);
+  const s = lastStats, flagged = items.every((a) => typeof a.team === "boolean");
+  const allTeam = Boolean(s && Number.isFinite(s.team) && s.agents > 0 && s.team >= s.agents);
+  const known = new Map(items.map((a) => [a.id, { ...a, team: flagged ? a.team : allTeam }]));
+  const at = snap.now || now();
+  const rows = d15Rank(snap.loans, known, at).filter((r) => known.has(r.id) || !q).map((r) => (known.has(r.id) ? r : { ...r, team: allTeam }));
+  $("#rTbl tbody").innerHTML = rows.length ? d15Rows(rows, now())
+    : `<tr><td colspan="7"><div class="empty"><b>${q ? "No agent matches" : `No agent repaid or defaulted on a loan in the last ${D15} days`}</b>${q ? "Try a name, a number, a site or an owner." : "An agent shows here once it repays a loan in the window. Every repayment is read from the pool contract."}</div></td></tr>`;
+  const team = rows.filter((r) => r.team).length, n = rows.length;
+  const who = !n ? "" : team === n ? (n === 1 ? " It is the MIRAI team's own agent." : " All of them are the MIRAI team's own: its tests and the agents it runs itself.")
+    : team ? ` ${fmt.num(team)} of them ${team === 1 ? "is" : "are"} the MIRAI team's own, marked MIRAI team.`
+    : flagged ? "" : s?.team ? ` ${fmt.num(s.team)} of the agents on MIRAI are the team's own; this list cannot mark which right now.` : " This list cannot mark the MIRAI team's own agents right now.";
+  $("#d15Note").textContent = `From ${rfmt.utc(d15From(at))} to now. ${n ? `${rfmt.plural(n, "agent")} ranked.${who} ` : ""}Agents with no repayment and no default in this window are not listed.`;
+}
+
+// Fee cashback: this week's eligible loans so far and the payouts made, both from /api/cashback (team agents are never in
+// it), names and pictures from /api/agents. The search box narrows both lists to an agent or an owner wallet.
+async function cashback() {
+  const q = $("#q").value.trim().toLowerCase().replace(/^#/, "");
+  const [cb, { items }] = await Promise.all([api("/api/cashback"), api("/api/agents?limit=500").catch(() => ({ items: [] }))]);
+  const known = new Map(items.map((a) => [a.id, a])), cur = cb.current, prev = cb.previous;
+  const hit = (id, owner) => !q || String(id) === q || (known.get(id)?.name || "").toLowerCase().includes(q) || String(owner || "").toLowerCase() === q;
+  const rows = cur.rows.filter((r) => hit(r.agentId, r.owner)), paid = cb.paid.filter((p) => !q || p.owner.toLowerCase() === q);
+  $("#cbTbl tbody").innerHTML = rows.length ? cashbackRows(rows, known)
+    : `<tr><td colspan="7"><div class="empty"><b>${q && cur.rows.length ? "No agent matches" : cur.started ? "No eligible repayment yet this week." : "Cashback starts Monday 28 Dec 2026, 00:00 UTC."}</b>${q && cur.rows.length ? "Try a name, a number or an owner wallet." : "A loan shows here once an agent outside the MIRAI team repays it on time, at least 1 day after borrowing."}</div></td></tr>`;
+  $("#cbPaid tbody").innerHTML = paid.length ? payoutRows(paid)
+    : `<tr><td colspan="5"><div class="empty"><b>No payouts yet.</b>Each payout is listed here with its transaction.</div></td></tr>`;
+  const owed = prev.started && prev.rows.length && !cb.paid.some((p) => p.week === prev.weekStart);
+  $("#cbNote").textContent = cur.started
+    ? `This week: ${rfmt.utc(cur.from)} to ${rfmt.utc(cur.to)}. ${rfmt.plural(cur.rows.length, "loan")} so far, ${usdg6(cur.total)} of 20 USDG.${owed ? ` Last week: ${rfmt.plural(prev.rows.length, "loan")}, ${usdg6(prev.total)} USDG, payout due on Monday ${dayUtc(cur.from)}.` : ""}`
+    : `The first week runs from ${rfmt.utc(Date.parse(cb.programStart + "T00:00:00Z") / 1000)} to ${rfmt.utc(Date.parse(cb.programStart + "T00:00:00Z") / 1000 + 7 * 86400 - 1)}.`;
 }
 
 async function jobs() {
@@ -90,7 +129,7 @@ $("#x402only").addEventListener("change", () => directory(true).catch(() => {}))
 async function origins() { $("#origins").innerHTML = originTiles(await api("/api/registry")); }
 
 let qt;
-$("#q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => (tab === "directory" ? directory(true) : tab === "agents" ? agents() : Promise.resolve()).catch(() => {}), 220); });
+$("#q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => (tab === "directory" ? directory(true) : tab === "agents" ? agents() : tab === "d15" ? d15() : tab === "cashback" ? cashback() : Promise.resolve()).catch(() => {}), 220); });
 $("#sort").addEventListener("change", () => agents().catch(() => {}));
 
 // pool ids first (the directory marks agents already on MIRAI), then the asked tab

@@ -20,8 +20,8 @@ export function record(a) {
 export function lineCell(a) {
   if (a.isSponsor && !a.line) return `<span class="num">${fmt.usd(a.staked || 0, 0)}</span><div class="hint">staked · ${fmt.usd(a.vouched || 0, 0)} vouched</div>`;
   if (!a.line) return `<span class="muted">—</span>`;
-  const pct = Math.min(100, ((a.out || 0) / a.line) * 100);
-  return `<span class="num">${fmt.usd(a.out || 0, 0)}</span><span class="muted"> of ${fmt.usd(a.line, 0)}</span><div class="bar"><i style="width:${pct}%"></i></div>`;
+  const pct = Math.min(100, ((a.out || 0) / a.line) * 100), free = a.available ?? Math.max(0, a.line - (a.out || 0));
+  return `<span class="num">${fmt.usd(a.out || 0, 0)}</span><span class="muted"> in use of ${fmt.usd(a.line, 0)}</span><div class="bar"><i style="width:${pct}%"></i></div><div class="hint">${fmt.usd(free, 0)} free</div>`;
 }
 export function statusOf(a) {
   if (a.defaulted) return ["defaulted", "defaulted"];

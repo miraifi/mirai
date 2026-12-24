@@ -7,7 +7,7 @@ const DEFAULTS = [
   ["minLoan", "$5", "smallest loan"], ["maxLoan", "$500", "largest loan"], ["minTerm / maxTerm", "1 d / 30 d", "loan duration bounds"],
   ["grace", "3 d", "after the due date, before anyone may mark a default"], ["feeBps", "1% / 30 d", "base fee, pro rata to the term"],
   ["sponsorFeeBps / protocolFeeBps", "25% / 25%", "of each base fee to the backer and to the reserve; the rest to lenders"],
-  ["earlyExit", "0.5% within 7 d", "kept by the lenders who stay"], ["maxUtilization", "100%", "most of the pool that can be out on loan"],
+  ["earlyExit", "0", "withdrawals cost no fee"], ["maxUtilization", "100%", "most of the pool that can be out on loan"],
   ["keeperBounty", "$0.00", "paid from the reserve to whoever marks a default"], ["minScoreTerm", "7 d", "shorter loans repay fine but don't count as week-long"],
 ];
 const usd = (v) => "$" + (Number(v) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -19,7 +19,7 @@ function liveRows(p) {
     ["minLoan", usd(g("minLoan")), "smallest loan"], ["maxLoan", usd(g("maxLoan")), "largest loan"],
     ["minTerm / maxTerm", `${days(g("minTerm"))} / ${days(g("maxTerm"))}`, "loan duration bounds"], ["grace", days(g("grace")), "after the due date, before anyone may mark a default"],
     ["feeBps", pct(g("feeBps")) + " / 30 d", "base fee, pro rata to the term"], ["sponsorFeeBps / protocolFeeBps", `${pct(g("sponsorFeeBps"))} / ${pct(g("protocolFeeBps"))}`, "of each base fee to the backer and the reserve"],
-    ["earlyExit", `${pct(g("earlyExitBps"))} within ${days(g("earlyExitWindow"))}`, "kept by the lenders who stay"], ["minStake", usd(g("minStake")), "to enrol as a backer"],
+    Number(g("earlyExitBps") || 0) > 0 ? ["earlyExit", `${pct(g("earlyExitBps"))} within ${days(g("earlyExitWindow"))}`, "kept by the lenders who stay"] : ["earlyExit", "0", "withdrawals cost no fee"], ["minStake", usd(g("minStake")), "to enrol as a backer"],
     ["maxUtilization", pct(g("maxUtilizationBps")), "most of the pool that can be out on loan"], ["keeperBounty", usd(g("keeperBounty")), "paid from the reserve to whoever marks a default"],
     ["minScoreTerm", days(g("minScoreTerm")), "shorter loans don't count as week-long"],
   ].filter((r) => !r[1].includes("NaN"));
@@ -39,7 +39,7 @@ async function load() {
   if (c.seatVault2 || c.stockVault3) {
     const old = { seatVault: "SeatVault (first version, retired)", seatOracle: "MiraiPushOracle (price of the first seat vault, retired)", stockVault: "StockVault v2 (retired)", stockFunder: "Stock funder of StockVault v2 (retired)" };
     names.forEach((n) => { if (old[n[0]]) n[1] = old[n[0]]; });
-    names.splice(4, 0, ["seatVault2", "SeatVault2 ($MIRAI lines, price checked at every loan)"], ["seatMarket", "SeatMarket ($MIRAI price for SeatVault2)"], ["seatSeller", "SeatSeller (sells stake to repay a loan)"], ["stockVault3", "StockVault3 (stock lines, price checked at every loan)"], ["stockFunder3", "Stock funder (team share to StockVault3)"]);
+    names.splice(4, 0, ["seatVault2", "SeatVault2Fix ($MIRAI lines, price checked at every loan)"], ["seatMarket", "SeatMarket ($MIRAI price for the seat vault)"], ["seatSeller", "SeatSeller (sells stake to repay a loan)"], ["stockVault3", "StockVault3Fix (stock lines, price checked at every loan)"], ["stockFunder3", "Stock funder (team share to the stock lines)"]);
   }
   if (c.ethosLane) names.splice(names.findIndex((n) => n[0] === "stockFunder3") + 1 || 4, 0, ["ethosLane", "EthosLane (a first line with nothing to lock)"]);
   if (c.revenueRouter && c.buyAndBack) names.splice(names.findIndex((n) => n[0] === "poolPrice") + 1, 0, ["revenueRouter", "RevenueRouter (splits the pool's own revenue)"], ["buyAndBack", "BuyAndBack (buys $MIRAI with its part and burns it)"]);

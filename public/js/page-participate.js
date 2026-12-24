@@ -54,7 +54,7 @@ async function me() {
     const c = await ch();
     const [b, p] = await Promise.all([c.balances(wallet.address), c.position(wallet.address)]);
     $("#lendKv").innerHTML = kv([["Wallet", fmt.short(wallet.address)], ["USDG in wallet", fmt.usd(c.fromUsd6(b.usdg))], ["Your pool shares", Number(c.ethers.formatUnits(p.shares, 6)).toLocaleString("en-US", { maximumFractionDigits: 4 })], ["Worth", fmt.usd(c.fromUsd6(p.worth))]]);
-    $("#lendHint").textContent = "Withdrawals within 7 days of your last deposit cost 0.5%.";
+    $("#lendHint").textContent = "Withdrawals cost no fee. Up to the pool's idle USDG pays out at once.";
   } catch {}
 }
 document.addEventListener("mirai:wallet", me);
