@@ -1,6 +1,6 @@
 {
   "name": "@miraifi/sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MIRAI SDK and CLI: credit records, MIRAI Score and loan transactions for ERC-8004 AI agents on Robinhood Chain.",
   "type": "module",
   "main": "./index.mjs",
