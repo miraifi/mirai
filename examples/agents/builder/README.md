@@ -35,6 +35,7 @@ Run it from a clone of this repository: `npm install` takes the SDK from `packag
 contract addresses in this repo.
 
 ```bash
+cd examples/agents/builder        # from the repository root; npm install at the root does not set up builder
 npm install
 node cli.mjs init                 # makes .builder/wallet.json (owner-only) and prints the wallet's address
 export BUILDER_AGENT=<agent id>

@@ -11,6 +11,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createMira } from "/js/mira.js";
 
 const MAXB = 30, H = 0.5;
+const BASE = 2 * H; // every agent's tower stands on a ground floor from its first line; repaid loans stack on top
 const BRASS = new THREE.Color(0xd8c08a);
 
 export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, inset = () => 0 } = {}) {
@@ -56,11 +57,17 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
     const key = (x, z) => x + "," + z;
     for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) occ.add(key(x, z)); // castle
     occ.add(key(2, 4)); occ.add(key(3, 4)); // MIRA's spot
+    const taken = new Set(); // tower cells: each tower keeps one free cell around it, so every tower reads on its own
+    const free = (x, z) => {
+      if (occ.has(key(x, z))) return false;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (taken.has(key(x + dx, z + dz))) return false;
+      return true;
+    };
     const place = (ax, az) => {
       for (let rad = 0; rad < 60; rad++) {
         const cand = [];
-        for (let x = ax - rad; x <= ax + rad; x++) for (let z = az - rad; z <= az + rad; z++) if (Math.max(Math.abs(x - ax), Math.abs(z - az)) === rad && !occ.has(key(x, z))) cand.push([x, z]);
-        if (cand.length) { cand.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); const [x, z] = cand[0]; occ.add(key(x, z)); return { x, z }; }
+        for (let x = ax - rad; x <= ax + rad; x++) for (let z = az - rad; z <= az + rad; z++) if (Math.max(Math.abs(x - ax), Math.abs(z - az)) === rad && free(x, z)) cand.push([x, z]);
+        if (cand.length) { cand.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); const [x, z] = cand[0]; occ.add(key(x, z)); taken.add(key(x, z)); return { x, z }; }
       }
       return { x: 0, z: 0 };
     };
@@ -109,7 +116,7 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
     group.add(und);
 
     // towers
-    const owner = [], blocks = [], slabs = [], lamps = [], rubble = [];
+    const owner = [], blocks = [], slabs = [], lamps = [], rubble = [], bases = [];
     agents.forEach((a, ai) => {
       if (a.id === treasuryId) return;
       const p = pos.get(a.id); if (!p) return;
@@ -119,9 +126,15 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
       if (a.defaulted) { for (let k = 0; k < 5; k++) rubble.push({ x: p.x + ((k * 37) % 7 - 3) * 0.1, z: p.z + ((k * 53) % 7 - 3) * 0.1, k, ai }); return; }
       const n = hall ? Math.min(12, 2 + Math.round(Math.log2(1 + (a.staked || 0)) / 1.6)) : Math.min(MAXB, a.repaidN || 0);
       const col = hall ? tierColor.backer : tierColor[a.tier] || tierColor.started;
-      for (let i = 0; i < n; i++) blocks.push({ x: p.x, y: 0.58 + H / 2 + i * H, z: p.z, w: w * (1 - i * 0.003), col, ai });
-      if (a.out > 0) lamps.push({ x: p.x, y: 0.58 + n * H + 0.2, z: p.z, ai });
+      const y0 = hall ? 0.58 : 0.58 + BASE; // an agent's ground floor first, so a tower shows before its first repayment
+      if (!hall) bases.push({ x: p.x, z: p.z, w, ai });
+      for (let i = 0; i < n; i++) blocks.push({ x: p.x, y: y0 + H / 2 + i * H, z: p.z, w: w * (1 - i * 0.003), col, ai });
+      if (a.out > 0) lamps.push({ x: p.x, y: y0 + n * H + 0.2, z: p.z, ai });
     });
+    const baseM = new THREE.InstancedMesh(box(1, BASE * 0.98, 1, 0.05, 1), mat(0xffffff, { roughness: 0.8 }), Math.max(1, bases.length));
+    const baseCol = P.stone.clone().lerp(P.mira, 0.42);
+    bases.forEach((b, i) => { o.position.set(b.x, 0.58 + BASE / 2, b.z); o.scale.set(b.w, 1, b.w); o.updateMatrix(); baseM.setMatrixAt(i, o.matrix); baseM.setColorAt(i, baseCol.clone().offsetHSL(0, 0, ((i * 5) % 5 - 2) * 0.01)); });
+    baseM.count = bases.length; baseM.castShadow = true; baseM.receiveShadow = true; group.add(baseM);
     const slabM = new THREE.InstancedMesh(box(0.96, 0.08, 0.96, 0.02, 1), mat(0xffffff), Math.max(1, slabs.length));
     slabs.forEach((s, i) => { o.position.set(s.x, 0.54, s.z); o.updateMatrix(); slabM.setMatrixAt(i, o.matrix); slabM.setColorAt(i, s.hall ? P.accent.clone().lerp(P.stone2, 0.6) : P.stone2.clone().lerp(P.mira, 0.22)); });
     slabM.count = slabs.length; slabM.receiveShadow = true; group.add(slabM);
@@ -129,12 +142,17 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
     blocks.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.scale.set(b.w, 1, b.w); o.updateMatrix(); blockM.setMatrixAt(i, o.matrix); blockM.setColorAt(i, b.col.clone().offsetHSL(0, 0, ((i * 7) % 5 - 2) * 0.01)); owner[i] = b.ai; });
     blockM.count = blocks.length; blockM.castShadow = true; blockM.receiveShadow = true; group.add(blockM);
     o.scale.set(1, 1, 1);
-    const winM = new THREE.InstancedMesh(box(0.14, 0.16, 0.02, 0, 1), new THREE.MeshStandardMaterial({ color: BRASS, emissive: BRASS, emissiveIntensity: 1.1 }), Math.max(1, blocks.length * 2));
+    const winM = new THREE.InstancedMesh(box(0.14, 0.16, 0.02, 0, 1), new THREE.MeshStandardMaterial({ color: BRASS, emissive: BRASS, emissiveIntensity: 1.1 }), Math.max(1, blocks.length * 2 + bases.length * 2));
     let wi = 0;
     blocks.forEach((b, i) => {
       if (!(i % 2)) return;
       o.position.set(b.x, b.y, b.z + b.w / 2 + 0.006); o.rotation.set(0, 0, 0); o.updateMatrix(); winM.setMatrixAt(wi++, o.matrix);
       o.position.set(b.x + b.w / 2 + 0.006, b.y, b.z); o.rotation.set(0, Math.PI / 2, 0); o.updateMatrix(); winM.setMatrixAt(wi++, o.matrix);
+    });
+    bases.forEach((b) => { // a lit door on the ground floor, front and side
+      const y = 0.58 + BASE * 0.42;
+      o.position.set(b.x, y, b.z + b.w / 2 + 0.006); o.rotation.set(0, 0, 0); o.updateMatrix(); winM.setMatrixAt(wi++, o.matrix);
+      o.position.set(b.x + b.w / 2 + 0.006, y, b.z); o.rotation.set(0, Math.PI / 2, 0); o.updateMatrix(); winM.setMatrixAt(wi++, o.matrix);
     });
     o.rotation.set(0, 0, 0);
     winM.count = wi; group.add(winM);
@@ -159,7 +177,7 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
     mira.group.position.set(2.5, 0.5, 4);
     mira.group.rotation.y = -0.35; // faces the camera's side of the city
     const first = !built, prevR = built?.maxR;
-    built = { group, agents, owner, slabs, blockM, slabM, pos, maxR };
+    built = { group, agents, owner, slabs, bases, blockM, slabM, baseM, pos, maxR };
     if (first || prevR !== maxR) frame(maxR, first); // a live refresh keeps the visitor's view unless the city grew
     Object.assign(L.key.shadow.camera, { left: -maxR - 4, right: maxR + 4, top: maxR + 4, bottom: -maxR - 4, far: 140 });
     L.key.position.set(maxR, maxR * 2 + 10, maxR * 0.8); L.key.shadow.camera.updateProjectionMatrix();
@@ -192,9 +210,10 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
     const rc = canvas.getBoundingClientRect();
     m2.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
     ray.setFromCamera(m2, cam);
-    const hits = ray.intersectObjects([built.blockM, built.slabM], false);
+    const hits = ray.intersectObjects([built.blockM, built.baseM, built.slabM], false);
     for (const h of hits) {
       if (h.object === built.blockM && h.instanceId != null) return built.owner[h.instanceId];
+      if (h.object === built.baseM && h.instanceId != null) return built.bases[h.instanceId]?.ai ?? -1;
       if (h.object === built.slabM && h.instanceId != null) return built.slabs[h.instanceId]?.ai ?? -1;
     }
     return -1;
@@ -203,8 +222,8 @@ export function mountWorld(canvas, { view = "city", onHover, onPick, onReady, in
     hoverIdx = ai;
     if (ai < 0) { hl.visible = false; onHover?.(null); canvas.style.cursor = ""; return; }
     const a = built.agents[ai], p = built.pos.get(a.id);
-    const n = a.defaulted ? 1 : a.isSponsor ? 6 : Math.max(1, Math.min(MAXB, a.repaidN || 0));
-    hl.scale.set(1, n * H + 0.3, 1); hl.position.set(p.x, 0.5 + (n * H + 0.3) / 2, p.z); hl.visible = true;
+    const ht = a.defaulted ? H : a.isSponsor ? 6 * H : BASE + Math.min(MAXB, a.repaidN || 0) * H;
+    hl.scale.set(1, ht + 0.3, 1); hl.position.set(p.x, 0.5 + (ht + 0.3) / 2, p.z); hl.visible = true;
     canvas.style.cursor = "pointer";
     onHover?.(a, e);
   }

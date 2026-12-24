@@ -9,7 +9,7 @@ const VIEW = ["function payout() view returns (address)", "function team() view 
 const ENGINE = ["function distribute() returns (uint256,uint256,uint256)", "function unsplit() view returns (uint256)"];
 const BUYER = ["function buy(uint256 amountIn, uint256 minOut) returns (uint256)", "function maxBuyNow() view returns (uint256)"];
 const SEND = ["function transfer(address to, uint256 amount) returns (bool)"];
-const DAILY = ["function owed() view returns (uint256)", "function gpuWallet() view returns (address)", "function lastRunAt() view returns (uint256)", "function share(uint256 minTokens) payable returns (uint256)"];
+const DAILY = ["function owed() view returns (uint256)", "function gpuWallet() view returns (address)", "function lastRunAt() view returns (uint256)", "function share(uint256 minTokens) payable returns (uint256)", "function stockFunder() view returns (address)"];
 const FUNDER = ["function totalEthIn() view returns (uint256)"];
 const DOLLAR = 1_000_000n;
 const FREE = ["function free(uint256 sponsorId) view returns (uint256)"];
@@ -26,6 +26,7 @@ const ask = new URLSearchParams(location.search), want = Object.fromEntries(VAUL
 const six = (s) => { try { return String(s).trim() === "" ? 0n : g.toUnits(s); } catch { return null; } };
 const eth = (v, d = 4) => `${Number(E.formatEther(v)).toFixed(d)} ETH`;
 const see = (a, abi = VIEW) => new E.Contract(a, abi, g.reader());
+const FEEDER = ["function withdraw()", "function team() view returns (address)"];
 
 async function look() {
   const p = g.reader(), usdg = await g.usdgToken();
@@ -47,7 +48,9 @@ async function dayNow(p) {
   const s = fees?.stats, now = got.reduce((a, b) => a + BigInt(b), 0n);
   const older = s?.stockStillOwed == null ? 0n : BigInt(s.stockStillOwed) - (now - BigInt(s.stockReceived)) - BigInt(owed) / 3n;
   const fd = S.v2?.dailyFeeder, held = fd ? BigInt(await p.getBalance(fd).catch(() => 0n)) : 0n;
-  return { owed: BigInt(owed), gpu, last: Number(last), older: older > CRUMB && S.contracts.stockFunder3 ? older : 0n, feeder: fd || "", held };
+  const team = fd && held > 0n ? String(await see(fd, FEEDER).team().catch(() => "")) : "";
+  const stock = String(await c.stockFunder().catch(() => S.contracts.stockFunder3 || ""));
+  return { owed: BigInt(owed), gpu, last: Number(last), older: older > CRUMB && S.contracts.stockFunder3 ? older : 0n, feeder: fd || "", held, team, stock, px: Number(fees?.ethUsd || 0) };
 }
 
 // how much ETH buys `need` USDG now, with 1% to spare, and the quote for exactly that
@@ -109,6 +112,11 @@ const feederStep = (amt) => ({
   title: `Put ${eth(amt)} in the daily sender`, body: "MiraiDailyFeeder. From 25 December it sends what is owed by itself, once a day between 17:00 and 18:00 UTC. The ETH can only go to the daily split, or back to this wallet.",
   run: async (c) => { const s = await g.connect(), t = { to: S.v2.dailyFeeder, value: amt }; await s.call(t); c.say("Confirm it in your wallet."); const rc = await (await s.sendTransaction(t)).wait(); if (!rc || rc.status !== 1) throw new Error("The transaction failed on chain."); c.say("Done."); },
 });
+// the way back: the feeder's withdraw() is for the team wallet only and sends everything it holds to that wallet
+const feederBackStep = (held) => ({
+  title: `Take ${eth(held)} back from the daily sender`, body: "Everything the daily sender holds comes back to the team wallet in one transaction. Until ETH is put in again, it sends nothing by itself.",
+  run: async (c) => { await see(S.v2.dailyFeeder, FEEDER).withdraw.staticCall({ from: wallet.address }); document.title = "Confirm in your wallet"; return c.tx(new E.Contract(S.v2.dailyFeeder, FEEDER, await g.connect()), "withdraw", []); },
+});
 const buyStep = {
   title: `Buy ${SYM} and burn it`, body: "At most what one buy may spend now. The contract refuses a price more than 2% above the pool's 30-minute average, on top of the pool's own 3% fee.",
   skip: async () => ((await see(S.v2.buyAndBack, BUYER).maxBuyNow()) < DOLLAR ? "Nothing to buy with yet: a buy needs 1 USDG in the buyer and an hour since the last one." : false),
@@ -148,11 +156,17 @@ async function paint() {
     return;
   }
   const dy = d.daily, most = d.eth > GAS ? d.eth - GAS : 0n, due = dy ? [dy.owed, MOST, most].reduce((a, b) => (b < a ? b : a)) : 0n;
+  // the same ETH in dollars, and where each third of the daily send goes (owner, 24 Dec 2026: every amount with its dollars and its place)
+  const usd = (wei) => (dy?.px ? ` (about $${(Number(E.formatEther(wei)) * dy.px).toFixed(2)})` : "");
+  const at = (a, t) => (S.explorer && a ? `<a class="link mono" href="${esc(S.explorer)}/address/${esc(a)}" target="_blank" rel="noopener">${esc(t || g.shortA(a))}</a>` : esc(t || g.shortA(a)));
+  const third = due / 3n;
+  const parts = !dy || due <= CRUMB ? "" : `<dl class="kv" id="dayParts" style="margin-top:10px"><dt>1. Burn</dt><dd>${eth(third)}${usd(third)} buys ${esc(SYM)} and burns it: ${at("0x000000000000000000000000000000000000dEaD", "burn address")}</dd><dt>2. Stocks</dt><dd>${eth(third)}${usd(third)} to the stock funder ${at(dy.stock)}, which turns it into USDG for the stock vault</dd><dt>3. GPU</dt><dd>${eth(third)}${usd(third)} to the GPU wallet ${at(dy.gpu)}</dd></dl><p class="note" style="margin-top:8px">The three go together in one transaction: the contract takes them only as a set, so no part can be skipped.</p>`;
   const dayBox = !dy ? "" : `<div id="day" style="margin-top:18px"><h3>Today's part of the creator fee</h3>
-    <p class="note">Still to send: ${eth(dy.owed)}. One transaction: a third to the stock vault, a third buys ${esc(SYM)} and burns it, a third to the GPU wallet ${g.shortA(dy.gpu)}.${dy.last ? ` Last sent ${g.when(dy.last)}.` : ""}${due < dy.owed && due > CRUMB ? (due === MOST ? " It goes in more than one part, so the buy does not push the price too far." : " This wallet holds less ETH than that, so only a part can go now.") : ""}</p>
-    <div class="input-row">${due > CRUMB ? `<button class="btn primary" type="button" id="dayGo">Send ${eth(due)}</button>` : `<span class="note">Nothing worth sending yet.</span>`}${dy.older && dy.older < most ? `<button class="btn" type="button" id="oldGo">Send the older stock share, ${eth(dy.older)}</button>` : ""}</div></div>
-    ${dy.feeder ? `<div id="feed" style="margin-top:18px"><h3>The daily sender</h3><p class="note">MiraiDailyFeeder ${g.shortA(dy.feeder)} holds ${eth(dy.held)}${dy.owed > CRUMB ? `, about ${(Number(dy.held) / Number(dy.owed)).toFixed(1)} days at today's amount` : ""}. From 25 December it sends what is owed by itself, once a day between 17:00 and 18:00 UTC. The ETH can only go to the daily split, or back to this wallet.</p>
-    <div class="input-row"><input class="input" id="feedAmt" inputmode="decimal" value="0.3" style="max-width:140px" aria-label="ETH to put in"><button class="btn" type="button" id="feedGo">Put ETH in the daily sender</button></div></div>` : ""}
+    <p class="note">Still to send: ${eth(dy.owed)}${usd(dy.owed)}. One transaction: a third to the stock vault, a third buys ${esc(SYM)} and burns it, a third to the GPU wallet ${g.shortA(dy.gpu)}.${dy.last ? ` Last sent ${g.when(dy.last)}.` : ""}${due < dy.owed && due > CRUMB ? (due === MOST ? " It goes in more than one part, so the buy does not push the price too far." : " This wallet holds less ETH than that, so only a part can go now.") : ""}</p>
+    ${parts}<div class="input-row">${due > CRUMB ? `<button class="btn primary" type="button" id="dayGo">Send all three: ${eth(due)}${usd(due)}</button>` : `<span class="note">Nothing worth sending yet.</span>`}${dy.older && dy.older < most ? `<button class="btn" type="button" id="oldGo">Send the older stock share, ${eth(dy.older)}</button>` : ""}</div></div>
+    ${dy.feeder ? `<div id="feed" style="margin-top:18px"><h3>The daily sender</h3><p class="note">MiraiDailyFeeder ${g.shortA(dy.feeder)} holds ${eth(dy.held)}${usd(dy.held)}${dy.owed > CRUMB ? `, about ${(Number(dy.held) / Number(dy.owed)).toFixed(1)} days at today's amount` : ""}. From 25 December it sends what is owed by itself, once a day between 17:00 and 18:00 UTC. The ETH can only go to the daily split, or back to this wallet.</p>
+    <div class="input-row"><input class="input" id="feedAmt" inputmode="decimal" value="0.3" style="max-width:140px" aria-label="ETH to put in"><button class="btn" type="button" id="feedGo">Put ETH in the daily sender</button></div>
+    ${dy.held > 0n && dy.team && dy.team.toLowerCase() === String(wallet.address).toLowerCase() ? `<div class="input-row" style="margin-top:10px"><button class="btn" type="button" id="feedBack">Take all ${eth(dy.held)} back to the team wallet</button></div>` : ""}</div>` : ""}
     <h3 style="margin-top:26px">Add USDG to the vaults</h3>`;
   box.innerHTML = `<dl class="kv"><dt>Wallet</dt><dd class="mono">${g.shortA(wallet.address)}</dd><dt>It holds</dt><dd>${g.usdg(d.usdg)} and ${eth(d.eth)}</dd></dl>${dayBox}
     <div class="go-form" style="margin-top:14px">${d.vaults.map((v) => `<div class="field wide"><label for="f_${v.k}">${esc(v.name)}: ${esc(v.what)}. ${v.engine ? `Waiting there ${g.usdg(v.free)}` : `Free now ${g.usdg(v.free)}`}</label><input class="input mono" id="f_${v.k}" inputmode="decimal" value="${esc(want[v.k])}"></div>`).join("")}</div>
@@ -175,6 +189,7 @@ async function paint() {
     if (amt <= 0n || amt > most) { toast(amt > most ? "This wallet holds less ETH than that." : "Give an amount like 0.3."); return; }
     alone("The daily sender", "One transaction from this wallet.", feederStep(amt));
   };
+  if ($("#feedBack")) $("#feedBack").onclick = () => alone("The daily sender", "One transaction from this wallet. Everything it holds comes back to the team wallet.", feederBackStep(dy.held));
   if ($("#buy")) $("#buy").onclick = async () => { busy = true; await g.steps({ title: `Buy ${SYM} and burn it`, intro: "The USDG is already in the buyer.", list: [buyStep] }); busy = false; paint(); };
   $("#run").onclick = async () => {
     const { list, total, miss } = plan(); if (!total) return;

@@ -16,6 +16,8 @@ export async function loadSdk() {
 const DAY = 86400;
 const HOUR = 3600;
 const usd = (n) => Number(n || 0).toFixed(2);
+// fees are cents or less: four places, so the text says the same number as `need` (0.0133, not 0.01)
+const feeUsd = (n) => { const x = Number(n || 0); return x >= 1 || x === 0 ? x.toFixed(2) : x.toFixed(4).replace(/0+$/, ""); };
 const date = (t) => (t ? new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "-");
 const MATURED = 7 * DAY;
 
@@ -42,9 +44,10 @@ export function decide({ now, record, line, balance, fee, amount = 5, termDays =
   if (!(line.available >= amount)) return { action: "wait", why: `${usd(line.available)} USDG can be borrowed now, it needs ${usd(amount)}` };
   if (repayBeforeHours * HOUR >= termDays * DAY) return { action: "stop", why: `a ${termDays}-day loan cannot be repaid ${repayBeforeHours} hours early` };
   if (!short && termDays * DAY - repayBeforeHours * HOUR < MATURED) return { action: "stop", why: `with a ${termDays}-day loan repaid ${repayBeforeHours} hours early, it is held under 7 days and does not count as matured` };
-  if (fee > maxFee) return { action: "stop", why: `the fee ${usd(fee)} USDG is above the cap of ${usd(maxFee)}` };
-  if (balance < fee) return { action: "stop", why: `the wallet holds ${usd(balance)} USDG and needs at least the fee, ${usd(fee)}, to repay on time`, need: fee - balance };
-  return { action: "borrow", why: `borrow ${usd(amount)} USDG for ${termDays} days (fee ${usd(fee)} USDG)`, amount, termDays };
+  if (fee > maxFee) return { action: "stop", why: `the fee ${feeUsd(fee)} USDG is above the cap of ${usd(maxFee)}` };
+  // no loan is open here: the borrowed USDG stays in the wallet, so the fee must already be there to repay in full
+  if (balance < fee) return { action: "stop", why: `the wallet holds ${usd(balance)} USDG; it needs the next loan's fee, ${feeUsd(fee)} USDG, before it borrows, so it can repay in full`, need: fee - balance };
+  return { action: "borrow", why: `borrow ${usd(amount)} USDG for ${termDays} days (fee ${feeUsd(fee)} USDG)`, amount, termDays };
 }
 
 /**

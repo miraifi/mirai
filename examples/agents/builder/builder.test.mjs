@@ -42,6 +42,15 @@ test("caps: amount, fee, and the 7 days a matured loan needs", () => {
   assert.equal(decide(base({ balance: 0.001 })).action, "stop");
 });
 
+test("no fee in the wallet: the reason names the next loan's fee to four places, as `need` does", () => {
+  const d = decide(base({ balance: 0, fee: 0.013334 }));
+  assert.equal(d.action, "stop");
+  assert.match(d.why, /next loan's fee, 0\.0133 USDG, before it borrows/);
+  assert.doesNotMatch(d.why, /repay on time/);
+  assert.equal(Number(d.need.toFixed(4)), 0.0133);
+  assert.match(decide(base({ fee: 0.013334 })).why, /fee 0\.0133 USDG/);
+});
+
 test("short mode: a 1-day loan repaid 2 hours early is allowed, but never repaid after its due time", () => {
   assert.equal(decide(base({ termDays: 1, repayBeforeHours: 2, short: true })).action, "borrow");
   assert.equal(decide(base({ termDays: 1, repayBeforeHours: 2 })).action, "stop");
