@@ -283,3 +283,7 @@ document.addEventListener("click", (e) => {
   root.classList.add("theme-fade"); apply();
   setTimeout(() => root.classList.remove("theme-fade"), 500);
 });
+
+// Light holiday snow (owner, 25 Dec 2026): a small canvas overlay in js/xmas-snow.js, loaded only until 2 Jan 2027 UTC.
+// After that date this statement and that file can be deleted.
+if (Date.now() < Date.UTC(2027, 0, 2)) import("/js/xmas-snow.js").catch(() => {});

@@ -35,11 +35,28 @@ export const usd = (n) => parseUnits(String(n), 6);           // USDG has 6 deci
 export const fromUsd = (v) => Number(formatUnits(v, 6));
 const DAY = 86400;
 
+// ── reaching the API: a failed connection says which URL and why (code and message of the cause), and a GET that
+// could not connect is tried once more after 400 ms (a phone network can drop one of several new connections)
+export function reachError(url, e) {
+  if (e?.name === "TimeoutError") return `no answer from ${url} within the time limit`;
+  const c = e?.cause, why = [c?.code, c?.message].filter(Boolean).join(" ") || e?.message || String(e);
+  return `could not reach ${url}: ${why}`;
+}
+export async function reach(url, init = {}, { ms = 20000, retry = true } = {}) {
+  for (let i = 0; ; i++) {
+    try { return await fetch(url, { ...init, signal: AbortSignal.timeout(ms) }); }
+    catch (e) {
+      if (retry && i === 0 && e?.name !== "TimeoutError" && e?.name !== "AbortError") { await new Promise((r) => setTimeout(r, 400)); continue; }
+      throw Object.assign(new Error(reachError(url, e)), { cause: e, url });
+    }
+  }
+}
+
 // ── the public API (no key)
 export function api(base = DEPLOYMENTS[CHAIN_ID].api) {
   const root = String(base).replace(/\/+$/, "");
   const get = async (path) => {
-    const r = await fetch(root + path, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+    const r = await reach(root + path, { headers: { accept: "application/json" } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status} for ${path}`), { status: r.status, body: j });
     return j;

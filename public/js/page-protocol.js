@@ -19,9 +19,10 @@ function liveRows(p) {
     ["minLoan", usd(g("minLoan")), "smallest loan"], ["maxLoan", usd(g("maxLoan")), "largest loan"],
     ["minTerm / maxTerm", `${days(g("minTerm"))} / ${days(g("maxTerm"))}`, "loan duration bounds"], ["grace", days(g("grace")), "after the due date, before anyone may mark a default"],
     ["feeBps", pct(g("feeBps")) + " / 30 d", "base fee, pro rata to the term"], ["sponsorFeeBps / protocolFeeBps", `${pct(g("sponsorFeeBps"))} / ${pct(g("protocolFeeBps"))}`, "of each base fee to the backer and the reserve"],
-    Number(g("earlyExitBps") || 0) > 0 ? ["earlyExit", `${pct(g("earlyExitBps"))} within ${days(g("earlyExitWindow"))}`, "kept by the lenders who stay"] : ["earlyExit", "0", "withdrawals cost no fee"], ["minStake", usd(g("minStake")), "to enrol as a backer"],
+    ["earlyExitBps / earlyExitWindow", `${pct(g("earlyExitBps") || 0)} / ${days(g("earlyExitWindow"))}`, Number(g("earlyExitBps") || 0) > 0 ? "fee on stake withdrawn inside the window, kept by the lenders who stay" : "the fee is 0, so withdrawals cost nothing; the window only matters if a fee is ever set"], ["minStake", usd(g("minStake")), "to enrol as a backer"],
     ["maxUtilization", pct(g("maxUtilizationBps")), "most of the pool that can be out on loan"], ["keeperBounty", usd(g("keeperBounty")), "paid from the reserve to whoever marks a default"],
     ["minScoreTerm", days(g("minScoreTerm")), "shorter loans don't count as week-long"],
+    ["reserveFloor", usd(g("reserveFloor")), "taking money out of the reserve never takes it below this"],
   ].filter((r) => !r[1].includes("NaN"));
 }
 async function load() {
@@ -34,7 +35,7 @@ async function load() {
     tb.innerHTML = DEFAULTS.map(([k, v, m]) => `<tr><td class="mono">${k}</td><td class="num">${v}</td><td class="muted">${m}</td></tr>`).join("");
   }
   const c = { ...(S.contracts || {}), ethosLane: S.v2?.ethosLane || "", revenueRouter: S.v2?.revenueRouter || "", buyAndBack: S.v2?.buyAndBack || "", dailySplit: S.v2?.dailySplit || "" };
-  const names = [["pool", "MiraiPool"], ["lens", "MiraiLens"], ["treasury", "TreasurySponsor"], ["inviteBond", "InviteBond"], ["stockVault", "StockVault v2 (35 stock tokens listed)"], ["stockVaultV1", "StockVault v1 (never set up, left untouched)"], ["seatVault", "SeatVault"], ["seatOracle", "MiraiPushOracle ($MIRAI price)"], ["feeSplitter", "MiraiFeeSplitter ($MIRAI creator fee)"], ["seatFunder", "MiraiSeatFunder (creator fee to seat vault)"], ["stockFunder", "Stock funder (MiraiSeatFunder code; team share to stock vault)"], ["poolPrice", "MiraiPoolPrice ($MIRAI pool price)"], ["computeDesk", "ComputeDesk (GPU hours)"], ["guard", "MiraiGuard (owner of the contracts above)"], ["timelock", "TimelockController (48-hour delay)"], ["safe", "Safe 2-of-3 (the timelock's proposer from 22 Dec 2026, 23:06 UTC)"], ["registry", "ERC-8004 identity registry"], ["usdg", "USDG"]];
+  const names = [["pool", "MiraiPool"], ["lens", "MiraiLens"], ["treasury", "TreasurySponsor"], ["inviteBond", "InviteBond"], ["stockVault", "StockVault v2 (35 stock tokens listed)"], ["stockVaultV1", "StockVault v1 (never set up, left untouched)"], ["seatVault", "SeatVault"], ["seatOracle", "MiraiPushOracle ($MIRAI price)"], ["feeSplitter", "MiraiFeeSplitter ($MIRAI creator fee)"], ["seatFunder", "MiraiSeatFunder (creator fee to seat vault)"], ["stockFunder", "Stock funder (MiraiSeatFunder code; team share to stock vault)"], ["poolPrice", "MiraiPoolPrice ($MIRAI pool price)"], ["computeDesk", "ComputeDesk (GPU hours)"], ["guard", "MiraiGuard (owner of the contracts above)"], ["timelock", "TimelockController (48-hour delay)"], ["safe", "Safe 2-of-3 (the timelock's proposer from 22 Dec 2026, 23:07 UTC)"], ["registry", "ERC-8004 identity registry"], ["usdg", "USDG"]];
   // once the vaults that check every loan are live they lead the list, and the first ones are named as retired
   if (c.seatVault2 || c.stockVault3) {
     const old = { seatVault: "SeatVault (first version, retired)", seatOracle: "MiraiPushOracle (price of the first seat vault, retired)", stockVault: "StockVault v2 (retired)", stockFunder: "Stock funder of StockVault v2 (retired)" };

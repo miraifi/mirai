@@ -7,7 +7,7 @@ import { Contract, verifyMessage, isAddress } from "ethers";
 import { config } from "./config.mjs";
 import { withRpc, blockNumber } from "./chain.mjs";
 import { agentInfo } from "./registry.mjs";
-import { snapshot, loansOf, graceOf, agentView, poolState } from "./pool.mjs";
+import { snapshot, loansOf, graceOf, agentView, poolState, teamIds } from "./pool.mjs";
 import { scoreAgent, WEIGHTS } from "./score.mjs";
 import { incomeFor, x402Wallets } from "./x402/index.mjs";
 
@@ -66,6 +66,32 @@ function desks() {
     lines: x.children.length, children: x.children, defaultsBacked: x.defaultsBacked, feesClaimed: x.fees, hook: x.hook || null, maxTermDays: x.maxTerm ? x.maxTerm / 86400 : null, enrolledAt: x.enrolledAt,
     openLoans: Object.values(s.loans).filter((l) => l.sponsor === +id && l.status === "open").sort((a, b) => a.dueAt - b.dueAt).map((l) => ({ id: l.id, agent: l.agent, principal: l.principal, dueAt: l.dueAt })),
   })).sort((a, b) => b.staked - a.staked);
+}
+
+// ── the first 20 seat lines: agents whose owner staked $MIRAI behind them in the seat vault, read from the indexed pool.
+// The seat vault is the backer whose hook is config().contracts.seatVault2. Agents the team runs (teamIds) do not count.
+const FIRST_TARGET = 20;
+let firstCache = { block: -1, v: null };
+function first20() {
+  const s = snap();
+  if (firstCache.block === s.block && firstCache.v) return firstCache.v;
+  const vault = (config().contracts.seatVault2 || "").toLowerCase();
+  const sid = Object.entries(s.sponsors).find(([, x]) => (x.hook || "").toLowerCase() === vault && vault)?.[0];
+  const team = teamIds(), by = new Map();
+  const row = (id) => by.get(id) || by.set(id, { agent: id, name: (agentInfo(id) || {}).name || "", loans: 0, repaid: 0, firstLoanAt: null, firstRepaidAt: null, lineOpen: false }).get(id);
+  if (sid != null) {
+    for (const l of Object.values(s.loans)) {
+      if (l.sponsor !== +sid || team.has(l.agent)) continue;
+      const r = row(l.agent);
+      r.loans++; r.firstLoanAt = r.firstLoanAt == null ? l.at : Math.min(r.firstLoanAt, l.at);
+      if (l.status === "repaid") { r.repaid++; r.firstRepaidAt = r.firstRepaidAt == null ? l.repaidAt : Math.min(r.firstRepaidAt, l.repaidAt); }
+    }
+    for (const [id, a] of Object.entries(s.agents)) if (a.sponsor === +sid && a.line > 0 && !team.has(+id)) row(+id).lineOpen = true;
+  }
+  const items = [...by.values()].sort((a, b) => (a.firstLoanAt ?? Infinity) - (b.firstLoanAt ?? Infinity) || a.agent - b.agent);
+  const repaidAgents = items.filter((r) => r.repaid > 0).length;
+  firstCache = { block: s.block, v: { target: FIRST_TARGET, backer: sid != null ? +sid : null, vault: config().contracts.seatVault2 || null, block: s.block, agents: items.length, repaidAgents, left: Math.max(0, FIRST_TARGET - repaidAgents), items, note: "Agents with a seat line from the seat vault, in the order of their first loan. An agent counts toward the 20 once it has repaid a loan on its seat line. Agents run by the MIRAI team are left out." } };
+  return firstCache.v;
 }
 
 // ── metrics
@@ -162,6 +188,7 @@ export async function handleRecords(req, res, url, send) {
   }
   if (p === "/api/snapshot") { send(res, 200, { ...snap(), income: incomeFor(), weights: WEIGHTS.version, note: "Every MIRAI Score is scoreAgent(id, this snapshot, { income: this.income }). Wallet-link lists, if any, are named in meta.", meta: { links: [] } }, "public, max-age=15"); return true; }
   if (p === "/api/desks") { send(res, 200, { items: desks() }); return true; }
+  if (p === "/api/first20") { send(res, 200, first20(), "public, max-age=30"); return true; }
   if (p === "/api/metrics") { send(res, 200, metrics(), "public, max-age=30"); return true; }
   if (p === "/api/health") {
     const s = snap(); let head = 0; try { head = await blockNumber(); } catch {}

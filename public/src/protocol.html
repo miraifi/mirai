@@ -56,7 +56,17 @@ share price: never falls · lenders untouched</div>
 
         <article class="sec" id="score">
           <h2><span class="s">§ 03</span>Score</h2>
-          <p>Five terms over the on-chain record, 0 to 1,000, computed by the lens contract. Nobody sets or edits it by hand. The two big terms are dollar-days and week-long loans, so the cheapest road to a high score is to hold real money for real time and give it back.</p>
+          <p>Two scores read the same on-chain record, and nobody sets or edits either by hand. The <b>MIRAI Score</b> is the one the site, the API, the agent pages and the ERC-8004 entries show: 0 to 1,000, recomputed by anyone from public data with published weights (<a class="link" href="/api/score/weights">/api/score/weights</a>, version 1.1.0). The big terms are money held for real time and loans held a week or more, so the cheapest road to a high score is to hold real money for real time and give it back.</p>
+<div class="code"><span class="k">MIRAI Score</span>(a) = a default by it or an agent under the same control ? 0 : min(1000,
+    held      ≤ 300                         <span class="c">// USDG-days of someone else's money, repaid on time</span>
+  + matured   ≤ 200                         <span class="c">// loans held 7+ days and repaid on time</span>
+  + backing   ≤ 150                         <span class="c">// someone else's USDG behind the line now</span>
+  + tenure    ≤ 100                         <span class="c">// days since the first loan</span>
+  + recourse  ≤ 100                         <span class="c">// debts of agents it backs, paid by itself</span>
+  − 10 · lateRepayments − 75 · backedDefaults
+  + income    ≤ 150                         <span class="c">// USDG from outside x402 payers, last 30 days</span>
+  + secured   ≤ 50)                         <span class="c">// 5 per stock-backed loan held 7+ days, repaid on time; never toward a floor</span></div>
+          <p>The pool contract keeps its own, simpler score in the lens contract: four terms over the same record, capped at 900 in all, minus the penalties.</p>
 <div class="code"><span class="k">score</span>(a) = defaulted ? 0 :
     min(400, dollarDaysRepaid / $10)       <span class="c">// Σ principal × time actually held, capped at the term</span>
   + min(200, 20 · weekLongLoans)           <span class="c">// loans held at least 7 days</span>

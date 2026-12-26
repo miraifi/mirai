@@ -158,7 +158,9 @@ export async function handleApi(req, res, url) {
     }
     if (p === "/api/check") {
       const raw = q.get("agent"); const id = int(raw, -1, 0);
-      const v = raw != null && id >= 0 ? agentView(id) : null;
+      if (raw == null || raw === "") { send(res, 400, { error: "missing agent id", use: "/api/check?agent=<agentId>" }); return true; }
+      if (id < 0) { send(res, 400, { error: "agent id must be a whole number, 0 or more", agent: raw.slice(0, 40) }); return true; }
+      const v = agentView(id);
       if (!v || (!v.owner && !v.inPool)) { send(res, 404, { error: "unknown agent", agent: id }); return true; }
       send(res, 200, { agent: id, name: v.name, owner: v.owner, inPool: v.inPool, score: v.score ?? 0, tier: v.tier ?? "unproven", miraiScore: (() => { try { return v.inPool ? scoreOf(id).score : 0; } catch { return 0; } })(), floor: (() => { try { return v.inPool ? scoreOf(id).floor : "lot"; } catch { return "lot"; } })(), loansRepaid: v.repaidN ?? 0, repaidUsdg: v.repaid ?? 0, late: v.late ?? 0, defaulted: Boolean(v.defaulted), line: v.line ?? 0, owed: v.out ?? 0, source: v.source ?? "none", block: poolState().block, chainId: c.chainId });
       return true;

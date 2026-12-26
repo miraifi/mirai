@@ -48,7 +48,7 @@ function draw(d) {
   const dir = (k) => { const x = d.direct?.[k] || {}; return usdg(x.team) + (BigInt(x.others || 0) > 0n ? ` · ${usdg(x.others)} from others` : ""); };
   const big = (w) => (PX ? usdOf(w) : ethOnly(w, 4));
   set("split", big(s.totalSplit)); set("splitS", `${ethOnly(s.totalSplit, 4)} · ${eth(s.totalToTeam, 4)} to the team`);
-  set("seat", big(s.totalToStaking)); set("seatS", `${ethOnly(s.totalToStaking, 4)}, ${s.shareBps / 100}% of each split · ${usdg(s.usdgToSeatVault)} swapped into the seat vault so far`);
+  set("seat", big(s.totalToStaking)); set("seatS", `${ethOnly(s.totalToStaking, 4)}, ${s.shareBps / 100}% of each split${s.boosted ? " since 21 Dec 2026, 13:57 UTC (10% before)" : ""} · ${usdg(s.usdgToSeatVault)} swapped into the seat vault so far`);
   const old = Number(d.moving?.stock || 0); // USDG still in the first stock vault until the move
   set("stock", d.stockVaultUsdg != null ? money((Number(d.stockVaultUsdg) + old) / 1e6) : "—");
   set("stockS", `${old ? `${usdg(d.stockVaultFreeUsdg)} can be borrowed now. The other ${usdg(old)} is still in the first stock vault, which can release it from 23 Dec 2026. ` : ""}This vault holds USDG, not stocks. Borrowers lock their own stock tokens to borrow it. ${usdg(d.direct?.stockVault?.team)} from the team at the start · ${usdg(s.usdgToStockVault)} from the creator fee so far, ${eth(s.stockStillOwed, 4)} still to send`);
@@ -67,6 +67,12 @@ function draw(d) {
   set("earlyK", eth(s.earlierPaid, 5));
   set("seatIn", eth(s.totalToStaking, 5)); set("seatSwapped", eth(s.ethSwapped, 5)); set("seatUsdg", usdg(s.usdgToSeatVault)); set("seatWait", eth(s.ethWaiting, 5) + (s.seatFundHold ? " · on hold until the new seat vault takes over" : "")); set("seatDirect", dir("seatVault"));
   set("seatFree", both(d.seatVaultUsdg, d.seatVaultFreeUsdg, d.moving?.seat));
+  // the seat vault's USDG, in and out: creator fee + team (directly and through the second seat vault) − the 23 Dec 2026 move
+  if (d.seatVaultUsdg != null && !Number(d.moving?.seat || 0)) {
+    const net = Number(s.usdgToSeatVault || 0) + Number(d.direct?.seatVault?.team || 0) + Number(d.direct?.seatVault?.others || 0) + 50e6 - 87516087;
+    const rest = Number(d.seatVaultUsdg) - net;
+    set("seatRecon", `In minus out: ${usdg(net)}. Now: ${usdg(d.seatVaultUsdg)}. The ${rest < 0 ? "shortfall" : "extra"} of ${usdg(Math.abs(rest))} is the pool's own accounting: the 0.5% early-exit fee it kept on young stake at the move, net of what the stake has earned since.`);
+  }
   const mv = $("#moving");
   if (mv) { mv.hidden = !d.moving; if (d.moving) mv.textContent = `Two new vaults took over on 21 Dec 2026. The first two still hold ${usdg(d.moving.seat)} (seat lines) and ${usdg(d.moving.stock)} (stock lines). Until the switch to the new vaults is finished, "USDG now" below counts both, and the seat funder keeps its ETH.`; }
   set("teamIn", eth(s.totalToTeam, 5));
